@@ -4,9 +4,8 @@ import type { Produit, Tone } from "@/types";
   Règles de stock (interne à l'admin, jamais affiché sur le site public).
   - Le stock est compté par modèle ; un produit sans modèle a un stock unique.
   - « Stock faible » quand la quantité est inférieure ou égale au seuil d'alerte.
+  - Le seuil par défaut des nouveaux produits se règle dans Paramètres.
 */
-
-export const SEUIL_ALERTE_DEFAUT = 10;
 
 export type EtatStock = "ok" | "faible" | "rupture";
 

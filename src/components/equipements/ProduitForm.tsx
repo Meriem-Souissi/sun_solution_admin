@@ -13,7 +13,8 @@ import { ConfirmDialog } from "@/components/ui/Modal";
 import NumberInput from "@/components/ui/NumberInput";
 import PageHeader from "@/components/ui/PageHeader";
 import { useToast } from "@/components/ui/Toast";
-import { ETAT_STOCK, etatStock, SEUIL_ALERTE_DEFAUT } from "@/lib/stock";
+import { ETAT_STOCK, etatStock } from "@/lib/stock";
+import { parametres } from "@/mocks/parametres";
 import { BADGES, CALCULATEUR_LABELS, CATEGORIES, MARQUES, produits } from "@/mocks/equipements";
 import type { Calculateur, Produit } from "@/types";
 
@@ -37,7 +38,7 @@ const PRODUIT_VIDE: Produit = {
   unitePuissance: "kW",
   modeles: [],
   stock: 0,
-  seuilAlerte: SEUIL_ALERTE_DEFAUT,
+  seuilAlerte: parametres.devis.seuilAlerteStock, // valeur réglée dans Paramètres
   visibilite: "en_ligne",
   ordre: produits.length + 1, // ajouté en dernière position
 };

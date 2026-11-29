@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import Button from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Field";
 import Icon from "@/components/ui/Icon";
+import { EMAIL_REGEX } from "@/lib/validation";
 
 /*
   Formulaire de connexion — interface uniquement.
@@ -18,9 +19,6 @@ import Icon from "@/components/ui/Icon";
 */
 
 type Ecran = "connexion" | "oubli" | "oubli-envoye";
-
-// Vérification simple du format d'un e-mail
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function LoginForm() {
   const router = useRouter();

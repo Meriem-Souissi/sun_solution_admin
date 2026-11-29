@@ -11,6 +11,7 @@ import { formatDate, formatPrice } from "@/lib/format";
 import { stockPourDesignation } from "@/lib/stock";
 import { produits } from "@/mocks/equipements";
 import { MAINTENANT } from "@/mocks/maintenant";
+import { parametres } from "@/mocks/parametres";
 import type { LigneDevis } from "@/types";
 
 /*
@@ -49,7 +50,7 @@ export default function DevisEditor({
 }) {
   const toast = useToast();
   const [lignes, setLignes] = useState(lignesInitiales);
-  const [tauxTva, setTauxTva] = useState(19);
+  const [tauxTva, setTauxTva] = useState(parametres.devis.tauxTva); // TVA par défaut (Paramètres)
   const [apercuOuvert, setApercuOuvert] = useState(false);
 
   /* ---------- Calcul des totaux ---------- */
@@ -307,8 +308,10 @@ function DocumentDevis({
           />
           <div className="text-xs leading-relaxed text-(--slate)">
             <p className="text-sm font-bold text-(--forest)">SUN SOLUTION</p>
-            <p>Rue De Riadh, Mutuelleville, Tunisie</p>
-            <p>+216 71 781 089 · info@sun-sol.tn</p>
+            <p>{parametres.entreprise.adresse}</p>
+            <p>
+              {parametres.entreprise.telephone} · {parametres.entreprise.email}
+            </p>
           </div>
         </div>
         <div className="text-right">
@@ -375,8 +378,8 @@ function DocumentDevis({
       </div>
 
       <p className="mt-8 text-[11px] text-(--slate)">
-        Devis valable 30 jours. Matériel certifié, garantie constructeur.
-        Installation réalisée par l&apos;équipe technique Sun Solution.
+        {/* Validité et texte réglés dans Paramètres > Devis */}
+        Devis valable {parametres.devis.validiteJours} jours. {parametres.devis.texteBasDePage}
       </p>
     </div>
   );

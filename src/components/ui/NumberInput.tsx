@@ -28,6 +28,7 @@ export default function NumberInput({
   className?: string; // style complet du champ (ex. : "input-class")
   id?: string; // pour relier le champ à son <label htmlFor>
   "aria-label"?: string;
+  disabled?: boolean; // champ grisé, non modifiable
 }) {
   // Texte affiché dans le champ (0 → champ vide, pour pouvoir l'effacer)
   const [texte, setTexte] = useState(value === 0 ? "" : String(value).replace(".", ","));

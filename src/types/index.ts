@@ -199,3 +199,39 @@ export interface NavCounters {
   messages: number;
   devisPanier: number;
 }
+
+/* ---------------- Paramètres ---------------- */
+
+export interface Parametres {
+  // Coordonnées affichées sur le site et sur les devis
+  entreprise: {
+    email: string;
+    telephone: string;
+    adresse: string;
+    lienMaps: string;
+    slogan: string;
+  };
+  // Chiffres de la page d'accueil (haut de page + bandeau)
+  chiffres: {
+    calculAuto: boolean; // true = installations et puissance calculées depuis les projets publiés
+    installations: number;
+    puissanceKwc: number;
+    anneesExperience: number;
+    garantiePanneaux: number; // en années
+    clientsSatisfaits: number; // en %
+  };
+  // Qui reçoit un e-mail à chaque nouvelle demande
+  notifications: {
+    destinataires: string[];
+    etudes: boolean;
+    messages: boolean;
+    devisPanier: boolean;
+  };
+  // Valeurs par défaut des devis et du stock
+  devis: {
+    tauxTva: number;
+    validiteJours: number;
+    texteBasDePage: string;
+    seuilAlerteStock: number;
+  };
+}
