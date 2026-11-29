@@ -1,0 +1,169 @@
+/* ------------------------------------------------------------------
+   Types partagés de l'espace admin.
+   Les types métier détaillés (Etude, Message, Produit…) seront
+   complétés section par section aux étapes suivantes.
+------------------------------------------------------------------ */
+
+/** Tonalité visuelle d'une pastille de statut. */
+export type Tone =
+  | "neutral"
+  | "info"
+  | "forest"
+  | "gold"
+  | "success"
+  | "danger";
+
+/** Demandes d'étude gratuite — suit la « procédure » du site. */
+export type EtudeStatut =
+  | "nouveau"
+  | "contacte"
+  | "visite_planifiee"
+  | "etude_envoyee"
+  | "demarches"
+  | "installation"
+  | "mise_en_service"
+  | "gagne"
+  | "perdu";
+
+/** Messages du formulaire de contact. */
+export type MessageStatut = "non_lu" | "lu" | "traite" | "archive";
+
+/** Demandes de devis envoyées depuis le panier. */
+export type DevisPanierStatut =
+  | "nouvelle"
+  | "devis_envoye"
+  | "confirmee"
+  | "livree"
+  | "annulee";
+
+/** Nouveautés, projets. */
+export type PublicationStatut = "brouillon" | "publie";
+
+/** Produits du catalogue. */
+export type VisibiliteStatut = "en_ligne" | "masque";
+
+/* ---------------- Demandes clients ---------------- */
+
+export type TypeClient = "physique" | "morale";
+export type TypeProjet = "autorisation" | "autoproduction" | "pompage";
+
+/** Une information affichée sous la forme « libellé : valeur ». */
+export type InfoLigne = { label: string; valeur: string };
+
+/** Une ligne de devis (le prix n'est saisi que dans l'admin). */
+export type LigneDevis = {
+  id: string;
+  designation: string; // produit du catalogue ou prestation libre
+  quantite: number;
+  prixUnitaire: number; // en DT, hors taxes
+};
+
+export type NoteInterne = { id: string; texte: string; date: string };
+
+/** Demande d'étude gratuite (formulaire en 3 étapes de /devis sur le site). */
+export type Etude = {
+  id: string;
+  reference: string; // ex. « ET-2026-016 »
+
+  // Étape 1 du formulaire : « Vos informations »
+  nom: string;
+  telephone: string;
+  email: string;
+  adresse: string;
+  typeClient: TypeClient;
+  matricule?: string; // matricule fiscal (raison sociale uniquement)
+  typeProjet: TypeProjet;
+
+  // Étapes 2 et 3 : les champs changent selon le type de projet,
+  // on les garde donc sous forme de listes « libellé : valeur »
+  etape2: InfoLigne[]; // « Détails du projet »
+  etape3: InfoLigne[]; // « Dimensions de l'installation »
+  documents: string[]; // noms des fichiers joints par le client
+
+  // Suivi interne (admin)
+  statut: EtudeStatut;
+  dateCreation: string; // date ISO
+  visiteTechnique?: string; // date ISO de la visite planifiée
+  historique: { statut: EtudeStatut; date: string }[];
+  notes: NoteInterne[];
+  devis: LigneDevis[];
+};
+
+/** Réponse envoyée depuis l'admin à un message de contact. */
+export type ReponseMessage = { id: string; texte: string; date: string };
+
+/** Message du formulaire de contact (section #contact du site). */
+export type Message = {
+  id: string;
+  nom: string;
+  telephone: string;
+  email: string;
+  adresse: string;
+  message: string;
+  statut: MessageStatut;
+  dateCreation: string; // date ISO
+  reponses: ReponseMessage[]; // réponses envoyées depuis l'admin
+};
+
+/** Demande de devis envoyée depuis le panier du site. */
+export type DevisPanier = {
+  id: string;
+  reference: string; // ex. « DP-2026-006 »
+  nom: string;
+  telephone: string;
+  email: string;
+  adresse: string;
+  lignes: { produit: string; quantite: number }[]; // produits ajoutés au panier
+  message?: string; // commentaire facultatif du client
+  statut: DevisPanierStatut;
+  dateCreation: string; // date ISO
+};
+
+/* ---------------- Contenu du site ---------------- */
+
+/** Calculateurs du site (/calculateurs/...) qu'un produit peut ouvrir. */
+export type Calculateur = "panneaux" | "onduleur" | "batterie" | "variateur";
+
+/** Produit du catalogue (page /equipements du site). Pas de prix : les prix sont sur le devis. */
+export type Produit = {
+  id: string;
+  nom: string;
+  categorie: string;
+  marque: string;
+  description: string;
+  caracteristiques: string[]; // points forts affichés en liste
+  image: string; // chemin de l'image (ex. /images/equipements/jonsol.jpg)
+  ficheTechnique?: string; // chemin du PDF
+  badge?: string; // ex. « Top Vente »
+  calculateur?: Calculateur;
+  unitePuissance: "W" | "kW" | "HP";
+  modeles: { nom: string; puissance: number }[]; // utilisés par les calculateurs
+  visibilite: VisibiliteStatut;
+  ordre: number; // position sur la page /equipements (1 = en premier)
+};
+
+/* ---------------- Admin ---------------- */
+
+export interface AdminUser {
+  id: string;
+  nom: string;
+  email: string;
+  role: "administrateur";
+}
+
+export interface AdminNotification {
+  id: string;
+  type: "etude" | "message" | "devis";
+  titre: string;
+  description: string;
+  date: string; // ISO
+  lue: boolean;
+  href: string;
+}
+
+/** Compteurs affichés en badge dans le menu latéral. */
+export interface NavCounters {
+  etudes: number;
+  messages: number;
+  devisPanier: number;
+}

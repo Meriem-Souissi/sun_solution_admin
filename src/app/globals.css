@@ -1,0 +1,147 @@
+@import "tailwindcss";
+@source "./app";
+@source "./components";
+
+/* ------------------------------------------------------------------
+   Palette Sun Solution — reprise à l'identique du site public
+   (sun-solution/src/app/globals.css)
+------------------------------------------------------------------ */
+:root {
+  --forest: #144870; /* bleu marine du logo */
+  --forest-deep: #0e3555;
+  --forest-soft: #2c6b93;
+  --cream: #faf7f1;
+  --cream-2: #f2ecdf;
+  --sage: #eaf0f4;
+  --gold: #e8951a; /* orange du logo */
+  --gold-deep: #c97a0f;
+  --terracotta: #d92115; /* rouge du logo */
+  --sun-yellow: #f6e31d; /* jaune du logo */
+  --ink: #17242e;
+  --slate: #59636b;
+  --line: #e3dfd3;
+  --white: #ffffff;
+  --sun: linear-gradient(135deg, #b8420f 0%, #d97f1e 100%);
+  --sun-hover: linear-gradient(135deg, #a6390c 0%, #c46f16 100%);
+  --sky: #6fa3d6;
+
+  /* Couleurs d'état (dérivées de la palette, pour les pastilles) */
+  --success: #2f7d5b;
+  --success-bg: #e6f2ec;
+  --warning-bg: #fdf1dd;
+  --danger-bg: #fdf3f1;
+  --info-bg: #e7eff7;
+}
+
+@theme {
+  --breakpoint-md: 960px;
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  color: var(--ink);
+  background: var(--cream);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Suppression des flèches par défaut sur les inputs de type number */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Petit titre de section avec trait doré (identique au site) */
+@utility section-title {
+  @apply flex items-center gap-2.5 text-xs font-semibold uppercase text-(--forest) tracking-wider
+  before:content-['']
+  before:w-5 before:h-px
+  before:bg-(--gold);
+}
+
+/* Champ de saisie (identique au site) */
+@utility input-class {
+  @apply w-full rounded-[10px] border border-(--line) bg-(--cream) px-4 py-2.75
+    text-[14.5px] text-(--ink)
+    outline-none transition-colors
+    placeholder:text-(--slate)/70 focus:border-(--forest) focus:bg-white
+    disabled:cursor-not-allowed disabled:opacity-60;
+}
+
+/* Carte blanche standard de l'admin */
+@utility admin-card {
+  @apply rounded-2xl border border-(--line) bg-white shadow-[0_10px_30px_-22px_rgba(23,36,46,0.35)];
+}
+
+/* ------------------------------------------------------------------
+   Impression
+   - Par défaut : on imprime la page sans le menu ni la barre du haut
+     (éléments marqués « print:hidden » dans le code).
+   - Si un élément .zone-impression est placé directement dans <body>
+     (ex. aperçu du devis), on n'imprime QUE cet élément.
+------------------------------------------------------------------ */
+@media print {
+  body {
+    background: white;
+  }
+  body:has(> .zone-impression) > *:not(.zone-impression) {
+    display: none !important;
+  }
+}
+
+/* Animations */
+@keyframes stepIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.animate-step-in {
+  animation: stepIn 0.3s ease forwards;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.animate-fade-in {
+  animation: fadeIn 0.2s ease forwards;
+}
+
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.animate-toast-in {
+  animation: toastIn 0.25s ease forwards;
+}

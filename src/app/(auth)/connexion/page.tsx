@@ -1,0 +1,80 @@
+import type { Metadata } from "next";
+import Image from "next/image";
+import LoginForm from "./LoginForm";
+
+export const metadata: Metadata = { title: "Connexion" };
+
+/*
+  Page de connexion — en dehors du groupe (admin),
+  donc sans menu latéral ni barre du haut.
+  Grand écran : photo à gauche + formulaire à droite.
+  Mobile : formulaire seul.
+*/
+export default function ConnexionPage() {
+  return (
+    <div className="flex min-h-screen">
+      {/* ----- Panneau visuel (caché sur mobile) ----- */}
+      <div className="relative hidden w-1/2 overflow-hidden lg:block">
+        <Image
+          src="/images/heroSection.jpg"
+          alt=""
+          fill
+          priority
+          sizes="50vw"
+          className="object-cover"
+        />
+        {/* Voile bleu marine par-dessus la photo pour rendre le texte lisible */}
+        <div className="absolute inset-0 bg-[linear-gradient(160deg,rgba(14,53,85,0.92)_0%,rgba(20,72,112,0.78)_55%,rgba(184,66,15,0.55)_100%)]" />
+
+        <div className="relative flex h-full flex-col justify-between p-12 text-(--cream)">
+          <div className="flex items-center gap-3">
+            <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-white p-1">
+              <Image src="/images/logo.png" alt="Sun Solution" width={44} height={44} className="h-10 w-10 object-contain" />
+            </span>
+            <span className="text-lg font-bold tracking-wide">SUN SOLUTION</span>
+          </div>
+
+          <div className="max-w-md">
+            <p className="mb-4 flex items-center gap-2.5 text-xs font-semibold uppercase tracking-wider text-(--gold) before:h-px before:w-5 before:bg-(--gold) before:content-['']">
+              Espace d&apos;administration
+            </p>
+            <h1 className="text-4xl font-bold leading-tight">
+              L&apos;énergie solaire, pensée simplement.
+            </h1>
+            <p className="mt-4 text-(--cream)/75">
+              Suivez les demandes d&apos;étude, répondez aux clients et mettez à jour le
+              catalogue du site, depuis un seul endroit.
+            </p>
+          </div>
+
+          {/* Chiffres repris du site public */}
+          <div className="grid grid-cols-3 gap-6 border-t border-white/15 pt-6">
+            <div>
+              <p className="text-2xl font-bold">8 ans</p>
+              <p className="text-xs text-(--cream)/65">d&apos;expérience terrain</p>
+            </div>
+            <div>
+              <p className="text-2xl font-bold">15 ans</p>
+              <p className="text-xs text-(--cream)/65">garantie panneaux</p>
+            </div>
+            <div>
+              <p className="text-2xl font-bold">98%</p>
+              <p className="text-xs text-(--cream)/65">clients satisfaits</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ----- Formulaire ----- */}
+      <div className="flex flex-1 items-center justify-center px-4 py-10 sm:px-8">
+        <div className="w-full max-w-md">
+          {/* Logo visible seulement sur mobile (le panneau de gauche est caché) */}
+          <div className="mb-8 flex justify-center lg:hidden">
+            <Image src="/images/logo.png" alt="Sun Solution" width={110} height={110} priority />
+          </div>
+          <LoginForm />
+        </div>
+      </div>
+    </div>
+  );
+}

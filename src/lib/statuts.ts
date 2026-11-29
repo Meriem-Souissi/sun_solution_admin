@@ -1,0 +1,78 @@
+import type {
+  DevisPanierStatut,
+  EtudeStatut,
+  MessageStatut,
+  PublicationStatut,
+  Tone,
+  TypeClient,
+  TypeProjet,
+  VisibiliteStatut,
+} from "@/types";
+
+export interface StatutInfo {
+  label: string;
+  tone: Tone;
+}
+
+export const ETUDE_STATUTS: Record<EtudeStatut, StatutInfo> = {
+  nouveau: { label: "Nouveau", tone: "gold" },
+  contacte: { label: "Contacté", tone: "info" },
+  visite_planifiee: { label: "Visite planifiée", tone: "info" },
+  etude_envoyee: { label: "Étude chiffrée envoyée", tone: "forest" },
+  demarches: { label: "Démarches admin.", tone: "forest" },
+  installation: { label: "Installation", tone: "forest" },
+  mise_en_service: { label: "Mise en service", tone: "success" },
+  gagne: { label: "Gagné", tone: "success" },
+  perdu: { label: "Perdu", tone: "danger" },
+};
+
+/** Ordre des étapes de la procédure (affiché dans la fiche d'une étude).
+    « Perdu » n'en fait pas partie : c'est une sortie possible à tout moment. */
+export const ORDRE_PROCEDURE: EtudeStatut[] = [
+  "nouveau",
+  "contacte",
+  "visite_planifiee",
+  "etude_envoyee",
+  "demarches",
+  "installation",
+  "mise_en_service",
+  "gagne",
+];
+
+export const MESSAGE_STATUTS: Record<MessageStatut, StatutInfo> = {
+  non_lu: { label: "Non lu", tone: "gold" },
+  lu: { label: "Lu", tone: "info" },
+  traite: { label: "Traité", tone: "success" },
+  archive: { label: "Archivé", tone: "neutral" },
+};
+
+export const DEVIS_PANIER_STATUTS: Record<DevisPanierStatut, StatutInfo> = {
+  nouvelle: { label: "Nouvelle", tone: "gold" },
+  devis_envoye: { label: "Devis envoyé", tone: "info" },
+  confirmee: { label: "Confirmée", tone: "forest" },
+  livree: { label: "Livrée", tone: "success" },
+  annulee: { label: "Annulée", tone: "danger" },
+};
+
+export const PUBLICATION_STATUTS: Record<PublicationStatut, StatutInfo> = {
+  brouillon: { label: "Brouillon", tone: "neutral" },
+  publie: { label: "Publié", tone: "success" },
+};
+
+export const VISIBILITE_STATUTS: Record<VisibiliteStatut, StatutInfo> = {
+  en_ligne: { label: "En ligne", tone: "success" },
+  masque: { label: "Masqué", tone: "neutral" },
+};
+
+/* ---------- Libellés des types (formulaire /devis du site) ---------- */
+
+export const TYPE_PROJET_LABELS: Record<TypeProjet, string> = {
+  autorisation: "Autorisation",
+  autoproduction: "Autoproduction",
+  pompage: "Pompage",
+};
+
+export const TYPE_CLIENT_LABELS: Record<TypeClient, string> = {
+  physique: "Personne physique",
+  morale: "Raison sociale",
+};

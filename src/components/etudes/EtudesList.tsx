@@ -1,0 +1,244 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { COULEURS_PROJET } from "@/components/dashboard/EtudesParMoisChart";
+import { StatusBadge } from "@/components/ui/Badge";
+import Button from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import DataTable, { type Column } from "@/components/ui/DataTable";
+import EmptyState from "@/components/ui/EmptyState";
+import { SearchInput, Select } from "@/components/ui/Field";
+import PageHeader from "@/components/ui/PageHeader";
+import { telechargerCSV } from "@/lib/csv";
+import { formatDate } from "@/lib/format";
+import { ETUDE_STATUTS, TYPE_CLIENT_LABELS, TYPE_PROJET_LABELS } from "@/lib/statuts";
+import { MAINTENANT } from "@/mocks/maintenant";
+import type { Etude, EtudeStatut, TypeClient, TypeProjet } from "@/types";
+
+/* Liste des demandes d'étude gratuite : recherche, filtres, tri, export CSV. */
+
+export default function EtudesList({ etudes }: { etudes: Etude[] }) {
+  const router = useRouter();
+
+  // Valeurs des filtres ("" = pas de filtre)
+  const [recherche, setRecherche] = useState("");
+  const [typeProjet, setTypeProjet] = useState("");
+  const [typeClient, setTypeClient] = useState("");
+  const [statut, setStatut] = useState("");
+  const [periode, setPeriode] = useState(""); // "7", "30" (jours) ou "mois"
+
+  /* ---------- Application des filtres ---------- */
+  const texte = recherche.trim().toLowerCase();
+
+  const resultats = etudes.filter((e) => {
+    // Recherche : nom, téléphone, e-mail, référence, ville et valeurs de l'étape 2 (réf. STEG…)
+    if (texte) {
+      const contenu = [e.nom, e.telephone, e.email, e.reference, e.adresse, ...e.etape2.map((i) => i.valeur)]
+        .join(" ")
+        .toLowerCase();
+      if (!contenu.includes(texte)) return false;
+    }
+    if (typeProjet && e.typeProjet !== typeProjet) return false;
+    if (typeClient && e.typeClient !== typeClient) return false;
+    if (statut && e.statut !== statut) return false;
+
+    if (periode) {
+      const date = new Date(e.dateCreation);
+      if (periode === "mois") {
+        if (date.getMonth() !== MAINTENANT.getMonth() || date.getFullYear() !== MAINTENANT.getFullYear()) return false;
+      } else {
+        const joursEcoules = (MAINTENANT.getTime() - date.getTime()) / (24 * 3_600_000);
+        if (joursEcoules > Number(periode)) return false;
+      }
+    }
+    return true;
+  });
+
+  const filtresActifs = recherche || typeProjet || typeClient || statut || periode;
+
+  function reinitialiser() {
+    setRecherche("");
+    setTypeProjet("");
+    setTypeClient("");
+    setStatut("");
+    setPeriode("");
+  }
+
+  // Export des demandes affichées (filtres appliqués)
+  function exporter() {
+    telechargerCSV(
+      "etudes-gratuites.csv",
+      ["Référence", "Date", "Nom", "Téléphone", "E-mail", "Adresse", "Type de client", "Matricule", "Type de projet", "Statut"],
+      resultats.map((e) => [
+        e.reference,
+        formatDate(e.dateCreation),
+        e.nom,
+        e.telephone,
+        e.email,
+        e.adresse,
+        TYPE_CLIENT_LABELS[e.typeClient],
+        e.matricule ?? "",
+        TYPE_PROJET_LABELS[e.typeProjet],
+        ETUDE_STATUTS[e.statut].label,
+      ]),
+    );
+  }
+
+  /* ---------- Colonnes du tableau ----------
+     Largeurs : « w-px whitespace-nowrap » = juste la largeur du contenu (colonnes courtes),
+     « min-w-… » = largeur minimale pour éviter que le texte soit trop compressé. */
+  const colonnes: Column<Etude>[] = [
+    {
+      // Référence + date de réception dans la même cellule (gain de place).
+      // Les références sont numérotées dans l'ordre d'arrivée : trier par
+      // référence revient donc à trier par date.
+      key: "reference",
+      header: "Référence",
+      className: "w-px whitespace-nowrap",
+      sortValue: (e) => e.reference,
+      render: (e) => (
+        <div>
+          <p className="font-mono text-xs font-semibold text-(--forest)">{e.reference}</p>
+          <p className="text-xs text-(--slate)">{formatDate(e.dateCreation)}</p>
+        </div>
+      ),
+    },
+    {
+      key: "client",
+      header: "Client",
+      className: "min-w-48", // colonne la plus importante : elle garde de la place
+      sortValue: (e) => e.nom,
+      render: (e) => (
+        <div>
+          <p className="font-semibold">{e.nom}</p>
+          <p className="text-xs text-(--slate)">{TYPE_CLIENT_LABELS[e.typeClient]}</p>
+        </div>
+      ),
+    },
+    {
+      key: "projet",
+      header: "Type de projet",
+      className: "whitespace-nowrap",
+      sortValue: (e) => e.typeProjet,
+      render: (e) => (
+        <span className="flex items-center gap-2">
+          <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: COULEURS_PROJET[e.typeProjet] }} />
+          {TYPE_PROJET_LABELS[e.typeProjet]}
+        </span>
+      ),
+    },
+    {
+      key: "ville",
+      header: "Ville",
+      className: "whitespace-nowrap",
+      hideOnMobile: true,
+      sortValue: (e) => e.adresse,
+      render: (e) => e.adresse,
+    },
+    {
+      key: "telephone",
+      header: "Téléphone",
+      className: "w-px whitespace-nowrap",
+      hideOnMobile: true,
+      render: (e) => e.telephone,
+    },
+    {
+      key: "statut",
+      header: "Statut",
+      className: "w-px whitespace-nowrap",
+      sortValue: (e) => e.statut,
+      render: (e) => <StatusBadge statut={ETUDE_STATUTS[e.statut]} />,
+    },
+  ];
+
+  return (
+    <>
+      <PageHeader
+        eyebrow="Demandes clients"
+        title="Études gratuites"
+        description="Demandes reçues via le formulaire « Demander une étude gratuite » du site."
+        breadcrumb={[{ label: "Accueil", href: "/" }, { label: "Études gratuites" }]}
+        actions={
+          <Button variant="secondary" icon="download" onClick={exporter} disabled={resultats.length === 0}>
+            Exporter (CSV)
+          </Button>
+        }
+      />
+
+      <Card className="overflow-hidden">
+        {/* ----- Barre de filtres ----- */}
+        <div className="grid gap-3 border-b border-(--line) p-4 md:grid-cols-2 xl:grid-cols-6">
+          <SearchInput
+            className="md:col-span-2"
+            placeholder="Nom, téléphone, e-mail, référence STEG…"
+            value={recherche}
+            onChange={(e) => setRecherche(e.target.value)}
+          />
+          <Select
+            aria-label="Type de projet"
+            value={typeProjet}
+            onChange={(e) => setTypeProjet(e.target.value)}
+            placeholder="Tous les projets"
+            options={(Object.keys(TYPE_PROJET_LABELS) as TypeProjet[]).map((t) => ({ value: t, label: TYPE_PROJET_LABELS[t] }))}
+          />
+          <Select
+            aria-label="Type de client"
+            value={typeClient}
+            onChange={(e) => setTypeClient(e.target.value)}
+            placeholder="Tous les clients"
+            options={(Object.keys(TYPE_CLIENT_LABELS) as TypeClient[]).map((t) => ({ value: t, label: TYPE_CLIENT_LABELS[t] }))}
+          />
+          <Select
+            aria-label="Statut"
+            value={statut}
+            onChange={(e) => setStatut(e.target.value)}
+            placeholder="Tous les statuts"
+            options={(Object.keys(ETUDE_STATUTS) as EtudeStatut[]).map((s) => ({ value: s, label: ETUDE_STATUTS[s].label }))}
+          />
+          <Select
+            aria-label="Période"
+            value={periode}
+            onChange={(e) => setPeriode(e.target.value)}
+            placeholder="Toutes les dates"
+            options={[
+              { value: "7", label: "7 derniers jours" },
+              { value: "30", label: "30 derniers jours" },
+              { value: "mois", label: "Ce mois-ci" },
+            ]}
+          />
+        </div>
+
+        {/* Nombre de résultats + réinitialisation */}
+        <div className="flex items-center justify-between gap-3 px-4 py-2.5 text-[13px] text-(--slate)">
+          <span>
+            <strong className="text-(--ink)">{resultats.length}</strong> demande{resultats.length > 1 ? "s" : ""}
+            {filtresActifs ? " correspondant aux filtres" : " au total"}
+          </span>
+          {filtresActifs && (
+            <Button variant="ghost" size="sm" icon="x" onClick={reinitialiser}>
+              Réinitialiser
+            </Button>
+          )}
+        </div>
+
+        {/* ----- Tableau ----- */}
+        <DataTable
+          columns={colonnes}
+          rows={resultats}
+          rowKey={(e) => e.id}
+          pageSize={10}
+          onRowClick={(e) => router.push(`/etudes/${e.id}`)}
+          empty={
+            <EmptyState
+              icon="search"
+              title="Aucune demande trouvée"
+              description="Essayez une autre recherche ou réinitialisez les filtres."
+              action={<Button variant="secondary" onClick={reinitialiser}>Réinitialiser les filtres</Button>}
+            />
+          }
+        />
+      </Card>
+    </>
+  );
+}
