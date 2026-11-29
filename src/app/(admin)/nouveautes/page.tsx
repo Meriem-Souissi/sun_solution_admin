@@ -1,8 +1,8 @@
-import EnPreparation from "@/components/ui/EnPreparation";
+import NouveautesList from "@/components/nouveautes/NouveautesList";
+import { nouveautes } from "@/mocks/nouveautes";
 
 export const metadata = { title: "Nouveautés" };
 
-// Page provisoire : sera construite à l'étape 7
-export default function Page() {
-  return <EnPreparation title="Nouveautés" icon="megaphone" etape={7} />;
+export default function NouveautesPage() {
+  return <NouveautesList nouveautesInitiales={nouveautes} />;
 }

@@ -145,6 +145,20 @@ export type Produit = {
   ordre: number; // position sur la page /equipements (1 = en premier)
 };
 
+/** Nouveauté de la section « À la Une chez Sun Solution » (page d'accueil du site). */
+export type Nouveaute = {
+  id: string;
+  badge: string; // petite étiquette, ex. « Nouveauté Produit »
+  titre: string;
+  description: string;
+  image: string; // chemin de l'image (ex. /images/new1.jpg)
+  boutonTexte: string; // ex. « Voir la fiche technique »
+  lien: string; // page du site ou fichier PDF ouvert par le bouton
+  datePublication: string; // « 2026-11-20 »
+  statut: PublicationStatut; // brouillon = non visible sur le site
+  ordre: number; // position dans le carrousel (1 = en premier)
+};
+
 /* ---------------- Admin ---------------- */
 
 export interface AdminUser {

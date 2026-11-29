@@ -79,11 +79,11 @@ export default function DashboardPage() {
         description="Vue d'ensemble de l'activité Sun Solution (données fictives)."
         actions={
           <>
-            {/* Raccourcis — « Ajouter une nouveauté » pointera vers son formulaire à l'étape 7 */}
+            {/* Raccourcis vers les formulaires d'ajout */}
             <Button href="/equipements/nouveau" variant="secondary" icon="plus">
               Ajouter un produit
             </Button>
-            <Button href="/nouveautes" variant="sun" icon="plus">
+            <Button href="/nouveautes/nouveau" variant="sun" icon="plus">
               Ajouter une nouveauté
             </Button>
           </>
