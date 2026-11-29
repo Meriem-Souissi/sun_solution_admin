@@ -7,6 +7,7 @@ import EtudesParMoisChart, { COULEURS_PROJET } from "@/components/dashboard/Etud
 import { delaiReponse } from "@/lib/delai";
 import { formatDateLongue, formatRelative, initials } from "@/lib/format";
 import { ETUDE_STATUTS, MESSAGE_STATUTS, TYPE_CLIENT_LABELS, TYPE_PROJET_LABELS } from "@/lib/statuts";
+import { ETAT_STOCK, etatStock, lignesStock } from "@/lib/stock";
 import { produits } from "@/mocks/equipements";
 import { devisPanier } from "@/mocks/devisPanier";
 import { etudes } from "@/mocks/etudes";
@@ -35,6 +36,20 @@ export default function DashboardPage() {
 
   const devisEnAttente = devisPanier.filter((d) => d.statut === "nouvelle").length;
   const produitsEnLigne = produits.filter((p) => p.visibilite === "en_ligne").length;
+
+  // Alertes stock : chaque modèle (ou produit sans modèle) en rupture ou sous le seuil
+  const alertesStock = produits
+    .flatMap((p) =>
+      lignesStock(p).map((l) => ({
+        produitId: p.id,
+        nom: l.nom,
+        stock: l.stock,
+        seuil: p.seuilAlerte,
+        etat: etatStock(l.stock, p.seuilAlerte),
+      })),
+    )
+    .filter((a) => a.etat !== "ok")
+    .sort((a, b) => a.stock - b.stock); // les ruptures (0) en premier
 
   /* ---------- 2. Répartition par type de projet ---------- */
   const types: TypeProjet[] = ["autorisation", "autoproduction", "pompage"];
@@ -102,7 +117,7 @@ export default function DashboardPage() {
           label="Produits en ligne"
           value={produitsEnLigne}
           icon="panel"
-          trend={`sur ${produits.length} produits au catalogue`}
+          trend={`${alertesStock.length} alerte${alertesStock.length > 1 ? "s" : ""} stock · ${produits.length} au catalogue`}
         />
       </div>
 
@@ -232,6 +247,42 @@ export default function DashboardPage() {
           </ul>
         </Card>
       </div>
+
+      {/* ----- Alertes stock (modèles en rupture ou sous le seuil) ----- */}
+      <Card className="mt-6">
+        <CardHeader
+          title="Alertes stock"
+          description="Modèles en rupture ou sous le seuil d'alerte — à commander auprès des fournisseurs"
+          actions={
+            <Button href="/equipements" variant="ghost" size="sm" iconRight="chevron-right">
+              Voir le catalogue
+            </Button>
+          }
+        />
+        {alertesStock.length === 0 ? (
+          <CardBody>
+            <p className="text-sm text-(--slate)">Aucune alerte : tous les modèles sont au-dessus du seuil.</p>
+          </CardBody>
+        ) : (
+          <ul className="grid sm:grid-cols-2 xl:grid-cols-3">
+            {alertesStock.map((a) => (
+              <li key={a.nom} className="border-b border-(--line) sm:border-r">
+                <Link href={`/equipements/${a.produitId}`} className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-(--sage)/60">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-(--ink)">{a.nom}</p>
+                    <p className="text-xs text-(--slate)">
+                      {a.stock} pièce{a.stock > 1 ? "s" : ""} · seuil {a.seuil}
+                    </p>
+                  </div>
+                  <Badge tone={ETAT_STOCK[a.etat].tone} dot>
+                    {ETAT_STOCK[a.etat].label}
+                  </Badge>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
     </>
   );
 }

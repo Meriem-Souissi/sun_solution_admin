@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import Badge from "@/components/ui/Badge";
 import Button, { IconButton } from "@/components/ui/Button";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
 import { Field, Input, Select, Switch, Textarea } from "@/components/ui/Field";
@@ -12,6 +13,7 @@ import { ConfirmDialog } from "@/components/ui/Modal";
 import NumberInput from "@/components/ui/NumberInput";
 import PageHeader from "@/components/ui/PageHeader";
 import { useToast } from "@/components/ui/Toast";
+import { ETAT_STOCK, etatStock, SEUIL_ALERTE_DEFAUT } from "@/lib/stock";
 import { BADGES, CALCULATEUR_LABELS, CATEGORIES, MARQUES, produits } from "@/mocks/equipements";
 import type { Calculateur, Produit } from "@/types";
 
@@ -34,13 +36,15 @@ const PRODUIT_VIDE: Produit = {
   badge: "",
   unitePuissance: "kW",
   modeles: [],
+  stock: 0,
+  seuilAlerte: SEUIL_ALERTE_DEFAUT,
   visibilite: "en_ligne",
   ordre: produits.length + 1, // ajouté en dernière position
 };
 
 // Un modèle dans le formulaire : on lui ajoute une « cle » unique pour React
 // (nécessaire pour supprimer une ligne au milieu sans mélanger les champs)
-type ModeleForm = { cle: number; nom: string; puissance: number };
+type ModeleForm = { cle: number; nom: string; puissance: number; stock: number };
 let prochaineCle = 1;
 
 export default function ProduitForm({ produitInitial }: { produitInitial?: Produit }) {
@@ -74,11 +78,11 @@ export default function ProduitForm({ produitInitial }: { produitInitial?: Produ
     modifier("caracteristiques", produit.caracteristiques.filter((_, i) => i !== index));
   }
 
-  /* ---------- Modèles (nom + puissance) ---------- */
+  /* ---------- Modèles (nom + puissance + stock) ---------- */
   function ajouterModele() {
-    setModeles([...modeles, { cle: prochaineCle++, nom: "", puissance: 0 }]);
+    setModeles([...modeles, { cle: prochaineCle++, nom: "", puissance: 0, stock: 0 }]);
   }
-  function modifierModele(cle: number, champ: "nom" | "puissance", valeur: string | number) {
+  function modifierModele(cle: number, champ: "nom" | "puissance" | "stock", valeur: string | number) {
     setModeles(modeles.map((m) => (m.cle === cle ? { ...m, [champ]: valeur } : m)));
   }
   function retirerModele(cle: number) {
@@ -207,39 +211,75 @@ export default function ProduitForm({ produitInitial }: { produitInitial?: Produ
             </CardBody>
           </Card>
 
-          {/* --- Modèles et puissances --- */}
+          {/* --- Modèles, puissances et stock --- */}
           <Card>
             <CardHeader
-              title="Modèles et puissances"
-              description="Utilisés par le calculateur du site pour proposer le bon modèle"
+              title="Modèles, puissances et stock"
+              description="Les modèles servent au calculateur du site. Le stock reste interne à l'admin."
             />
             <CardBody className="space-y-4">
-              <Field label="Unité de puissance" htmlFor="unite" className="max-w-48">
-                <Select
-                  id="unite"
-                  value={produit.unitePuissance}
-                  onChange={(e) => modifier("unitePuissance", e.target.value as Produit["unitePuissance"])}
-                  options={[
-                    { value: "W", label: "W (watts)" },
-                    { value: "kW", label: "kW (kilowatts)" },
-                    { value: "HP", label: "HP (chevaux)" },
-                  ]}
-                />
-              </Field>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Unité de puissance" htmlFor="unite">
+                  <Select
+                    id="unite"
+                    value={produit.unitePuissance}
+                    onChange={(e) => modifier("unitePuissance", e.target.value as Produit["unitePuissance"])}
+                    options={[
+                      { value: "W", label: "W (watts)" },
+                      { value: "kW", label: "kW (kilowatts)" },
+                      { value: "HP", label: "HP (chevaux)" },
+                    ]}
+                  />
+                </Field>
+                <Field label="Seuil d'alerte stock" htmlFor="seuil" hint="« Stock faible » à partir de ce nombre de pièces">
+                  <NumberInput
+                    id="seuil"
+                    value={produit.seuilAlerte}
+                    onChange={(n) => modifier("seuilAlerte", n)}
+                    className="input-class"
+                  />
+                </Field>
+              </div>
 
               {modeles.length === 0 ? (
-                <p className="text-sm text-(--slate)">Aucun modèle. Ce produit n&apos;a pas de déclinaisons de puissance.</p>
+                // Produit sans modèle : un seul stock pour tout le produit
+                <div className="rounded-xl bg-(--cream) p-4">
+                  <p className="mb-3 text-sm text-(--slate)">
+                    Aucun modèle : ce produit n&apos;a pas de déclinaisons de puissance, il a donc un stock unique.
+                  </p>
+                  <Field label="Stock du produit (pièces)" htmlFor="stock-produit" className="max-w-56">
+                    <div className="flex items-center gap-3">
+                      <NumberInput
+                        id="stock-produit"
+                        value={produit.stock}
+                        onChange={(n) => modifier("stock", n)}
+                        className="input-class"
+                      />
+                      <PastilleStock quantite={produit.stock} seuil={produit.seuilAlerte} />
+                    </div>
+                  </Field>
+                </div>
               ) : (
                 <div className="space-y-2">
+                  {/* Titres des colonnes (cachés sur mobile) */}
+                  <div className="hidden gap-2 px-1 text-xs font-semibold uppercase tracking-wide text-(--slate) sm:flex">
+                    <span className="flex-1">Modèle</span>
+                    <span className="w-32">Puissance</span>
+                    <span className="w-48">Stock (pièces)</span>
+                    <span className="w-8.5" />
+                  </div>
+
                   {modeles.map((m) => (
-                    <div key={m.cle} className="flex items-center gap-2">
-                      <Input
-                        aria-label="Nom du modèle"
-                        value={m.nom}
-                        onChange={(e) => modifierModele(m.cle, "nom", e.target.value)}
-                        placeholder="Nom du modèle"
-                      />
-                      <div className="flex w-36 shrink-0 items-center gap-1.5">
+                    <div key={m.cle} className="flex flex-wrap items-center gap-2 border-b border-(--line) pb-2 sm:flex-nowrap sm:border-0 sm:pb-0">
+                      <div className="w-full sm:w-auto sm:flex-1">
+                        <Input
+                          aria-label="Nom du modèle"
+                          value={m.nom}
+                          onChange={(e) => modifierModele(m.cle, "nom", e.target.value)}
+                          placeholder="Nom du modèle"
+                        />
+                      </div>
+                      <div className="flex w-32 shrink-0 items-center gap-1.5">
                         <NumberInput
                           aria-label="Puissance"
                           value={m.puissance}
@@ -248,6 +288,15 @@ export default function ProduitForm({ produitInitial }: { produitInitial?: Produ
                           className="input-class"
                         />
                         <span className="text-sm text-(--slate)">{produit.unitePuissance}</span>
+                      </div>
+                      <div className="flex w-48 shrink-0 items-center gap-2">
+                        <NumberInput
+                          aria-label="Stock"
+                          value={m.stock}
+                          onChange={(n) => modifierModele(m.cle, "stock", n)}
+                          className="input-class w-20"
+                        />
+                        <PastilleStock quantite={m.stock} seuil={produit.seuilAlerte} />
                       </div>
                       <IconButton icon="trash" label="Retirer le modèle" danger onClick={() => retirerModele(m.cle)} />
                     </div>
@@ -386,5 +435,15 @@ export default function ProduitForm({ produitInitial }: { produitInitial?: Produ
         danger
       />
     </>
+  );
+}
+
+// Petite pastille d'état du stock à côté d'une quantité
+function PastilleStock({ quantite, seuil }: { quantite: number; seuil: number }) {
+  const etat = ETAT_STOCK[etatStock(quantite, seuil)];
+  return (
+    <Badge tone={etat.tone} dot>
+      {etat.label}
+    </Badge>
   );
 }

@@ -13,7 +13,8 @@ import Icon from "@/components/ui/Icon";
 import { ConfirmDialog } from "@/components/ui/Modal";
 import PageHeader from "@/components/ui/PageHeader";
 import { useToast } from "@/components/ui/Toast";
-import { CALCULATEUR_LABELS, CATEGORIES, MARQUES } from "@/mocks/equipements";
+import { ETAT_STOCK, etatProduit, stockTotal, type EtatStock } from "@/lib/stock";
+import { CATEGORIES, MARQUES } from "@/mocks/equipements";
 import type { Produit } from "@/types";
 
 /*
@@ -33,6 +34,7 @@ export default function EquipementsList({ produitsInitiaux }: { produitsInitiaux
   const [categorie, setCategorie] = useState("");
   const [marque, setMarque] = useState("");
   const [visibilite, setVisibilite] = useState("");
+  const [filtreStock, setFiltreStock] = useState(""); // "ok", "faible" ou "rupture"
 
   /* ---------- Filtrage ---------- */
   const texte = recherche.trim().toLowerCase();
@@ -42,6 +44,7 @@ export default function EquipementsList({ produitsInitiaux }: { produitsInitiaux
       if (categorie && p.categorie !== categorie) return false;
       if (marque && p.marque !== marque) return false;
       if (visibilite && p.visibilite !== visibilite) return false;
+      if (filtreStock && etatProduit(p) !== filtreStock) return false;
       return true;
     })
     .sort((a, b) => a.ordre - b.ordre); // même ordre que sur le site
@@ -109,17 +112,25 @@ export default function EquipementsList({ produitsInitiaux }: { produitsInitiaux
       render: (p) => p.categorie,
     },
     {
-      key: "details",
-      header: "Modèles / Calculateur",
-      hideOnMobile: true,
-      render: (p) => (
-        <div className="text-xs text-(--slate)">
-          <p>
-            {p.modeles.length} modèle{p.modeles.length > 1 ? "s" : ""}
-          </p>
-          <p>{p.calculateur ? CALCULATEUR_LABELS[p.calculateur] : "Pas de calculateur"}</p>
-        </div>
-      ),
+      // Pastille = état le plus grave parmi les modèles (une rupture l'emporte)
+      key: "stock",
+      header: "Stock",
+      className: "w-px whitespace-nowrap",
+      sortValue: (p) => stockTotal(p),
+      render: (p) => {
+        const etat = ETAT_STOCK[etatProduit(p)];
+        return (
+          <div className="space-y-1">
+            <Badge tone={etat.tone} dot>
+              {etat.label}
+            </Badge>
+            <p className="text-xs text-(--slate)">
+              {stockTotal(p)} pièces
+              {p.modeles.length > 0 && ` · ${p.modeles.length} modèle${p.modeles.length > 1 ? "s" : ""}`}
+            </p>
+          </div>
+        );
+      },
     },
     {
       key: "visibilite",
@@ -152,7 +163,7 @@ export default function EquipementsList({ produitsInitiaux }: { produitsInitiaux
     },
   ];
 
-  const filtresActifs = recherche || categorie || marque || visibilite;
+  const filtresActifs = recherche || categorie || marque || visibilite || filtreStock;
 
   return (
     <>
@@ -177,7 +188,7 @@ export default function EquipementsList({ produitsInitiaux }: { produitsInitiaux
         {/* ----- Filtres ----- */}
         <div className="grid gap-3 border-b border-(--line) p-4 md:grid-cols-2 xl:grid-cols-5">
           <SearchInput
-            className="md:col-span-2"
+            className="md:col-span-2 xl:col-span-5" // recherche sur toute la largeur
             placeholder="Nom ou description du produit…"
             value={recherche}
             onChange={(e) => setRecherche(e.target.value)}
@@ -205,6 +216,13 @@ export default function EquipementsList({ produitsInitiaux }: { produitsInitiaux
               { value: "en_ligne", label: "En ligne" },
               { value: "masque", label: "Masqués" },
             ]}
+          />
+          <Select
+            aria-label="État du stock"
+            value={filtreStock}
+            onChange={(e) => setFiltreStock(e.target.value)}
+            placeholder="Tous les stocks"
+            options={(Object.keys(ETAT_STOCK) as EtatStock[]).map((e) => ({ value: e, label: ETAT_STOCK[e].label }))}
           />
         </div>
 

@@ -8,6 +8,7 @@ import Modal from "@/components/ui/Modal";
 import NumberInput from "@/components/ui/NumberInput";
 import { useToast } from "@/components/ui/Toast";
 import { formatDate, formatPrice } from "@/lib/format";
+import { stockPourDesignation } from "@/lib/stock";
 import { produits } from "@/mocks/equipements";
 import { MAINTENANT } from "@/mocks/maintenant";
 import type { LigneDevis } from "@/types";
@@ -27,8 +28,9 @@ type Client = {
 };
 
 // Suggestions proposées dans le champ « Désignation »
+// (produits + chacun de leurs modèles, pour pouvoir chiffrer un modèle précis)
 const SUGGESTIONS = [
-  ...produits.map((p) => p.nom),
+  ...produits.flatMap((p) => [p.nom, ...p.modeles.map((m) => m.nom).filter((nom) => nom !== p.nom)]),
   "Structure aluminium + câblage",
   "Installation et mise en service",
   "Démarches administratives STEG",
@@ -126,6 +128,7 @@ export default function DevisEditor({
                       placeholder="Produit ou prestation"
                       className="input-class py-2"
                     />
+                    <InfoStock designation={l.designation} quantite={l.quantite} />
                   </td>
                   <td className="px-2 py-2">
                     {/* Quantité : nombre entier uniquement */}
@@ -377,4 +380,22 @@ function DocumentDevis({
       </p>
     </div>
   );
+}
+
+/*
+  Petite ligne sous la désignation : stock disponible pour ce produit/modèle.
+  Rien n'est affiché pour une prestation (ex. « Installation »).
+*/
+function InfoStock({ designation, quantite }: { designation: string; quantite: number }) {
+  const stock = stockPourDesignation(produits, designation);
+  if (stock === null) return null;
+
+  if (quantite > stock) {
+    return (
+      <p className="mt-1 text-xs font-semibold text-(--terracotta)">
+        Stock insuffisant : {stock} disponible{stock > 1 ? "s" : ""}
+      </p>
+    );
+  }
+  return <p className="mt-1 text-xs text-(--slate)">Stock : {stock} disponible{stock > 1 ? "s" : ""}</p>;
 }

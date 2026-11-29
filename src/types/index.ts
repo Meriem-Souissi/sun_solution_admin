@@ -137,7 +137,10 @@ export type Produit = {
   badge?: string; // ex. « Top Vente »
   calculateur?: Calculateur;
   unitePuissance: "W" | "kW" | "HP";
-  modeles: { nom: string; puissance: number }[]; // utilisés par les calculateurs
+  // Modèles (utilisés par les calculateurs du site) avec leur stock
+  modeles: { nom: string; puissance: number; stock: number }[];
+  stock: number; // stock du produit, utilisé seulement s'il n'a AUCUN modèle
+  seuilAlerte: number; // « stock faible » à partir de ce nombre de pièces (par défaut 10)
   visibilite: VisibiliteStatut;
   ordre: number; // position sur la page /equipements (1 = en premier)
 };
