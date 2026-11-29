@@ -1,0 +1,251 @@
+"use client";
+
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import Button from "@/components/ui/Button";
+import { Card, CardBody, CardHeader } from "@/components/ui/Card";
+import { Field, Input, RadioCards, Select, Textarea } from "@/components/ui/Field";
+import FileDropzone, { type LocalFile } from "@/components/ui/FileDropzone";
+import Icon from "@/components/ui/Icon";
+import { ConfirmDialog } from "@/components/ui/Modal";
+import NumberInput from "@/components/ui/NumberInput";
+import PageHeader from "@/components/ui/PageHeader";
+import { useToast } from "@/components/ui/Toast";
+import { formatPuissance } from "@/lib/format";
+import { CATEGORIES_PROJET, GOUVERNORATS } from "@/mocks/projets";
+import type { CategorieProjet, Projet, PublicationStatut } from "@/types";
+
+/*
+  Formulaire d'un projet :
+  - ajout        (/projets/nouveau) → pas de `projetInitial`
+  - modification (/projets/[id])    → `projetInitial` = le projet
+  L'aperçu de la carte (à droite) se met à jour pendant la saisie.
+*/
+
+const PROJET_VIDE: Projet = {
+  id: "",
+  titre: "",
+  categorie: "Résidentiel",
+  gouvernorat: "",
+  puissanceKwc: 0,
+  description: "",
+  image: "",
+  statut: "brouillon",
+};
+
+export default function ProjetForm({ projetInitial }: { projetInitial?: Projet }) {
+  const router = useRouter();
+  const toast = useToast();
+  const estNouveau = !projetInitial;
+
+  const [projet, setProjet] = useState<Projet>(projetInitial ?? PROJET_VIDE);
+  const [nouvelleImage, setNouvelleImage] = useState<LocalFile[]>([]);
+  const [erreurs, setErreurs] = useState<Record<string, string>>({});
+  const [confirmerSuppression, setConfirmerSuppression] = useState(false);
+
+  // Modifie un seul champ (ex. : modifier("gouvernorat", "Sfax"))
+  function modifier<K extends keyof Projet>(champ: K, valeur: Projet[K]) {
+    setProjet({ ...projet, [champ]: valeur });
+  }
+
+  // Image affichée : la nouvelle (si déposée), sinon l'image actuelle
+  const image = nouvelleImage[0]?.url ?? projet.image;
+
+  function enregistrer() {
+    const nouvellesErreurs: Record<string, string> = {};
+    if (!projet.titre.trim()) nouvellesErreurs.titre = "Le titre est obligatoire.";
+    if (!projet.gouvernorat) nouvellesErreurs.gouvernorat = "Choisissez un gouvernorat.";
+    if (projet.puissanceKwc <= 0) nouvellesErreurs.puissance = "Indiquez la puissance installée.";
+    if (!image) nouvellesErreurs.image = "Ajoutez une photo de la réalisation.";
+    setErreurs(nouvellesErreurs);
+
+    if (Object.keys(nouvellesErreurs).length > 0) {
+      toast("Certains champs obligatoires sont incomplets", "error");
+      return;
+    }
+
+    // Plus tard : envoi au back-end. Pour l'instant : simulation.
+    toast(projet.statut === "publie" ? "Projet enregistré et publié (démo)" : "Brouillon enregistré (démo)");
+    router.push("/projets");
+  }
+
+  return (
+    <>
+      <PageHeader
+        eyebrow="Projets & références"
+        title={estNouveau ? "Ajouter un projet" : "Modifier le projet"}
+        breadcrumb={[
+          { label: "Accueil", href: "/" },
+          { label: "Projets & références", href: "/projets" },
+          { label: estNouveau ? "Nouveau projet" : "Modifier" },
+        ]}
+      />
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        {/* ===== Colonne principale ===== */}
+        <div className="min-w-0 space-y-6 lg:col-span-2">
+          <Card>
+            <CardHeader title="Réalisation" />
+            <CardBody className="grid gap-5 md:grid-cols-2">
+              <Field label="Titre" htmlFor="titre" required error={erreurs.titre} className="md:col-span-2">
+                <Input
+                  id="titre"
+                  value={projet.titre}
+                  onChange={(e) => modifier("titre", e.target.value)}
+                  placeholder="Ex. : Pompage Solaire Photovoltaïque"
+                  invalid={!!erreurs.titre}
+                />
+              </Field>
+
+              <Field label="Catégorie" required className="md:col-span-2">
+                <RadioCards
+                  name="categorie"
+                  value={projet.categorie}
+                  onChange={(v) => modifier("categorie", v as CategorieProjet)}
+                  options={CATEGORIES_PROJET.map((c) => ({ value: c, label: c }))}
+                />
+              </Field>
+
+              <Field label="Gouvernorat" htmlFor="gouvernorat" required error={erreurs.gouvernorat}>
+                <Select
+                  id="gouvernorat"
+                  value={projet.gouvernorat}
+                  onChange={(e) => modifier("gouvernorat", e.target.value)}
+                  placeholder="Choisir un gouvernorat"
+                  options={GOUVERNORATS.map((g) => ({ value: g, label: g }))}
+                />
+              </Field>
+
+              <Field
+                label="Puissance installée (kWc)"
+                htmlFor="puissance"
+                required
+                error={erreurs.puissance}
+                // Rappel de la conversion affichée sur le site
+                hint={projet.puissanceKwc > 0 ? `Affiché sur le site : ${formatPuissance(projet.puissanceKwc)}` : "1 MWc = 1 000 kWc"}
+              >
+                <NumberInput
+                  id="puissance"
+                  value={projet.puissanceKwc}
+                  onChange={(n) => modifier("puissanceKwc", n)}
+                  decimales={1}
+                  placeholder="Ex. : 50"
+                  className="input-class"
+                />
+              </Field>
+
+              <Field label="Description" htmlFor="description" className="md:col-span-2">
+                <Textarea
+                  id="description"
+                  rows={3}
+                  value={projet.description}
+                  onChange={(e) => modifier("description", e.target.value)}
+                  placeholder="Ex. : Installation en toiture plate avec revente du surplus."
+                />
+              </Field>
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader title="Photo" description="Photo de la réalisation, format paysage conseillé" />
+            <CardBody>
+              <Field label="Photo du projet" required error={erreurs.image}>
+                <FileDropzone
+                  accept="image/*"
+                  value={nouvelleImage}
+                  onChange={setNouvelleImage}
+                  label={projet.image ? "Remplacer la photo" : "Déposer une photo"}
+                  hint="JPG ou PNG"
+                />
+              </Field>
+            </CardBody>
+          </Card>
+        </div>
+
+        {/* ===== Colonne de droite ===== */}
+        <div className="min-w-0 space-y-6">
+          <Card>
+            <CardHeader title="Publication" />
+            <CardBody>
+              <RadioCards
+                name="statut"
+                value={projet.statut}
+                onChange={(v) => modifier("statut", v as PublicationStatut)}
+                options={[
+                  { value: "brouillon", label: "Brouillon" },
+                  { value: "publie", label: "Publié" },
+                ]}
+              />
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardBody className="space-y-2">
+              <Button variant="sun" icon="check" className="w-full" onClick={enregistrer}>
+                {estNouveau ? "Ajouter le projet" : "Enregistrer les modifications"}
+              </Button>
+              <Button href="/projets" variant="secondary" className="w-full">
+                Annuler
+              </Button>
+              {!estNouveau && (
+                <Button variant="ghost" icon="trash" className="w-full" onClick={() => setConfirmerSuppression(true)}>
+                  Supprimer le projet
+                </Button>
+              )}
+            </CardBody>
+          </Card>
+
+          {/* Aperçu de la carte de la page /projets */}
+          <div className="lg:sticky lg:top-20">
+            <p className="section-title mb-3">Aperçu de la carte</p>
+            <div className="overflow-hidden rounded-2xl border border-(--line) bg-white shadow-md">
+              <div className="relative h-48 bg-(--cream-2)">
+                {image ? (
+                  nouvelleImage.length > 0 ? (
+                    // Image déposée (blob:) → <img> ; image du site → next/image
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={image} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    <Image src={image} alt="" fill sizes="(min-width: 1024px) 25vw, 90vw" className="object-cover" />
+                  )
+                ) : (
+                  <div className="flex h-full items-center justify-center text-(--slate)">
+                    <Icon name="image" size={36} />
+                  </div>
+                )}
+                <span className="absolute left-3 top-3 rounded-full bg-white/95 px-3 py-1 text-xs font-bold text-(--forest)">
+                  {projet.categorie}
+                </span>
+              </div>
+              <div className="p-5">
+                <p className="flex items-center gap-1 text-xs text-(--slate)">
+                  <Icon name="map-pin" size={13} />
+                  {projet.gouvernorat || "Gouvernorat"}
+                </p>
+                <h3 className="mt-1 text-lg font-semibold text-(--ink)">{projet.titre || "Titre du projet"}</h3>
+                <p className="text-lg font-bold text-(--gold-deep)">
+                  {projet.puissanceKwc > 0 ? formatPuissance(projet.puissanceKwc) : "— kWc"}
+                </p>
+                <p className="mt-1 text-sm text-(--slate)">{projet.description || "La description apparaîtra ici."}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <ConfirmDialog
+        open={confirmerSuppression}
+        onClose={() => setConfirmerSuppression(false)}
+        onConfirm={() => {
+          toast("Projet supprimé (démo)");
+          router.push("/projets");
+        }}
+        title="Supprimer ce projet ?"
+        message={`« ${projet.titre} » sera retiré de la page Projets du site.`}
+        confirmLabel="Supprimer"
+        danger
+      />
+    </>
+  );
+}

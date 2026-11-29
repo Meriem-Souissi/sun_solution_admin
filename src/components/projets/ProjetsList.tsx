@@ -1,0 +1,186 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useState } from "react";
+import { StatusBadge } from "@/components/ui/Badge";
+import Button, { IconButton } from "@/components/ui/Button";
+import { Card, StatCard } from "@/components/ui/Card";
+import EmptyState from "@/components/ui/EmptyState";
+import { SearchInput } from "@/components/ui/Field";
+import Icon from "@/components/ui/Icon";
+import { ConfirmDialog } from "@/components/ui/Modal";
+import PageHeader from "@/components/ui/PageHeader";
+import { useToast } from "@/components/ui/Toast";
+import { cn } from "@/lib/cn";
+import { formatPuissance } from "@/lib/format";
+import { PUBLICATION_STATUTS } from "@/lib/statuts";
+import { CATEGORIES_PROJET } from "@/mocks/projets";
+import type { CategorieProjet, Projet } from "@/types";
+
+/*
+  Projets & références (page /projets du site).
+  Les chiffres clés en haut sont calculés à partir des projets PUBLIÉS :
+  ce sont eux qui alimentent « +X installations » et « xx MW » sur le site.
+*/
+
+export default function ProjetsList({ projetsInitiaux }: { projetsInitiaux: Projet[] }) {
+  const toast = useToast();
+  const [projets, setProjets] = useState(projetsInitiaux);
+  const [categorie, setCategorie] = useState<"toutes" | CategorieProjet>("toutes");
+  const [recherche, setRecherche] = useState("");
+  const [aSupprimer, setASupprimer] = useState<Projet | null>(null);
+
+  /* ---------- Chiffres clés (projets publiés uniquement) ---------- */
+  const publies = projets.filter((p) => p.statut === "publie");
+  const puissanceTotale = publies.reduce((somme, p) => somme + p.puissanceKwc, 0);
+  // new Set(...) garde chaque gouvernorat une seule fois
+  const nbGouvernorats = new Set(publies.map((p) => p.gouvernorat)).size;
+
+  /* ---------- Filtrage ---------- */
+  const texte = recherche.trim().toLowerCase();
+  const resultats = projets.filter((p) => {
+    if (categorie !== "toutes" && p.categorie !== categorie) return false;
+    if (texte && !(p.titre + " " + p.gouvernorat + " " + p.description).toLowerCase().includes(texte)) return false;
+    return true;
+  });
+
+  /* ---------- Actions ---------- */
+  function basculerStatut(projet: Projet) {
+    const nouveauStatut = projet.statut === "publie" ? "brouillon" : "publie";
+    setProjets(projets.map((p) => (p.id === projet.id ? { ...p, statut: nouveauStatut } : p)));
+    toast(nouveauStatut === "publie" ? "Projet publié sur le site" : "Projet repassé en brouillon");
+  }
+
+  function supprimer(projet: Projet) {
+    setProjets(projets.filter((p) => p.id !== projet.id));
+    toast("Projet supprimé");
+  }
+
+  return (
+    <>
+      <PageHeader
+        eyebrow="Contenu du site"
+        title="Projets & références"
+        description="Réalisations affichées sur la page « Projets » du site."
+        breadcrumb={[{ label: "Accueil", href: "/" }, { label: "Projets & références" }]}
+        actions={
+          <Button href="/projets/nouveau" variant="sun" icon="plus">
+            Ajouter un projet
+          </Button>
+        }
+      />
+
+      {/* ----- Chiffres clés calculés automatiquement ----- */}
+      <div className="grid gap-4 sm:grid-cols-3">
+        <StatCard label="Installations réalisées" value={publies.length} icon="briefcase" trend="projets publiés" />
+        <StatCard label="Puissance cumulée" value={formatPuissance(puissanceTotale)} icon="sun" accent="gold" />
+        <StatCard label="Gouvernorats" value={nbGouvernorats} icon="map-pin" accent="sky" trend="couverts par nos réalisations" />
+      </div>
+      <p className="mt-2 mb-6 flex items-center gap-1.5 text-xs text-(--slate)">
+        <Icon name="info" size={13} className="shrink-0" />
+        Calculés à partir des projets publiés. Ils pourront remplacer les textes provisoires « +X installations » et
+        « xx MW » de la page d&apos;accueil.
+      </p>
+
+      <Card className="overflow-hidden">
+        {/* ----- Filtres : catégories + recherche ----- */}
+        <div className="flex flex-col gap-3 border-b border-(--line) p-4 xl:flex-row xl:items-center xl:justify-between">
+          <div className="no-scrollbar flex gap-1 overflow-x-auto">
+            {(["toutes", ...CATEGORIES_PROJET] as const).map((c) => {
+              const nombre = c === "toutes" ? projets.length : projets.filter((p) => p.categorie === c).length;
+              const actif = c === categorie;
+              return (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setCategorie(c)}
+                  className={cn(
+                    "flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors cursor-pointer",
+                    actif ? "bg-(--forest) text-(--cream)" : "text-(--slate) hover:bg-(--sage) hover:text-(--forest)",
+                  )}
+                >
+                  {c === "toutes" ? "Tous" : c}
+                  <span className={cn("rounded-full px-1.5 text-xs", actif ? "bg-white/20" : "bg-(--cream-2)")}>
+                    {nombre}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <SearchInput
+            className="xl:w-72"
+            placeholder="Titre, gouvernorat…"
+            value={recherche}
+            onChange={(e) => setRecherche(e.target.value)}
+          />
+        </div>
+
+        {/* ----- Grille de cartes ----- */}
+        {resultats.length === 0 ? (
+          <EmptyState icon="briefcase" title="Aucun projet trouvé" description="Essayez une autre catégorie ou recherche." />
+        ) : (
+          <div className="grid gap-5 p-4 sm:grid-cols-2 sm:p-5 xl:grid-cols-3">
+            {resultats.map((p) => (
+              <article
+                key={p.id}
+                className={cn(
+                  "flex flex-col overflow-hidden rounded-2xl border border-(--line) bg-white",
+                  p.statut === "brouillon" && "border-dashed", // brouillon : bordure pointillée
+                )}
+              >
+                <div className="relative h-44">
+                  <Image src={p.image} alt="" fill sizes="(min-width: 1280px) 25vw, (min-width: 640px) 45vw, 90vw" className="object-cover" />
+                  <span className="absolute left-3 top-3 rounded-full bg-white/95 px-3 py-1 text-xs font-bold text-(--forest)">
+                    {p.categorie}
+                  </span>
+                </div>
+
+                <div className="flex flex-1 flex-col p-4">
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <p className="flex items-center gap-1 text-xs text-(--slate)">
+                      <Icon name="map-pin" size={13} />
+                      {p.gouvernorat}
+                    </p>
+                    <StatusBadge statut={PUBLICATION_STATUTS[p.statut]} />
+                  </div>
+                  <h3 className="font-semibold text-(--ink)">{p.titre}</h3>
+                  <p className="mt-0.5 text-lg font-bold text-(--gold-deep)">{formatPuissance(p.puissanceKwc)}</p>
+                  <p className="mt-1 line-clamp-2 flex-1 text-sm text-(--slate)">{p.description}</p>
+
+                  {/* Actions */}
+                  <div className="mt-4 flex items-center justify-end gap-1.5 border-t border-(--line) pt-3">
+                    <IconButton
+                      icon={p.statut === "publie" ? "eye-off" : "eye"}
+                      label={p.statut === "publie" ? "Repasser en brouillon" : "Publier"}
+                      onClick={() => basculerStatut(p)}
+                    />
+                    <Link
+                      href={`/projets/${p.id}`}
+                      aria-label={`Modifier ${p.titre}`}
+                      title="Modifier"
+                      className="inline-flex h-8.5 w-8.5 items-center justify-center rounded-full border border-(--line) bg-white text-(--forest) transition-colors hover:border-(--forest) hover:bg-(--forest) hover:text-(--cream)"
+                    >
+                      <Icon name="edit" size={16} />
+                    </Link>
+                    <IconButton icon="trash" label="Supprimer" danger onClick={() => setASupprimer(p)} />
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      <ConfirmDialog
+        open={aSupprimer !== null}
+        onClose={() => setASupprimer(null)}
+        onConfirm={() => aSupprimer && supprimer(aSupprimer)}
+        title="Supprimer ce projet ?"
+        message={`« ${aSupprimer?.titre ?? ""} » (${aSupprimer?.gouvernorat ?? ""}) sera retiré de la page Projets du site.`}
+        confirmLabel="Supprimer"
+        danger
+      />
+    </>
+  );
+}

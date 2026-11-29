@@ -159,6 +159,21 @@ export type Nouveaute = {
   ordre: number; // position dans le carrousel (1 = en premier)
 };
 
+/** Catégories de la page /projets du site. */
+export type CategorieProjet = "Centrale" | "Résidentiel" | "Collectivité" | "Agriculture" | "Off-Grid";
+
+/** Projet / référence (page /projets du site). */
+export type Projet = {
+  id: string;
+  titre: string;
+  categorie: CategorieProjet;
+  gouvernorat: string; // ex. « Sidi Bouzid »
+  puissanceKwc: number; // toujours saisie en kWc (1 MWc = 1 000 kWc)
+  description: string;
+  image: string;
+  statut: PublicationStatut; // brouillon = non visible sur le site
+};
+
 /* ---------------- Admin ---------------- */
 
 export interface AdminUser {

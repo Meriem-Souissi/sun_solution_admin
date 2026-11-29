@@ -79,3 +79,14 @@ export function versChampDate(iso: string) {
 export function depuisChampDate(valeur: string) {
   return new Date(valeur + ":00+01:00").toISOString();
 }
+
+/**
+ * Puissance installée : saisie en kWc, affichée en MWc à partir de 1 000 kWc.
+ * 2.2 → « 2,2 kWc » ; 1737.7 → « 1,74 MWc »
+ */
+export function formatPuissance(kwc: number) {
+  if (kwc >= 1000) {
+    return (kwc / 1000).toLocaleString(LOCALE, { maximumFractionDigits: 2 }) + " MWc";
+  }
+  return kwc.toLocaleString(LOCALE, { maximumFractionDigits: 1 }) + " kWc";
+}
