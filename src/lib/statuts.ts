@@ -6,7 +6,6 @@ import type {
   Tone,
   TypeClient,
   TypeProjet,
-  VisibiliteStatut,
 } from "@/types";
 
 export interface StatutInfo {
@@ -57,11 +56,6 @@ export const DEVIS_PANIER_STATUTS: Record<DevisPanierStatut, StatutInfo> = {
 export const PUBLICATION_STATUTS: Record<PublicationStatut, StatutInfo> = {
   brouillon: { label: "Brouillon", tone: "neutral" },
   publie: { label: "Publié", tone: "success" },
-};
-
-export const VISIBILITE_STATUTS: Record<VisibiliteStatut, StatutInfo> = {
-  en_ligne: { label: "En ligne", tone: "success" },
-  masque: { label: "Masqué", tone: "neutral" },
 };
 
 /* ---------- Libellés des types (formulaire /devis du site) ---------- */

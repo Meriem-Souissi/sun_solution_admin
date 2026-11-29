@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import { parametres } from "@/mocks/parametres";
 import LoginForm from "./LoginForm";
+
+// Mêmes chiffres que la page d'accueil du site (réglés dans Paramètres)
+const chiffres = parametres.chiffres;
 
 export const metadata: Metadata = { title: "Connexion" };
 
@@ -50,15 +54,15 @@ export default function ConnexionPage() {
           {/* Chiffres repris du site public */}
           <div className="grid grid-cols-3 gap-6 border-t border-white/15 pt-6">
             <div>
-              <p className="text-2xl font-bold">8 ans</p>
+              <p className="text-2xl font-bold">{chiffres.anneesExperience} ans</p>
               <p className="text-xs text-(--cream)/65">d&apos;expérience terrain</p>
             </div>
             <div>
-              <p className="text-2xl font-bold">15 ans</p>
+              <p className="text-2xl font-bold">{chiffres.garantiePanneaux} ans</p>
               <p className="text-xs text-(--cream)/65">garantie panneaux</p>
             </div>
             <div>
-              <p className="text-2xl font-bold">98%</p>
+              <p className="text-2xl font-bold">{chiffres.clientsSatisfaits}%</p>
               <p className="text-xs text-(--cream)/65">clients satisfaits</p>
             </div>
           </div>
