@@ -10,7 +10,7 @@ export const nouveautes: Nouveaute[] = [
     badge: "Nouveauté Produit",
     titre: "Maximisez votre production avec les modules JONSOL 550W",
     description:
-      "Découvrez la nouvelle génération de panneaux monocristallins à technologie Half-Cut. Rendement exceptionnel, même par faible ensoleillement.",
+      "Découvrez la nouvelle génération de modules monocristallins à technologie Half-Cut. Rendement exceptionnel, même par faible ensoleillement.",
     image: "/images/new1.jpg",
     boutonTexte: "Voir la fiche technique",
     lien: "/fiches-techniques/fiche technique Jonsol.pdf",
@@ -21,9 +21,9 @@ export const nouveautes: Nouveaute[] = [
   {
     id: "simulateur",
     badge: "Outil Gratuit",
-    titre: "Calculez vos besoins en panneaux solaires en 2 clics",
+    titre: "Calculez vos besoins en modules solaires en 2 clics",
     description:
-      "Utilisez notre nouveau simulateur interactif pour estimer le nombre exact de panneaux et la puissance crête (kWc) nécessaire à votre projet.",
+      "Utilisez notre nouveau simulateur interactif pour estimer le nombre exact de modules et la puissance crête (kWc) nécessaire à votre projet.",
     image: "/images/new2.jpg",
     boutonTexte: "Essayer le simulateur",
     lien: "/calculateurs/panneaux",
@@ -51,7 +51,7 @@ export const nouveautes: Nouveaute[] = [
     description:
       "Sun Solution prend en charge l'intégralité de votre dossier technique et administratif du premier rendez-vous à la mise en service.",
     image: "/images/new4.jpg",
-    boutonTexte: "Demander une étude gratuite",
+    boutonTexte: "Demander une étude",
     lien: "/devis",
     datePublication: "2026-11-05",
     statut: "publie",
@@ -76,7 +76,7 @@ export const nouveautes: Nouveaute[] = [
     badge: "Agriculture",
     titre: "Pompage solaire : les variateurs INVT GD100-PV en stock",
     description:
-      "Irriguez vos cultures sans gasoil ni facture STEG grâce au pompage solaire. Étude gratuite pour les agriculteurs.",
+      "Irriguez vos cultures sans gasoil ni facture STEG grâce au pompage solaire. Étude pour les agriculteurs.",
     image: "/images/projets/pompage.jpg",
     boutonTexte: "Voir les équipements",
     lien: "/equipements",
@@ -91,11 +91,11 @@ export const BADGES_NOUVEAUTES = [...new Set(nouveautes.map((n) => n.badge))];
 
 // Liens proposés en suggestion : pages du site + fiches techniques des produits
 export const LIENS_SUGGERES = [
-  { valeur: "/devis", label: "Page « Demander une étude gratuite »" },
+  { valeur: "/devis", label: "Page « Demander une étude »" },
   { valeur: "/equipements", label: "Page « Équipements »" },
   { valeur: "/projets", label: "Page « Projets »" },
   { valeur: "/#contact", label: "Formulaire de contact" },
-  { valeur: "/calculateurs/panneaux", label: "Calculateur de panneaux" },
+  { valeur: "/calculateurs/panneaux", label: "Calculateur de modules" },
   { valeur: "/calculateurs/onduleur", label: "Calculateur d'onduleur" },
   { valeur: "/calculateurs/batterie", label: "Calculateur de batterie" },
   { valeur: "/calculateurs/variateur", label: "Calculateur de variateur" },

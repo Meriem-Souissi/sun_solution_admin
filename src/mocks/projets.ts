@@ -38,7 +38,7 @@ export const projets: Projet[] = [
     categorie: "Collectivité",
     gouvernorat: "Zaghouan",
     puissanceKwc: 11,
-    description: "Système autonome de luminaires LED par panneaux solaires.",
+    description: "Système autonome de luminaires LED par modules solaires.",
     image: "/images/projets/eclairage public.jpg",
     statut: "publie",
   },
@@ -59,7 +59,7 @@ export const projets: Projet[] = [
     gouvernorat: "Mahdia",
     puissanceKwc: 5.5,
     description:
-      "Système autonome d'alimentation électrique d'une habitation par panneaux solaires photovoltaïques Off-Grid.",
+      "Système autonome d'alimentation électrique d'une habitation par modules solaires photovoltaïques Off-Grid.",
     image: "/images/projets/installation-off-grid.jpg",
     statut: "publie",
   },

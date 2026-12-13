@@ -130,30 +130,34 @@ export default function EtudesParMoisChart({
         ))}
       </div>
 
-      {/* Version tableau pour les lecteurs d'écran */}
-      <table className="sr-only">
-        <caption>Demandes d&apos;étude par mois et par type de projet</caption>
-        <thead>
-          <tr>
-            <th>Mois</th>
-            {TYPES.map((type) => (
-              <th key={type}>{TYPE_PROJET_LABELS[type]}</th>
-            ))}
-            <th>Total</th>
-          </tr>
-        </thead>
-        <tbody>
-          {mois.map((m) => (
-            <tr key={m.labelLong}>
-              <td>{m.labelLong}</td>
+      {/* Version tableau pour les lecteurs d'écran.
+          sr-only est mis sur une <div> : un <table> ne peut pas rétrécir
+          sous la largeur de son contenu et ferait déborder la page sur mobile. */}
+      <div className="sr-only">
+        <table>
+          <caption>Demandes d&apos;étude par mois et par type de projet</caption>
+          <thead>
+            <tr>
+              <th>Mois</th>
               {TYPES.map((type) => (
-                <td key={type}>{m.parType[type]}</td>
+                <th key={type}>{TYPE_PROJET_LABELS[type]}</th>
               ))}
-              <td>{m.total}</td>
+              <th>Total</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {mois.map((m) => (
+              <tr key={m.labelLong}>
+                <td>{m.labelLong}</td>
+                {TYPES.map((type) => (
+                  <td key={type}>{m.parType[type]}</td>
+                ))}
+                <td>{m.total}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

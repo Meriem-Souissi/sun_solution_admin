@@ -31,9 +31,9 @@ const MODELES = [
       `Bonjour ${m.nom},\n\nMerci pour votre message. Un conseiller Sun Solution vous rappellera dans les plus brefs délais au ${m.telephone}.\n\nCordialement,\nL'équipe Sun Solution\n+216 71 781 089`,
   },
   {
-    titre: "Proposer l'étude gratuite",
+    titre: "Proposer l'étude",
     texte: (m: Message) =>
-      `Bonjour ${m.nom},\n\nMerci pour votre intérêt. Pour vous proposer une solution adaptée, nous vous invitons à remplir notre demande d'étude gratuite et sans engagement :\nhttps://sun-solution.vercel.app/devis\n\nCordialement,\nL'équipe Sun Solution\n+216 71 781 089`,
+      `Bonjour ${m.nom},\n\nMerci pour votre intérêt. Pour vous proposer une solution adaptée, nous vous invitons à remplir notre demande d'étude sans engagement :\nhttps://sun-solution.vercel.app/devis\n\nCordialement,\nL'équipe Sun Solution\n+216 71 781 089`,
   },
   {
     titre: "Demander des informations",
@@ -94,10 +94,10 @@ export default function MessageDetail({ message }: { message: Message }) {
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid gap-6 xl:grid-cols-3">
         {/* ===== Colonne principale ===== */}
         {/* min-w-0 : la colonne peut être plus étroite que son contenu (le tableau du devis défile au lieu d'élargir la page) */}
-        <div className="min-w-0 space-y-6 lg:col-span-2">
+        <div className="min-w-0 space-y-6 xl:col-span-2">
           {/* Le message reçu */}
           <Card>
             <CardBody>

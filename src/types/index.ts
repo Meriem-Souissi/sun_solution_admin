@@ -13,7 +13,7 @@ export type Tone =
   | "success"
   | "danger";
 
-/** Demandes d'étude gratuite — suit la « procédure » du site. */
+/** Demandes d'étude — suit la « procédure » du site. */
 export type EtudeStatut =
   | "nouveau"
   | "contacte"
@@ -60,7 +60,7 @@ export type LigneDevis = {
 
 export type NoteInterne = { id: string; texte: string; date: string };
 
-/** Demande d'étude gratuite (formulaire en 3 étapes de /devis sur le site). */
+/** Demande d'étude (formulaire en 3 étapes de /devis sur le site). */
 export type Etude = {
   id: string;
   reference: string; // ex. « ET-2026-016 »
@@ -136,7 +136,7 @@ export type Produit = {
   ficheTechnique?: string; // chemin du PDF
   badge?: string; // ex. « Top Vente »
   calculateur?: Calculateur;
-  unitePuissance: "W" | "kW" | "HP";
+  unitePuissance: "Wc" | "kW" | "HP";
   // Modèles (utilisés par les calculateurs du site) avec leur stock
   modeles: { nom: string; puissance: number; stock: number }[];
   stock: number; // stock du produit, utilisé seulement s'il n'a AUCUN modèle
@@ -160,7 +160,12 @@ export type Nouveaute = {
 };
 
 /** Catégories de la page /projets du site. */
-export type CategorieProjet = "Centrale" | "Résidentiel" | "Collectivité" | "Agriculture" | "Off-Grid";
+export type CategorieProjet =
+  | "Centrale"
+  | "Résidentiel"
+  | "Collectivité"
+  | "Agriculture"
+  | "Off-Grid";
 
 /** Projet / référence (page /projets du site). */
 export type Projet = {

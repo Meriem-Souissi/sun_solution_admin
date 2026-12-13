@@ -59,7 +59,7 @@ export default function ConnexionPage() {
             </div>
             <div>
               <p className="text-2xl font-bold">{chiffres.garantiePanneaux} ans</p>
-              <p className="text-xs text-(--cream)/65">garantie panneaux</p>
+              <p className="text-xs text-(--cream)/65">garantie modules</p>
             </div>
             <div>
               <p className="text-2xl font-bold">{chiffres.clientsSatisfaits}%</p>

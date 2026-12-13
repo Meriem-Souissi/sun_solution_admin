@@ -20,9 +20,24 @@ export const NAVIGATION: { title: string; items: NavItem[] }[] = [
   {
     title: "Demandes clients",
     items: [
-      { href: "/etudes", label: "Études gratuites", icon: "clipboard", counter: "etudes" },
-      { href: "/messages", label: "Messages de contact", icon: "mail", counter: "messages" },
-      { href: "/devis-panier", label: "Devis (panier)", icon: "cart", counter: "devisPanier" },
+      {
+        href: "/etudes",
+        label: "Études",
+        icon: "clipboard",
+        counter: "etudes",
+      },
+      {
+        href: "/messages",
+        label: "Messages de contact",
+        icon: "mail",
+        counter: "messages",
+      },
+      {
+        href: "/devis-panier",
+        label: "Devis (panier)",
+        icon: "cart",
+        counter: "devisPanier",
+      },
     ],
   },
   {

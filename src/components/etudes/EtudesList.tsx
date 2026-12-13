@@ -12,11 +12,15 @@ import { SearchInput, Select } from "@/components/ui/Field";
 import PageHeader from "@/components/ui/PageHeader";
 import { telechargerCSV } from "@/lib/csv";
 import { formatDate } from "@/lib/format";
-import { ETUDE_STATUTS, TYPE_CLIENT_LABELS, TYPE_PROJET_LABELS } from "@/lib/statuts";
+import {
+  ETUDE_STATUTS,
+  TYPE_CLIENT_LABELS,
+  TYPE_PROJET_LABELS,
+} from "@/lib/statuts";
 import { MAINTENANT } from "@/mocks/maintenant";
 import type { Etude, EtudeStatut, TypeClient, TypeProjet } from "@/types";
 
-/* Liste des demandes d'étude gratuite : recherche, filtres, tri, export CSV. */
+/* Liste des demandes d'étude : recherche, filtres, tri, export CSV. */
 
 export default function EtudesList({ etudes }: { etudes: Etude[] }) {
   const router = useRouter();
@@ -34,7 +38,14 @@ export default function EtudesList({ etudes }: { etudes: Etude[] }) {
   const resultats = etudes.filter((e) => {
     // Recherche : nom, téléphone, e-mail, référence, ville et valeurs de l'étape 2 (réf. STEG…)
     if (texte) {
-      const contenu = [e.nom, e.telephone, e.email, e.reference, e.adresse, ...e.etape2.map((i) => i.valeur)]
+      const contenu = [
+        e.nom,
+        e.telephone,
+        e.email,
+        e.reference,
+        e.adresse,
+        ...e.etape2.map((i) => i.valeur),
+      ]
         .join(" ")
         .toLowerCase();
       if (!contenu.includes(texte)) return false;
@@ -46,16 +57,22 @@ export default function EtudesList({ etudes }: { etudes: Etude[] }) {
     if (periode) {
       const date = new Date(e.dateCreation);
       if (periode === "mois") {
-        if (date.getMonth() !== MAINTENANT.getMonth() || date.getFullYear() !== MAINTENANT.getFullYear()) return false;
+        if (
+          date.getMonth() !== MAINTENANT.getMonth() ||
+          date.getFullYear() !== MAINTENANT.getFullYear()
+        )
+          return false;
       } else {
-        const joursEcoules = (MAINTENANT.getTime() - date.getTime()) / (24 * 3_600_000);
+        const joursEcoules =
+          (MAINTENANT.getTime() - date.getTime()) / (24 * 3_600_000);
         if (joursEcoules > Number(periode)) return false;
       }
     }
     return true;
   });
 
-  const filtresActifs = recherche || typeProjet || typeClient || statut || periode;
+  const filtresActifs =
+    recherche || typeProjet || typeClient || statut || periode;
 
   function reinitialiser() {
     setRecherche("");
@@ -68,8 +85,19 @@ export default function EtudesList({ etudes }: { etudes: Etude[] }) {
   // Export des demandes affichées (filtres appliqués)
   function exporter() {
     telechargerCSV(
-      "etudes-gratuites.csv",
-      ["Référence", "Date", "Nom", "Téléphone", "E-mail", "Adresse", "Type de client", "Matricule", "Type de projet", "Statut"],
+      "etudes.csv",
+      [
+        "Référence",
+        "Date",
+        "Nom",
+        "Téléphone",
+        "E-mail",
+        "Adresse",
+        "Type de client",
+        "Matricule",
+        "Type de projet",
+        "Statut",
+      ],
       resultats.map((e) => [
         e.reference,
         formatDate(e.dateCreation),
@@ -99,7 +127,9 @@ export default function EtudesList({ etudes }: { etudes: Etude[] }) {
       sortValue: (e) => e.reference,
       render: (e) => (
         <div>
-          <p className="font-mono text-xs font-semibold text-(--forest)">{e.reference}</p>
+          <p className="font-mono text-xs font-semibold text-(--forest)">
+            {e.reference}
+          </p>
           <p className="text-xs text-(--slate)">{formatDate(e.dateCreation)}</p>
         </div>
       ),
@@ -112,7 +142,9 @@ export default function EtudesList({ etudes }: { etudes: Etude[] }) {
       render: (e) => (
         <div>
           <p className="font-semibold">{e.nom}</p>
-          <p className="text-xs text-(--slate)">{TYPE_CLIENT_LABELS[e.typeClient]}</p>
+          <p className="text-xs text-(--slate)">
+            {TYPE_CLIENT_LABELS[e.typeClient]}
+          </p>
         </div>
       ),
     },
@@ -123,7 +155,10 @@ export default function EtudesList({ etudes }: { etudes: Etude[] }) {
       sortValue: (e) => e.typeProjet,
       render: (e) => (
         <span className="flex items-center gap-2">
-          <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: COULEURS_PROJET[e.typeProjet] }} />
+          <span
+            className="h-2.5 w-2.5 rounded-sm"
+            style={{ backgroundColor: COULEURS_PROJET[e.typeProjet] }}
+          />
           {TYPE_PROJET_LABELS[e.typeProjet]}
         </span>
       ),
@@ -156,11 +191,16 @@ export default function EtudesList({ etudes }: { etudes: Etude[] }) {
     <>
       <PageHeader
         eyebrow="Demandes clients"
-        title="Études gratuites"
-        description="Demandes reçues via le formulaire « Demander une étude gratuite » du site."
-        breadcrumb={[{ label: "Accueil", href: "/" }, { label: "Études gratuites" }]}
+        title="Études"
+        description="Demandes reçues via le formulaire « Demander une étude » du site."
+        breadcrumb={[{ label: "Accueil", href: "/" }, { label: "Études" }]}
         actions={
-          <Button variant="secondary" icon="download" onClick={exporter} disabled={resultats.length === 0}>
+          <Button
+            variant="secondary"
+            icon="download"
+            onClick={exporter}
+            disabled={resultats.length === 0}
+          >
             Exporter (CSV)
           </Button>
         }
@@ -180,21 +220,28 @@ export default function EtudesList({ etudes }: { etudes: Etude[] }) {
             value={typeProjet}
             onChange={(e) => setTypeProjet(e.target.value)}
             placeholder="Tous les projets"
-            options={(Object.keys(TYPE_PROJET_LABELS) as TypeProjet[]).map((t) => ({ value: t, label: TYPE_PROJET_LABELS[t] }))}
+            options={(Object.keys(TYPE_PROJET_LABELS) as TypeProjet[]).map(
+              (t) => ({ value: t, label: TYPE_PROJET_LABELS[t] }),
+            )}
           />
           <Select
             aria-label="Type de client"
             value={typeClient}
             onChange={(e) => setTypeClient(e.target.value)}
             placeholder="Tous les clients"
-            options={(Object.keys(TYPE_CLIENT_LABELS) as TypeClient[]).map((t) => ({ value: t, label: TYPE_CLIENT_LABELS[t] }))}
+            options={(Object.keys(TYPE_CLIENT_LABELS) as TypeClient[]).map(
+              (t) => ({ value: t, label: TYPE_CLIENT_LABELS[t] }),
+            )}
           />
           <Select
             aria-label="Statut"
             value={statut}
             onChange={(e) => setStatut(e.target.value)}
             placeholder="Tous les statuts"
-            options={(Object.keys(ETUDE_STATUTS) as EtudeStatut[]).map((s) => ({ value: s, label: ETUDE_STATUTS[s].label }))}
+            options={(Object.keys(ETUDE_STATUTS) as EtudeStatut[]).map((s) => ({
+              value: s,
+              label: ETUDE_STATUTS[s].label,
+            }))}
           />
           <Select
             aria-label="Période"
@@ -212,7 +259,8 @@ export default function EtudesList({ etudes }: { etudes: Etude[] }) {
         {/* Nombre de résultats + réinitialisation */}
         <div className="flex items-center justify-between gap-3 px-4 py-2.5 text-[13px] text-(--slate)">
           <span>
-            <strong className="text-(--ink)">{resultats.length}</strong> demande{resultats.length > 1 ? "s" : ""}
+            <strong className="text-(--ink)">{resultats.length}</strong> demande
+            {resultats.length > 1 ? "s" : ""}
             {filtresActifs ? " correspondant aux filtres" : " au total"}
           </span>
           {filtresActifs && (
@@ -234,7 +282,11 @@ export default function EtudesList({ etudes }: { etudes: Etude[] }) {
               icon="search"
               title="Aucune demande trouvée"
               description="Essayez une autre recherche ou réinitialisez les filtres."
-              action={<Button variant="secondary" onClick={reinitialiser}>Réinitialiser les filtres</Button>}
+              action={
+                <Button variant="secondary" onClick={reinitialiser}>
+                  Réinitialiser les filtres
+                </Button>
+              }
             />
           }
         />

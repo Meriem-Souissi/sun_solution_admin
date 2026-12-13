@@ -3,7 +3,7 @@ import type { Calculateur, Produit } from "@/types";
 /* Catalogue fictif — repris du fichier src/data/products.ts du site public. */
 
 export const CATEGORIES = [
-  "Panneaux solaires",
+  "Modules solaires",
   "Onduleurs triphasés",
   "Gestion & Pilotage",
   "Boîtiers Intelligents",
@@ -14,10 +14,16 @@ export const CATEGORIES = [
 export const MARQUES = ["Jonsol", "Huawei", "Sungrow", "INVT"];
 
 // Badges déjà utilisés sur le site (proposés en suggestion dans le formulaire)
-export const BADGES = ["Top Vente", "Résidentiel & Tertiaire", "Gestion d'Énergie", "Communication", "Stockage Énergétique"];
+export const BADGES = [
+  "Top Vente",
+  "Résidentiel & Tertiaire",
+  "Gestion d'Énergie",
+  "Communication",
+  "Stockage Énergétique",
+];
 
 export const CALCULATEUR_LABELS: Record<Calculateur, string> = {
-  panneaux: "Calculateur de panneaux",
+  panneaux: "Calculateur de modules",
   onduleur: "Calculateur d'onduleur",
   batterie: "Calculateur de batterie",
   variateur: "Calculateur de variateur",
@@ -26,18 +32,21 @@ export const CALCULATEUR_LABELS: Record<Calculateur, string> = {
 export const produits: Produit[] = [
   {
     id: "jonsol-550",
-    nom: "JONSOL 550 W (Demi-cellules)",
-    categorie: "Panneaux solaires",
+    nom: "JONSOL 550 Wc",
+    categorie: "Modules solaires",
     marque: "Jonsol",
     description:
-      "Le panneau solaire JONSOL JSM144-550 (série 182, technologie demi-cellules monocristallines) est un module photovoltaïque de haute puissance conçu pour les installations résidentielles et commerciales.",
-    caracteristiques: ["Technologie Half-Cut Monocristallin", "Rendement élevé même par faible ensoleillement"],
+      "Le module solaire JONSOL JSM144-550 (série 182, technologie demi-cellules monocristallines) est un module photovoltaïque de haute puissance conçu pour les installations résidentielles et commerciales.",
+    caracteristiques: [
+      "Technologie Half-Cut Monocristallin",
+      "Rendement élevé même par faible ensoleillement",
+    ],
     image: "/images/equipements/jonsol.jpg",
     ficheTechnique: "/fiches-techniques/fiche technique Jonsol.pdf",
     badge: "Top Vente",
     calculateur: "panneaux",
-    unitePuissance: "W",
-    modeles: [{ nom: "JONSOL 550 W (Demi-cellules)", puissance: 550, stock: 6 }],
+    unitePuissance: "Wc",
+    modeles: [{ nom: "JONSOL 550 Wc", puissance: 550, stock: 6 }],
     stock: 0,
     seuilAlerte: 10,
     visibilite: "en_ligne",
@@ -50,7 +59,10 @@ export const produits: Produit[] = [
     marque: "Huawei",
     description:
       "La série Huawei SUN2000-2/3/4/5/6KTL-L1 est une gamme d'onduleurs solaires triphasés de raccordement au réseau pour les installations résidentielles et tertiaires.",
-    caracteristiques: ["Sécurité active avec protection AFCI", "Rendement élevé et gestion intelligente"],
+    caracteristiques: [
+      "Sécurité active avec protection AFCI",
+      "Rendement élevé et gestion intelligente",
+    ],
     image: "/images/equipements/onduleur HWAWEI 2000-2KTL.L1.jpg",
     ficheTechnique: "/fiches-techniques/SUN2000-6KTL-L1.pdf",
     badge: "Résidentiel & Tertiaire",
@@ -74,7 +86,10 @@ export const produits: Produit[] = [
     marque: "Huawei",
     description:
       "La série Huawei SUN2000-3/4/5/6/8/10KTL-M1 est une gamme d'onduleurs solaires conçue pour les installations photovoltaïques résidentielles ou petites installations tertiaires.",
-    caracteristiques: ["Rendement maximal élevé", "Protections contre les surtensions"],
+    caracteristiques: [
+      "Rendement maximal élevé",
+      "Protections contre les surtensions",
+    ],
     image: "/images/equipements/onduleur HWAWEI 2000-2KTL.L1.jpg",
     ficheTechnique: "/fiches-techniques/SUN2000-6KTL-M1.pdf",
     badge: "Résidentiel & Tertiaire",
@@ -97,7 +112,10 @@ export const produits: Produit[] = [
     marque: "Huawei",
     description:
       "La série Huawei SUN2000-12~25KTL-M5 est une gamme d'onduleurs solaires conçue pour les installations solaires résidentielles de grande puissance, commerciales et industrielles.",
-    caracteristiques: ["Supervision intelligente à distance", "Technologie MPPT pour optimiser la production"],
+    caracteristiques: [
+      "Supervision intelligente à distance",
+      "Technologie MPPT pour optimiser la production",
+    ],
     image: "/images/equipements/onduleur HWAWEI 2000-12ktl-m5.jpg",
     ficheTechnique: "/fiches-techniques/sun2000-12-15-17-20-25ktl-m5.pdf",
     badge: "Résidentiel & Tertiaire",
@@ -145,7 +163,10 @@ export const produits: Produit[] = [
     marque: "Sungrow",
     description:
       "Sungrow EMU200A est une unité de gestion de l'énergie (Energy Management Unit) conçue par Sungrow pour les centrales photovoltaïques commerciales et de grande envergure.",
-    caracteristiques: ["Régulation et contrôle avancés du réseau", "Optimisé pour centrales commerciales et grands parcs"],
+    caracteristiques: [
+      "Régulation et contrôle avancés du réseau",
+      "Optimisé pour centrales commerciales et grands parcs",
+    ],
     image: "/images/equipements/EMU200A.jpg",
     ficheTechnique: "/fiches-techniques/EMU200A.pdf",
     badge: "Gestion d'Énergie",
@@ -163,7 +184,10 @@ export const produits: Produit[] = [
     marque: "Sungrow",
     description:
       "Le COM100E de Sungrow est un boîtier de communication intelligent conçu pour la supervision, la collecte de données et la gestion à distance des centrales solaires photovoltaïques.",
-    caracteristiques: ["Supervision et suivi en temps réel", "Collecte de données et diagnostic à distance"],
+    caracteristiques: [
+      "Supervision et suivi en temps réel",
+      "Collecte de données et diagnostic à distance",
+    ],
     image: "/images/equipements/com.jpg",
     ficheTechnique: "/fiches-techniques/Datasheet COM100E.pdf",
     badge: "Communication",
@@ -181,7 +205,10 @@ export const produits: Produit[] = [
     marque: "Huawei",
     description:
       "La batterie Huawei LUNA2000 est un système de stockage d'énergie modulaire au lithium-fer-phosphate (LiFePO4) conçu pour les installations photovoltaïques résidentielles et commerciales.",
-    caracteristiques: ["Technologie LiFePO4 sécurisée", "Architecture modulaire évolutive"],
+    caracteristiques: [
+      "Technologie LiFePO4 sécurisée",
+      "Architecture modulaire évolutive",
+    ],
     image: "/images/equipements/batterie Huawei LUNA2000.jpg",
     ficheTechnique: "/fiches-techniques/luna fiche technique.pdf",
     badge: "Stockage Énergétique",

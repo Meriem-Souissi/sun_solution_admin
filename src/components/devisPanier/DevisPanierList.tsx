@@ -32,12 +32,16 @@ function nombreArticles(d: DevisPanier) {
   return d.lignes.reduce((somme, l) => somme + l.quantite, 0);
 }
 
-// Résumé des produits : « 8 × JONSOL 550 W, 1 × Huawei SUN2000 »
+// Résumé des produits : « 8 × JONSOL 550 Wc, 1 × Huawei SUN2000 »
 function resumeProduits(d: DevisPanier) {
   return d.lignes.map((l) => `${l.quantite} × ${l.produit}`).join(", ");
 }
 
-export default function DevisPanierList({ demandes }: { demandes: DevisPanier[] }) {
+export default function DevisPanierList({
+  demandes,
+}: {
+  demandes: DevisPanier[];
+}) {
   const router = useRouter();
   const [onglet, setOnglet] = useState<"toutes" | DevisPanierStatut>("toutes");
   const [recherche, setRecherche] = useState("");
@@ -49,7 +53,16 @@ export default function DevisPanierList({ demandes }: { demandes: DevisPanier[] 
     if (onglet !== "toutes" && d.statut !== onglet) return false;
     if (texte) {
       // Recherche dans le client, la référence et les noms de produits
-      const contenu = [d.reference, d.nom, d.email, d.telephone, d.adresse, resumeProduits(d)].join(" ").toLowerCase();
+      const contenu = [
+        d.reference,
+        d.nom,
+        d.email,
+        d.telephone,
+        d.adresse,
+        resumeProduits(d),
+      ]
+        .join(" ")
+        .toLowerCase();
       if (!contenu.includes(texte)) return false;
     }
     return true;
@@ -58,7 +71,16 @@ export default function DevisPanierList({ demandes }: { demandes: DevisPanier[] 
   function exporter() {
     telechargerCSV(
       "devis-panier.csv",
-      ["Référence", "Date", "Nom", "Téléphone", "E-mail", "Adresse", "Produits", "Statut"],
+      [
+        "Référence",
+        "Date",
+        "Nom",
+        "Téléphone",
+        "E-mail",
+        "Adresse",
+        "Produits",
+        "Statut",
+      ],
       resultats.map((d) => [
         d.reference,
         formatDate(d.dateCreation),
@@ -81,7 +103,9 @@ export default function DevisPanierList({ demandes }: { demandes: DevisPanier[] 
       sortValue: (d) => d.reference,
       render: (d) => (
         <div>
-          <p className="font-mono text-xs font-semibold text-(--forest)">{d.reference}</p>
+          <p className="font-mono text-xs font-semibold text-(--forest)">
+            {d.reference}
+          </p>
           <p className="text-xs text-(--slate)">{formatDate(d.dateCreation)}</p>
         </div>
       ),
@@ -107,7 +131,8 @@ export default function DevisPanierList({ demandes }: { demandes: DevisPanier[] 
         <div>
           <p className="line-clamp-1 text-sm">{resumeProduits(d)}</p>
           <p className="text-xs text-(--slate)">
-            {nombreArticles(d)} article{nombreArticles(d) > 1 ? "s" : ""} · {d.lignes.length} produit
+            {nombreArticles(d)} article{nombreArticles(d) > 1 ? "s" : ""} ·{" "}
+            {d.lignes.length} produit
             {d.lignes.length > 1 ? "s" : ""}
           </p>
         </div>
@@ -128,9 +153,17 @@ export default function DevisPanierList({ demandes }: { demandes: DevisPanier[] 
         eyebrow="Demandes clients"
         title="Devis (panier)"
         description="Demandes de devis envoyées depuis le panier du site. Les prix sont fixés ici, dans le devis."
-        breadcrumb={[{ label: "Accueil", href: "/" }, { label: "Devis (panier)" }]}
+        breadcrumb={[
+          { label: "Accueil", href: "/" },
+          { label: "Devis (panier)" },
+        ]}
         actions={
-          <Button variant="secondary" icon="download" onClick={exporter} disabled={resultats.length === 0}>
+          <Button
+            variant="secondary"
+            icon="download"
+            onClick={exporter}
+            disabled={resultats.length === 0}
+          >
             Exporter (CSV)
           </Button>
         }
@@ -141,7 +174,10 @@ export default function DevisPanierList({ demandes }: { demandes: DevisPanier[] 
         <div className="flex flex-col gap-3 border-b border-(--line) p-4 xl:flex-row xl:items-center xl:justify-between">
           <div className="no-scrollbar flex gap-1 overflow-x-auto">
             {ONGLETS.map((o) => {
-              const nombre = o.id === "toutes" ? demandes.length : demandes.filter((d) => d.statut === o.id).length;
+              const nombre =
+                o.id === "toutes"
+                  ? demandes.length
+                  : demandes.filter((d) => d.statut === o.id).length;
               const actif = o.id === onglet;
               return (
                 <button
@@ -150,11 +186,18 @@ export default function DevisPanierList({ demandes }: { demandes: DevisPanier[] 
                   onClick={() => setOnglet(o.id)}
                   className={cn(
                     "flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors cursor-pointer",
-                    actif ? "bg-(--forest) text-(--cream)" : "text-(--slate) hover:bg-(--sage) hover:text-(--forest)",
+                    actif
+                      ? "bg-(--forest) text-(--cream)"
+                      : "text-(--slate) hover:bg-(--sage) hover:text-(--forest)",
                   )}
                 >
                   {o.label}
-                  <span className={cn("rounded-full px-1.5 text-xs", actif ? "bg-white/20" : "bg-(--cream-2)")}>
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 text-xs",
+                      actif ? "bg-white/20" : "bg-(--cream-2)",
+                    )}
+                  >
                     {nombre}
                   </span>
                 </button>
@@ -179,7 +222,11 @@ export default function DevisPanierList({ demandes }: { demandes: DevisPanier[] 
             <EmptyState
               icon="cart"
               title="Aucune demande ici"
-              description={texte ? "Aucune demande ne correspond à votre recherche." : "Aucune demande avec ce statut."}
+              description={
+                texte
+                  ? "Aucune demande ne correspond à votre recherche."
+                  : "Aucune demande avec ce statut."
+              }
             />
           }
         />

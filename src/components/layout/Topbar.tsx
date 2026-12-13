@@ -99,7 +99,8 @@ export default function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
             </button>
 
             {openMenu === "notifs" && (
-              <div className={cn(DROPDOWN_CLASS, "w-[min(92vw,22rem)]")}>
+              // Sur mobile (max-sm), le menu prend toute la largeur de l'écran pour ne pas être coupé
+              <div className={cn(DROPDOWN_CLASS, "w-88 max-sm:fixed max-sm:inset-x-4 max-sm:top-18 max-sm:w-auto")}>
                 <div className="flex items-center justify-between border-b border-(--line) px-4 py-3">
                   <p className="text-sm font-bold text-(--ink)">Notifications</p>
                   {unreadCount > 0 && (

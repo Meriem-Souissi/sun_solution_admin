@@ -85,9 +85,9 @@ export default function NouveauteForm({ nouveauteInitiale }: { nouveauteInitiale
         ]}
       />
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid gap-6 xl:grid-cols-3">
         {/* ===== Colonne principale ===== */}
-        <div className="min-w-0 space-y-6 lg:col-span-2">
+        <div className="min-w-0 space-y-6 xl:col-span-2">
           <Card>
             <CardHeader title="Contenu de la carte" />
             <CardBody className="grid gap-5 md:grid-cols-2">
@@ -231,7 +231,7 @@ export default function NouveauteForm({ nouveauteInitiale }: { nouveauteInitiale
           </Card>
 
           {/* Aperçu de la carte telle qu'elle apparaîtra dans le carrousel */}
-          <div className="lg:sticky lg:top-20">
+          <div className="xl:sticky xl:top-20">
             <p className="section-title mb-3">Aperçu de la carte</p>
             <ApercuCarte nouveaute={nouveaute} image={image} imageLocale={nouvelleImage.length > 0} />
           </div>

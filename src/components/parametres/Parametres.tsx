@@ -222,7 +222,7 @@ export default function Parametres() {
                   className="input-class"
                 />
               </Field>
-              <Field label="Garantie panneaux (ans)" htmlFor="garantie">
+              <Field label="Garantie modules (ans)" htmlFor="garantie">
                 <NumberInput
                   id="garantie"
                   value={chiffres.garantiePanneaux}
@@ -261,7 +261,7 @@ export default function Parametres() {
                 </div>
               </div>
               <p className="mt-2 text-xs text-(--slate)">
-                Le haut de page affiche aussi la garantie panneaux : {chiffres.garantiePanneaux} ans.
+                Le haut de page affiche aussi la garantie modules : {chiffres.garantiePanneaux} ans.
               </p>
             </div>
 
@@ -273,7 +273,7 @@ export default function Parametres() {
           </CardBody>
         </Card>
 
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid gap-6 xl:grid-cols-2">
           {/* ===== c) Notifications ===== */}
           <Card>
             <CardHeader title="Notifications par e-mail" description="Qui est prévenu à chaque nouvelle demande." />
@@ -323,7 +323,7 @@ export default function Parametres() {
                   <Switch
                     checked={notifs.etudes}
                     onChange={(v) => setNotifs({ ...notifs, etudes: v })}
-                    label="Nouvelles demandes d'étude gratuite"
+                    label="Nouvelles demandes d'étude"
                   />
                   <Switch
                     checked={notifs.messages}

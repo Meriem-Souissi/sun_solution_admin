@@ -60,9 +60,9 @@ export default function MonCompte() {
         breadcrumb={[{ label: "Accueil", href: "/" }, { label: "Mon compte" }]}
       />
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid gap-6 xl:grid-cols-3">
         {/* ===== Colonne principale ===== */}
-        <div className="min-w-0 space-y-6 lg:col-span-2">
+        <div className="min-w-0 space-y-6 xl:col-span-2">
           <Card>
             <CardHeader title="Profil" />
             <CardBody className="grid gap-5 md:grid-cols-2">

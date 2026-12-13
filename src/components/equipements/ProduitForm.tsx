@@ -15,7 +15,13 @@ import PageHeader from "@/components/ui/PageHeader";
 import { useToast } from "@/components/ui/Toast";
 import { ETAT_STOCK, etatStock } from "@/lib/stock";
 import { parametres } from "@/mocks/parametres";
-import { BADGES, CALCULATEUR_LABELS, CATEGORIES, MARQUES, produits } from "@/mocks/equipements";
+import {
+  BADGES,
+  CALCULATEUR_LABELS,
+  CATEGORIES,
+  MARQUES,
+  produits,
+} from "@/mocks/equipements";
 import type { Calculateur, Produit } from "@/types";
 
 /*
@@ -45,16 +51,27 @@ const PRODUIT_VIDE: Produit = {
 
 // Un modèle dans le formulaire : on lui ajoute une « cle » unique pour React
 // (nécessaire pour supprimer une ligne au milieu sans mélanger les champs)
-type ModeleForm = { cle: number; nom: string; puissance: number; stock: number };
+type ModeleForm = {
+  cle: number;
+  nom: string;
+  puissance: number;
+  stock: number;
+};
 let prochaineCle = 1;
 
-export default function ProduitForm({ produitInitial }: { produitInitial?: Produit }) {
+export default function ProduitForm({
+  produitInitial,
+}: {
+  produitInitial?: Produit;
+}) {
   const router = useRouter();
   const toast = useToast();
   const estNouveau = !produitInitial;
 
   // Toutes les valeurs du formulaire dans un seul objet
-  const [produit, setProduit] = useState<Produit>(produitInitial ?? PRODUIT_VIDE);
+  const [produit, setProduit] = useState<Produit>(
+    produitInitial ?? PRODUIT_VIDE,
+  );
   const [modeles, setModeles] = useState<ModeleForm[]>(
     (produitInitial?.modeles ?? []).map((m) => ({ ...m, cle: prochaineCle++ })),
   );
@@ -63,28 +80,43 @@ export default function ProduitForm({ produitInitial }: { produitInitial?: Produ
   const [erreurs, setErreurs] = useState<Record<string, string>>({});
   const [confirmerSuppression, setConfirmerSuppression] = useState(false);
 
-  // Modifie un seul champ du produit (ex. : modifier("nom", "JONSOL 600 W"))
+  // Modifie un seul champ du produit (ex. : modifier("nom", "JONSOL 600 Wc"))
   function modifier<K extends keyof Produit>(champ: K, valeur: Produit[K]) {
     setProduit({ ...produit, [champ]: valeur });
   }
 
   /* ---------- Caractéristiques (liste de textes) ---------- */
   function modifierCaracteristique(index: number, texte: string) {
-    modifier("caracteristiques", produit.caracteristiques.map((c, i) => (i === index ? texte : c)));
+    modifier(
+      "caracteristiques",
+      produit.caracteristiques.map((c, i) => (i === index ? texte : c)),
+    );
   }
   function ajouterCaracteristique() {
     modifier("caracteristiques", [...produit.caracteristiques, ""]);
   }
   function retirerCaracteristique(index: number) {
-    modifier("caracteristiques", produit.caracteristiques.filter((_, i) => i !== index));
+    modifier(
+      "caracteristiques",
+      produit.caracteristiques.filter((_, i) => i !== index),
+    );
   }
 
   /* ---------- Modèles (nom + puissance + stock) ---------- */
   function ajouterModele() {
-    setModeles([...modeles, { cle: prochaineCle++, nom: "", puissance: 0, stock: 0 }]);
+    setModeles([
+      ...modeles,
+      { cle: prochaineCle++, nom: "", puissance: 0, stock: 0 },
+    ]);
   }
-  function modifierModele(cle: number, champ: "nom" | "puissance" | "stock", valeur: string | number) {
-    setModeles(modeles.map((m) => (m.cle === cle ? { ...m, [champ]: valeur } : m)));
+  function modifierModele(
+    cle: number,
+    champ: "nom" | "puissance" | "stock",
+    valeur: string | number,
+  ) {
+    setModeles(
+      modeles.map((m) => (m.cle === cle ? { ...m, [champ]: valeur } : m)),
+    );
   }
   function retirerModele(cle: number) {
     setModeles(modeles.filter((m) => m.cle !== cle));
@@ -94,10 +126,13 @@ export default function ProduitForm({ produitInitial }: { produitInitial?: Produ
   function enregistrer() {
     // Vérification des champs obligatoires
     const nouvellesErreurs: Record<string, string> = {};
-    if (!produit.nom.trim()) nouvellesErreurs.nom = "Le nom du produit est obligatoire.";
-    if (!produit.categorie) nouvellesErreurs.categorie = "Choisissez une catégorie.";
+    if (!produit.nom.trim())
+      nouvellesErreurs.nom = "Le nom du produit est obligatoire.";
+    if (!produit.categorie)
+      nouvellesErreurs.categorie = "Choisissez une catégorie.";
     if (!produit.marque) nouvellesErreurs.marque = "Choisissez une marque.";
-    if (!produit.image && nouvelleImage.length === 0) nouvellesErreurs.image = "Ajoutez une image du produit.";
+    if (!produit.image && nouvelleImage.length === 0)
+      nouvellesErreurs.image = "Ajoutez une image du produit.";
     setErreurs(nouvellesErreurs);
 
     if (Object.keys(nouvellesErreurs).length > 0) {
@@ -106,7 +141,11 @@ export default function ProduitForm({ produitInitial }: { produitInitial?: Produ
     }
 
     // Ici, plus tard : envoi au back-end. Pour l'instant : simulation.
-    toast(estNouveau ? `« ${produit.nom} » ajouté au catalogue (démo)` : "Modifications enregistrées (démo)");
+    toast(
+      estNouveau
+        ? `« ${produit.nom} » ajouté au catalogue (démo)`
+        : "Modifications enregistrées (démo)",
+    );
     router.push("/equipements");
   }
 
@@ -117,7 +156,9 @@ export default function ProduitForm({ produitInitial }: { produitInitial?: Produ
     <>
       <PageHeader
         eyebrow="Équipements"
-        title={estNouveau ? "Ajouter un produit" : produit.nom || "Produit sans nom"}
+        title={
+          estNouveau ? "Ajouter un produit" : produit.nom || "Produit sans nom"
+        }
         breadcrumb={[
           { label: "Accueil", href: "/" },
           { label: "Équipements", href: "/equipements" },
@@ -125,24 +166,35 @@ export default function ProduitForm({ produitInitial }: { produitInitial?: Produ
         ]}
       />
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid gap-6 xl:grid-cols-3">
         {/* ===== Colonne principale ===== */}
-        <div className="min-w-0 space-y-6 lg:col-span-2">
+        <div className="min-w-0 space-y-6 xl:col-span-2">
           {/* --- Informations générales --- */}
           <Card>
             <CardHeader title="Informations" />
             <CardBody className="grid gap-5 md:grid-cols-2">
-              <Field label="Nom du produit" htmlFor="nom" required error={erreurs.nom} className="md:col-span-2">
+              <Field
+                label="Nom du produit"
+                htmlFor="nom"
+                required
+                error={erreurs.nom}
+                className="md:col-span-2"
+              >
                 <Input
                   id="nom"
                   value={produit.nom}
                   onChange={(e) => modifier("nom", e.target.value)}
-                  placeholder="Ex. : JONSOL 550 W (Demi-cellules)"
+                  placeholder="Ex. : JONSOL 550 W"
                   invalid={!!erreurs.nom}
                 />
               </Field>
 
-              <Field label="Catégorie" htmlFor="categorie" required error={erreurs.categorie}>
+              <Field
+                label="Catégorie"
+                htmlFor="categorie"
+                required
+                error={erreurs.categorie}
+              >
                 <Select
                   id="categorie"
                   value={produit.categorie}
@@ -152,7 +204,12 @@ export default function ProduitForm({ produitInitial }: { produitInitial?: Produ
                 />
               </Field>
 
-              <Field label="Marque" htmlFor="marque" required error={erreurs.marque}>
+              <Field
+                label="Marque"
+                htmlFor="marque"
+                required
+                error={erreurs.marque}
+              >
                 <Select
                   id="marque"
                   value={produit.marque}
@@ -162,7 +219,11 @@ export default function ProduitForm({ produitInitial }: { produitInitial?: Produ
                 />
               </Field>
 
-              <Field label="Description courte" htmlFor="description" className="md:col-span-2">
+              <Field
+                label="Description courte"
+                htmlFor="description"
+                className="md:col-span-2"
+              >
                 <Textarea
                   id="description"
                   rows={4}
@@ -172,7 +233,11 @@ export default function ProduitForm({ produitInitial }: { produitInitial?: Produ
                 />
               </Field>
 
-              <Field label="Badge" htmlFor="badge" hint="Petite étiquette sur la carte du site (facultatif)">
+              <Field
+                label="Badge"
+                htmlFor="badge"
+                hint="Petite étiquette sur la carte du site (facultatif)"
+              >
                 <Input
                   id="badge"
                   list="badges-suggestions"
@@ -192,21 +257,40 @@ export default function ProduitForm({ produitInitial }: { produitInitial?: Produ
 
           {/* --- Caractéristiques --- */}
           <Card>
-            <CardHeader title="Caractéristiques" description="Points forts affichés en liste sur la carte du produit" />
+            <CardHeader
+              title="Caractéristiques"
+              description="Points forts affichés en liste sur la carte du produit"
+            />
             <CardBody className="space-y-3">
               {produit.caracteristiques.map((texte, index) => (
                 <div key={index} className="flex items-center gap-2">
-                  <Icon name="check" size={16} className="shrink-0 text-(--gold)" />
+                  <Icon
+                    name="check"
+                    size={16}
+                    className="shrink-0 text-(--gold)"
+                  />
                   <Input
                     aria-label={`Caractéristique ${index + 1}`}
                     value={texte}
-                    onChange={(e) => modifierCaracteristique(index, e.target.value)}
+                    onChange={(e) =>
+                      modifierCaracteristique(index, e.target.value)
+                    }
                     placeholder="Ex. : Technologie MPPT"
                   />
-                  <IconButton icon="trash" label="Retirer" danger onClick={() => retirerCaracteristique(index)} />
+                  <IconButton
+                    icon="trash"
+                    label="Retirer"
+                    danger
+                    onClick={() => retirerCaracteristique(index)}
+                  />
                 </div>
               ))}
-              <Button variant="secondary" size="sm" icon="plus" onClick={ajouterCaracteristique}>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon="plus"
+                onClick={ajouterCaracteristique}
+              >
                 Ajouter une caractéristique
               </Button>
             </CardBody>
@@ -224,7 +308,12 @@ export default function ProduitForm({ produitInitial }: { produitInitial?: Produ
                   <Select
                     id="unite"
                     value={produit.unitePuissance}
-                    onChange={(e) => modifier("unitePuissance", e.target.value as Produit["unitePuissance"])}
+                    onChange={(e) =>
+                      modifier(
+                        "unitePuissance",
+                        e.target.value as Produit["unitePuissance"],
+                      )
+                    }
                     options={[
                       { value: "W", label: "W (watts)" },
                       { value: "kW", label: "kW (kilowatts)" },
@@ -232,7 +321,11 @@ export default function ProduitForm({ produitInitial }: { produitInitial?: Produ
                     ]}
                   />
                 </Field>
-                <Field label="Seuil d'alerte stock" htmlFor="seuil" hint="« Stock faible » à partir de ce nombre de pièces">
+                <Field
+                  label="Seuil d'alerte stock"
+                  htmlFor="seuil"
+                  hint="« Stock faible » à partir de ce nombre de pièces"
+                >
                   <NumberInput
                     id="seuil"
                     value={produit.seuilAlerte}
@@ -246,9 +339,14 @@ export default function ProduitForm({ produitInitial }: { produitInitial?: Produ
                 // Produit sans modèle : un seul stock pour tout le produit
                 <div className="rounded-xl bg-(--cream) p-4">
                   <p className="mb-3 text-sm text-(--slate)">
-                    Aucun modèle : ce produit n&apos;a pas de déclinaisons de puissance, il a donc un stock unique.
+                    Aucun modèle : ce produit n&apos;a pas de déclinaisons de
+                    puissance, il a donc un stock unique.
                   </p>
-                  <Field label="Stock du produit (pièces)" htmlFor="stock-produit" className="max-w-56">
+                  <Field
+                    label="Stock du produit (pièces)"
+                    htmlFor="stock-produit"
+                    className="max-w-56"
+                  >
                     <div className="flex items-center gap-3">
                       <NumberInput
                         id="stock-produit"
@@ -256,7 +354,10 @@ export default function ProduitForm({ produitInitial }: { produitInitial?: Produ
                         onChange={(n) => modifier("stock", n)}
                         className="input-class"
                       />
-                      <PastilleStock quantite={produit.stock} seuil={produit.seuilAlerte} />
+                      <PastilleStock
+                        quantite={produit.stock}
+                        seuil={produit.seuilAlerte}
+                      />
                     </div>
                   </Field>
                 </div>
@@ -271,12 +372,17 @@ export default function ProduitForm({ produitInitial }: { produitInitial?: Produ
                   </div>
 
                   {modeles.map((m) => (
-                    <div key={m.cle} className="flex flex-wrap items-center gap-2 border-b border-(--line) pb-2 sm:flex-nowrap sm:border-0 sm:pb-0">
+                    <div
+                      key={m.cle}
+                      className="flex flex-wrap items-center gap-2 border-b border-(--line) pb-2 sm:flex-nowrap sm:border-0 sm:pb-0"
+                    >
                       <div className="w-full sm:w-auto sm:flex-1">
                         <Input
                           aria-label="Nom du modèle"
                           value={m.nom}
-                          onChange={(e) => modifierModele(m.cle, "nom", e.target.value)}
+                          onChange={(e) =>
+                            modifierModele(m.cle, "nom", e.target.value)
+                          }
                           placeholder="Nom du modèle"
                         />
                       </div>
@@ -284,11 +390,15 @@ export default function ProduitForm({ produitInitial }: { produitInitial?: Produ
                         <NumberInput
                           aria-label="Puissance"
                           value={m.puissance}
-                          onChange={(n) => modifierModele(m.cle, "puissance", n)}
+                          onChange={(n) =>
+                            modifierModele(m.cle, "puissance", n)
+                          }
                           decimales={1}
                           className="input-class"
                         />
-                        <span className="text-sm text-(--slate)">{produit.unitePuissance}</span>
+                        <span className="text-sm text-(--slate)">
+                          {produit.unitePuissance}
+                        </span>
                       </div>
                       <div className="flex w-48 shrink-0 items-center gap-2">
                         <NumberInput
@@ -297,15 +407,28 @@ export default function ProduitForm({ produitInitial }: { produitInitial?: Produ
                           onChange={(n) => modifierModele(m.cle, "stock", n)}
                           className="input-class w-20"
                         />
-                        <PastilleStock quantite={m.stock} seuil={produit.seuilAlerte} />
+                        <PastilleStock
+                          quantite={m.stock}
+                          seuil={produit.seuilAlerte}
+                        />
                       </div>
-                      <IconButton icon="trash" label="Retirer le modèle" danger onClick={() => retirerModele(m.cle)} />
+                      <IconButton
+                        icon="trash"
+                        label="Retirer le modèle"
+                        danger
+                        onClick={() => retirerModele(m.cle)}
+                      />
                     </div>
                   ))}
                 </div>
               )}
 
-              <Button variant="secondary" size="sm" icon="plus" onClick={ajouterModele}>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon="plus"
+                onClick={ajouterModele}
+              >
                 Ajouter un modèle
               </Button>
             </CardBody>
@@ -321,9 +444,19 @@ export default function ProduitForm({ produitInitial }: { produitInitial?: Produ
                     {/* Image locale (blob:) après dépôt → <img> ; image du site → next/image */}
                     {nouvelleImage.length > 0 ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={apercuImage} alt="" className="h-full w-full object-contain p-2" />
+                      <img
+                        src={apercuImage}
+                        alt=""
+                        className="h-full w-full object-contain p-2"
+                      />
                     ) : (
-                      <Image src={apercuImage} alt="" fill sizes="(min-width: 768px) 30vw, 90vw" className="object-contain p-2" />
+                      <Image
+                        src={apercuImage}
+                        alt=""
+                        fill
+                        sizes="(min-width: 768px) 30vw, 90vw"
+                        className="object-contain p-2"
+                      />
                     )}
                   </div>
                 )}
@@ -331,7 +464,9 @@ export default function ProduitForm({ produitInitial }: { produitInitial?: Produ
                   accept="image/*"
                   value={nouvelleImage}
                   onChange={setNouvelleImage}
-                  label={produit.image ? "Remplacer l'image" : "Déposer une image"}
+                  label={
+                    produit.image ? "Remplacer l'image" : "Déposer une image"
+                  }
                   hint="JPG ou PNG, format paysage conseillé"
                 />
               </Field>
@@ -351,14 +486,22 @@ export default function ProduitForm({ produitInitial }: { produitInitial?: Produ
                       {/* Nom du fichier = dernière partie du chemin */}
                       {produit.ficheTechnique.split("/").pop()}
                     </span>
-                    <Icon name="external-link" size={15} className="text-(--slate)" />
+                    <Icon
+                      name="external-link"
+                      size={15}
+                      className="text-(--slate)"
+                    />
                   </a>
                 )}
                 <FileDropzone
                   accept="application/pdf"
                   value={nouvelleFiche}
                   onChange={setNouvelleFiche}
-                  label={produit.ficheTechnique ? "Remplacer la fiche" : "Déposer la fiche PDF"}
+                  label={
+                    produit.ficheTechnique
+                      ? "Remplacer la fiche"
+                      : "Déposer la fiche PDF"
+                  }
                 />
               </Field>
             </CardBody>
@@ -372,11 +515,21 @@ export default function ProduitForm({ produitInitial }: { produitInitial?: Produ
             <CardBody className="space-y-5">
               <Switch
                 checked={produit.visibilite === "en_ligne"}
-                onChange={(enLigne) => modifier("visibilite", enLigne ? "en_ligne" : "masque")}
-                label={produit.visibilite === "en_ligne" ? "Visible sur le site" : "Masqué sur le site"}
+                onChange={(enLigne) =>
+                  modifier("visibilite", enLigne ? "en_ligne" : "masque")
+                }
+                label={
+                  produit.visibilite === "en_ligne"
+                    ? "Visible sur le site"
+                    : "Masqué sur le site"
+                }
               />
 
-              <Field label="Ordre d'affichage" htmlFor="ordre" hint="1 = premier produit de la page Équipements">
+              <Field
+                label="Ordre d'affichage"
+                htmlFor="ordre"
+                hint="1 = premier produit de la page Équipements"
+              >
                 <NumberInput
                   id="ordre"
                   value={produit.ordre}
@@ -393,9 +546,16 @@ export default function ProduitForm({ produitInitial }: { produitInitial?: Produ
                 <Select
                   id="calculateur"
                   value={produit.calculateur ?? ""}
-                  onChange={(e) => modifier("calculateur", (e.target.value || undefined) as Calculateur | undefined)}
+                  onChange={(e) =>
+                    modifier(
+                      "calculateur",
+                      (e.target.value || undefined) as Calculateur | undefined,
+                    )
+                  }
                   placeholder="Aucun calculateur"
-                  options={(Object.keys(CALCULATEUR_LABELS) as Calculateur[]).map((c) => ({
+                  options={(
+                    Object.keys(CALCULATEUR_LABELS) as Calculateur[]
+                  ).map((c) => ({
                     value: c,
                     label: CALCULATEUR_LABELS[c],
                   }))}
@@ -405,16 +565,32 @@ export default function ProduitForm({ produitInitial }: { produitInitial?: Produ
           </Card>
 
           {/* Boutons d'action (restent visibles en haut de l'écran sur grand écran) */}
-          <Card className="lg:sticky lg:top-20">
+          <Card className="xl:sticky xl:top-20">
             <CardBody className="space-y-2">
-              <Button variant="sun" icon="check" className="w-full" onClick={enregistrer}>
-                {estNouveau ? "Ajouter le produit" : "Enregistrer les modifications"}
+              <Button
+                variant="sun"
+                icon="check"
+                className="w-full"
+                onClick={enregistrer}
+              >
+                {estNouveau
+                  ? "Ajouter le produit"
+                  : "Enregistrer les modifications"}
               </Button>
-              <Button href="/equipements" variant="secondary" className="w-full">
+              <Button
+                href="/equipements"
+                variant="secondary"
+                className="w-full"
+              >
                 Annuler
               </Button>
               {!estNouveau && (
-                <Button variant="ghost" icon="trash" className="w-full" onClick={() => setConfirmerSuppression(true)}>
+                <Button
+                  variant="ghost"
+                  icon="trash"
+                  className="w-full"
+                  onClick={() => setConfirmerSuppression(true)}
+                >
                   Supprimer le produit
                 </Button>
               )}
@@ -440,7 +616,13 @@ export default function ProduitForm({ produitInitial }: { produitInitial?: Produ
 }
 
 // Petite pastille d'état du stock à côté d'une quantité
-function PastilleStock({ quantite, seuil }: { quantite: number; seuil: number }) {
+function PastilleStock({
+  quantite,
+  seuil,
+}: {
+  quantite: number;
+  seuil: number;
+}) {
   const etat = ETAT_STOCK[etatStock(quantite, seuil)];
   return (
     <Badge tone={etat.tone} dot>

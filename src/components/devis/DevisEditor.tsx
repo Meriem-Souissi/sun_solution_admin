@@ -335,34 +335,36 @@ function DocumentDevis({
         </p>
       </div>
 
-      {/* Lignes */}
-      <table className="w-full text-xs">
-        <thead>
-          <tr className="bg-(--forest) text-left text-(--cream)">
-            <th className="px-3 py-2 font-semibold">Désignation</th>
-            <th className="px-3 py-2 text-right font-semibold">Qté</th>
-            <th className="px-3 py-2 text-right font-semibold">P.U. HT</th>
-            <th className="px-3 py-2 text-right font-semibold">Total HT</th>
-          </tr>
-        </thead>
-        <tbody>
-          {lignes.map((l) => (
-            <tr key={l.id} className="border-b border-(--line)">
-              <td className="px-3 py-2">{l.designation || "—"}</td>
-              <td className="px-3 py-2 text-right">{l.quantite}</td>
-              <td className="px-3 py-2 text-right whitespace-nowrap">
-                {formatPrice(l.prixUnitaire)}
-              </td>
-              <td className="px-3 py-2 text-right whitespace-nowrap">
-                {formatPrice(l.quantite * l.prixUnitaire)}
-              </td>
+      {/* Lignes : sur petit écran, le tableau défile horizontalement dans l'aperçu */}
+      <div className="overflow-x-auto print:overflow-visible">
+        <table className="w-full min-w-[480px] text-xs print:min-w-0">
+          <thead>
+            <tr className="bg-(--forest) text-left text-(--cream)">
+              <th className="px-3 py-2 font-semibold">Désignation</th>
+              <th className="px-3 py-2 text-right font-semibold">Qté</th>
+              <th className="px-3 py-2 text-right font-semibold">P.U. HT</th>
+              <th className="px-3 py-2 text-right font-semibold">Total HT</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {lignes.map((l) => (
+              <tr key={l.id} className="border-b border-(--line)">
+                <td className="px-3 py-2">{l.designation || "—"}</td>
+                <td className="px-3 py-2 text-right">{l.quantite}</td>
+                <td className="px-3 py-2 text-right whitespace-nowrap">
+                  {formatPrice(l.prixUnitaire)}
+                </td>
+                <td className="px-3 py-2 text-right whitespace-nowrap">
+                  {formatPrice(l.quantite * l.prixUnitaire)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
       {/* Totaux */}
-      <div className="mt-4 ml-auto w-64 space-y-1 text-xs">
+      <div className="mt-4 ml-auto w-full max-w-64 space-y-1 text-xs">
         <p className="flex justify-between">
           <span>Total HT</span>
           <span>{formatPrice(totalHT)}</span>

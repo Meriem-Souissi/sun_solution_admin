@@ -72,10 +72,10 @@ export default function DevisPanierDetail({ demande }: { demande: DevisPanier })
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid gap-6 xl:grid-cols-3">
         {/* ===== Colonne principale ===== */}
         {/* min-w-0 : la colonne peut être plus étroite que son contenu (le tableau du devis défile au lieu d'élargir la page) */}
-        <div className="min-w-0 space-y-6 lg:col-span-2">
+        <div className="min-w-0 space-y-6 xl:col-span-2">
           {/* Contenu du panier */}
           <Card>
             <CardHeader

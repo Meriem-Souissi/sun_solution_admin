@@ -10,7 +10,12 @@ import Icon from "@/components/ui/Icon";
 import PageHeader from "@/components/ui/PageHeader";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/cn";
-import { depuisChampDate, formatDate, formatDateTime, versChampDate } from "@/lib/format";
+import {
+  depuisChampDate,
+  formatDate,
+  formatDateTime,
+  versChampDate,
+} from "@/lib/format";
 import {
   ETUDE_STATUTS,
   ORDRE_PROCEDURE,
@@ -39,7 +44,9 @@ export default function EtudeDetail({ etude }: { etude: Etude }) {
 
   // Valeurs des champs de saisie (avant validation)
   const [statutChoisi, setStatutChoisi] = useState<EtudeStatut>(etude.statut);
-  const [champVisite, setChampVisite] = useState(etude.visiteTechnique ? versChampDate(etude.visiteTechnique) : "");
+  const [champVisite, setChampVisite] = useState(
+    etude.visiteTechnique ? versChampDate(etude.visiteTechnique) : "",
+  );
   const [nouvelleNote, setNouvelleNote] = useState("");
 
   /* ---------- Actions ---------- */
@@ -48,7 +55,10 @@ export default function EtudeDetail({ etude }: { etude: Etude }) {
     if (statutChoisi === statut) return;
     setStatut(statutChoisi);
     // On ajoute le changement à l'historique
-    setHistorique([...historique, { statut: statutChoisi, date: MAINTENANT.toISOString() }]);
+    setHistorique([
+      ...historique,
+      { statut: statutChoisi, date: MAINTENANT.toISOString() },
+    ]);
     toast(`Statut mis à jour : ${ETUDE_STATUTS[statutChoisi].label}`);
   }
 
@@ -60,7 +70,11 @@ export default function EtudeDetail({ etude }: { etude: Etude }) {
 
   function ajouterNote() {
     if (!nouvelleNote.trim()) return;
-    const note = { id: `note-${notes.length + 1}`, texte: nouvelleNote.trim(), date: MAINTENANT.toISOString() };
+    const note = {
+      id: `note-${notes.length + 1}`,
+      texte: nouvelleNote.trim(),
+      date: MAINTENANT.toISOString(),
+    };
     setNotes([note, ...notes]); // la plus récente en premier
     setNouvelleNote("");
     toast("Note ajoutée");
@@ -69,7 +83,9 @@ export default function EtudeDetail({ etude }: { etude: Etude }) {
   /* ---------- Liens de contact ---------- */
   // WhatsApp attend le numéro sans « + » ni espaces : 21622345678
   const numeroWhatsApp = etude.telephone.replace(/\D/g, "");
-  const sujetEmail = encodeURIComponent(`Votre demande d'étude gratuite ${etude.reference} — Sun Solution`);
+  const sujetEmail = encodeURIComponent(
+    `Votre demande d'étude ${etude.reference} — Sun Solution`,
+  );
 
   // Étape 1 du formulaire, présentée comme les étapes 2 et 3
   const etape1: InfoLigne[] = [
@@ -78,7 +94,9 @@ export default function EtudeDetail({ etude }: { etude: Etude }) {
     { label: "E-mail", valeur: etude.email },
     { label: "Adresse", valeur: etude.adresse },
     { label: "Type de client", valeur: TYPE_CLIENT_LABELS[etude.typeClient] },
-    ...(etude.matricule ? [{ label: "Matricule fiscal", valeur: etude.matricule }] : []),
+    ...(etude.matricule
+      ? [{ label: "Matricule fiscal", valeur: etude.matricule }]
+      : []),
     { label: "Type de projet", valeur: TYPE_PROJET_LABELS[etude.typeProjet] },
     { label: "Reçue le", valeur: formatDateTime(etude.dateCreation) },
   ];
@@ -90,21 +108,40 @@ export default function EtudeDetail({ etude }: { etude: Etude }) {
         title={etude.nom}
         breadcrumb={[
           { label: "Accueil", href: "/" },
-          { label: "Études gratuites", href: "/etudes" },
+          { label: "Études", href: "/etudes" },
           { label: etude.reference },
         ]}
         actions={
           <div className="flex flex-wrap gap-2 print:hidden">
-            <Button href={`tel:${etude.telephone.replace(/\s/g, "")}`} externe variant="secondary" icon="phone">
+            <Button
+              href={`tel:${etude.telephone.replace(/\s/g, "")}`}
+              externe
+              variant="secondary"
+              icon="phone"
+            >
               Appeler
             </Button>
-            <Button href={`mailto:${etude.email}?subject=${sujetEmail}`} externe variant="secondary" icon="mail">
+            <Button
+              href={`mailto:${etude.email}?subject=${sujetEmail}`}
+              externe
+              variant="secondary"
+              icon="mail"
+            >
               E-mail
             </Button>
-            <Button href={`https://wa.me/${numeroWhatsApp}`} externe variant="secondary" icon="whatsapp">
+            <Button
+              href={`https://wa.me/${numeroWhatsApp}`}
+              externe
+              variant="secondary"
+              icon="whatsapp"
+            >
               WhatsApp
             </Button>
-            <Button variant="primary" icon="download" onClick={() => window.print()}>
+            <Button
+              variant="primary"
+              icon="download"
+              onClick={() => window.print()}
+            >
               Exporter en PDF
             </Button>
           </div>
@@ -125,10 +162,10 @@ export default function EtudeDetail({ etude }: { etude: Etude }) {
         </CardBody>
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid gap-6 xl:grid-cols-3">
         {/* ===== Colonne principale ===== */}
         {/* min-w-0 : la colonne peut être plus étroite que son contenu (le tableau du devis défile au lieu d'élargir la page) */}
-        <div className="min-w-0 space-y-6 lg:col-span-2">
+        <div className="min-w-0 space-y-6 xl:col-span-2">
           <Card>
             <CardHeader title="Étape 1 — Vos informations" />
             <CardBody>
@@ -137,7 +174,10 @@ export default function EtudeDetail({ etude }: { etude: Etude }) {
           </Card>
 
           <Card>
-            <CardHeader title="Étape 2 — Détails du projet" description={TYPE_PROJET_LABELS[etude.typeProjet]} />
+            <CardHeader
+              title="Étape 2 — Détails du projet"
+              description={TYPE_PROJET_LABELS[etude.typeProjet]}
+            />
             <CardBody>
               <ListeInfos lignes={etude.etape2} />
             </CardBody>
@@ -151,22 +191,34 @@ export default function EtudeDetail({ etude }: { etude: Etude }) {
           </Card>
 
           <Card>
-            <CardHeader title="Documents joints" description="Fichiers envoyés par le client avec le formulaire" />
+            <CardHeader
+              title="Documents joints"
+              description="Fichiers envoyés par le client avec le formulaire"
+            />
             <CardBody>
               {etude.documents.length === 0 ? (
-                <p className="text-sm text-(--slate)">Aucun document joint pour ce type de projet.</p>
+                <p className="text-sm text-(--slate)">
+                  Aucun document joint pour ce type de projet.
+                </p>
               ) : (
                 <ul className="grid gap-2 sm:grid-cols-2">
                   {etude.documents.map((doc) => (
-                    <li key={doc} className="flex items-center gap-3 rounded-xl border border-(--line) p-3">
+                    <li
+                      key={doc}
+                      className="flex items-center gap-3 rounded-xl border border-(--line) p-3"
+                    >
                       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-(--danger-bg) text-(--terracotta)">
                         <Icon name="file" size={18} />
                       </span>
-                      <span className="min-w-0 flex-1 truncate text-sm font-medium">{doc}</span>
+                      <span className="min-w-0 flex-1 truncate text-sm font-medium">
+                        {doc}
+                      </span>
                       <IconButton
                         icon="eye"
                         label={`Ouvrir ${doc}`}
-                        onClick={() => toast("Aperçu indisponible : fichier fictif", "info")}
+                        onClick={() =>
+                          toast("Aperçu indisponible : fichier fictif", "info")
+                        }
                       />
                     </li>
                   ))}
@@ -176,12 +228,20 @@ export default function EtudeDetail({ etude }: { etude: Etude }) {
           </Card>
 
           <Card className="print:hidden">
-            <CardHeader title="Devis" description="Les prix sont saisis ici et n'apparaissent que sur le devis" />
+            <CardHeader
+              title="Devis"
+              description="Les prix sont saisis ici et n'apparaissent que sur le devis"
+            />
             <CardBody>
               <DevisEditor
                 lignesInitiales={etude.devis}
                 numero={etude.reference.replace("ET", "DV")}
-                client={{ nom: etude.nom, adresse: etude.adresse, telephone: etude.telephone, email: etude.email }}
+                client={{
+                  nom: etude.nom,
+                  adresse: etude.adresse,
+                  telephone: etude.telephone,
+                  email: etude.email,
+                }}
               />
             </CardBody>
           </Card>
@@ -200,18 +260,27 @@ export default function EtudeDetail({ etude }: { etude: Etude }) {
 
               <Field label="Changer le statut" htmlFor="statut">
                 <div className="flex gap-2">
-                  <div className="flex-1">
+                  <div className="min-w-0 flex-1">
                     <Select
                       id="statut"
                       value={statutChoisi}
-                      onChange={(e) => setStatutChoisi(e.target.value as EtudeStatut)}
-                      options={(Object.keys(ETUDE_STATUTS) as EtudeStatut[]).map((s) => ({
+                      onChange={(e) =>
+                        setStatutChoisi(e.target.value as EtudeStatut)
+                      }
+                      options={(
+                        Object.keys(ETUDE_STATUTS) as EtudeStatut[]
+                      ).map((s) => ({
                         value: s,
                         label: ETUDE_STATUTS[s].label,
                       }))}
                     />
                   </div>
-                  <Button variant="primary" onClick={changerStatut} disabled={statutChoisi === statut}>
+                  <Button
+                    variant="primary"
+                    onClick={changerStatut}
+                    disabled={statutChoisi === statut}
+                    className="shrink-0"
+                  >
                     OK
                   </Button>
                 </div>
@@ -220,7 +289,11 @@ export default function EtudeDetail({ etude }: { etude: Etude }) {
               <Field
                 label="Visite technique"
                 htmlFor="visite"
-                hint={visite ? `Prévue le ${formatDateTime(visite)}` : "Aucune visite planifiée"}
+                hint={
+                  visite
+                    ? `Prévue le ${formatDateTime(visite)}`
+                    : "Aucune visite planifiée"
+                }
               >
                 <div className="flex gap-2">
                   <Input
@@ -228,8 +301,14 @@ export default function EtudeDetail({ etude }: { etude: Etude }) {
                     type="datetime-local"
                     value={champVisite}
                     onChange={(e) => setChampVisite(e.target.value)}
+                    className="min-w-0" // permet au champ date de rétrécir dans une colonne étroite
                   />
-                  <Button variant="primary" onClick={enregistrerVisite} disabled={!champVisite}>
+                  <Button
+                    variant="primary"
+                    onClick={enregistrerVisite}
+                    disabled={!champVisite}
+                    className="shrink-0"
+                  >
                     OK
                   </Button>
                 </div>
@@ -251,8 +330,12 @@ export default function EtudeDetail({ etude }: { etude: Etude }) {
                         i === 0 ? "bg-(--gold)" : "bg-(--forest-soft)",
                       )}
                     />
-                    <p className="text-sm font-semibold text-(--ink)">{ETUDE_STATUTS[h.statut].label}</p>
-                    <p className="text-xs text-(--slate)">{formatDate(h.date)}</p>
+                    <p className="text-sm font-semibold text-(--ink)">
+                      {ETUDE_STATUTS[h.statut].label}
+                    </p>
+                    <p className="text-xs text-(--slate)">
+                      {formatDate(h.date)}
+                    </p>
                   </li>
                 ))}
               </ol>
@@ -261,7 +344,10 @@ export default function EtudeDetail({ etude }: { etude: Etude }) {
 
           {/* Notes internes */}
           <Card>
-            <CardHeader title="Notes internes" description="Visibles uniquement dans l'admin" />
+            <CardHeader
+              title="Notes internes"
+              description="Visibles uniquement dans l'admin"
+            />
             <CardBody className="space-y-4">
               <div className="space-y-2 print:hidden">
                 <Textarea
@@ -270,19 +356,29 @@ export default function EtudeDetail({ etude }: { etude: Etude }) {
                   value={nouvelleNote}
                   onChange={(e) => setNouvelleNote(e.target.value)}
                 />
-                <Button variant="secondary" size="sm" icon="plus" onClick={ajouterNote} disabled={!nouvelleNote.trim()}>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon="plus"
+                  onClick={ajouterNote}
+                  disabled={!nouvelleNote.trim()}
+                >
                   Ajouter la note
                 </Button>
               </div>
 
               {notes.length === 0 ? (
-                <p className="text-sm text-(--slate)">Aucune note pour le moment.</p>
+                <p className="text-sm text-(--slate)">
+                  Aucune note pour le moment.
+                </p>
               ) : (
                 <ul className="space-y-3">
                   {notes.map((n) => (
                     <li key={n.id} className="rounded-xl bg-(--cream) p-3">
                       <p className="text-sm text-(--ink)">{n.texte}</p>
-                      <p className="mt-1 text-[11px] text-(--slate)">{formatDateTime(n.date)}</p>
+                      <p className="mt-1 text-[11px] text-(--slate)">
+                        {formatDateTime(n.date)}
+                      </p>
                     </li>
                   ))}
                 </ul>
@@ -301,7 +397,9 @@ function ListeInfos({ lignes }: { lignes: InfoLigne[] }) {
     <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
       {lignes.map((l) => (
         <div key={l.label}>
-          <dt className="text-xs font-semibold uppercase tracking-wide text-(--slate)">{l.label}</dt>
+          <dt className="text-xs font-semibold uppercase tracking-wide text-(--slate)">
+            {l.label}
+          </dt>
           <dd className="mt-0.5 text-sm text-(--ink)">{l.valeur}</dd>
         </div>
       ))}
@@ -319,16 +417,31 @@ function Procedure({ statut }: { statut: EtudeStatut }) {
         const passee = i < indexActuel;
         const actuelle = i === indexActuel;
         return (
-          <li key={etape} className="flex min-w-24 flex-1 flex-col items-center gap-2 text-center">
+          <li
+            key={etape}
+            className="flex min-w-24 flex-1 flex-col items-center gap-2 text-center"
+          >
             <div className="flex w-full items-center">
               {/* Trait à gauche du cercle (absent pour la première étape) */}
-              <span className={cn("h-0.5 flex-1", i === 0 ? "invisible" : i <= indexActuel ? "bg-(--forest)" : "bg-(--line)")} />
+              <span
+                className={cn(
+                  "h-0.5 flex-1",
+                  i === 0
+                    ? "invisible"
+                    : i <= indexActuel
+                      ? "bg-(--forest)"
+                      : "bg-(--line)",
+                )}
+              />
               <span
                 className={cn(
                   "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold",
                   passee && "bg-(--forest) text-(--cream)",
-                  actuelle && "bg-(image:--sun) text-white ring-4 ring-(--warning-bg)",
-                  !passee && !actuelle && "border-2 border-(--line) bg-white text-(--slate)",
+                  actuelle &&
+                    "bg-(image:--sun) text-white ring-4 ring-(--warning-bg)",
+                  !passee &&
+                    !actuelle &&
+                    "border-2 border-(--line) bg-white text-(--slate)",
                 )}
               >
                 {passee ? <Icon name="check" size={15} /> : i + 1}
@@ -337,11 +450,20 @@ function Procedure({ statut }: { statut: EtudeStatut }) {
               <span
                 className={cn(
                   "h-0.5 flex-1",
-                  i === ORDRE_PROCEDURE.length - 1 ? "invisible" : i < indexActuel ? "bg-(--forest)" : "bg-(--line)",
+                  i === ORDRE_PROCEDURE.length - 1
+                    ? "invisible"
+                    : i < indexActuel
+                      ? "bg-(--forest)"
+                      : "bg-(--line)",
                 )}
               />
             </div>
-            <span className={cn("text-[11px] leading-tight", actuelle ? "font-bold text-(--ink)" : "text-(--slate)")}>
+            <span
+              className={cn(
+                "text-[11px] leading-tight",
+                actuelle ? "font-bold text-(--ink)" : "text-(--slate)",
+              )}
+            >
               {ETUDE_STATUTS[etape].label}
             </span>
           </li>

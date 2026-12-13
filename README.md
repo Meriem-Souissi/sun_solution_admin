@@ -25,7 +25,7 @@ src/
     (auth)/connexion/  page de connexion (sans menu)
     (admin)/           écrans avec menu latéral + barre du haut
       page.tsx         tableau de bord
-      etudes/          demandes d'étude gratuite (liste + détail + devis)
+      etudes/          demandes d'étude (liste + détail + devis)
       messages/        messages du formulaire de contact
       devis-panier/    demandes de devis envoyées depuis le panier
       equipements/     catalogue produits, stock, catégories & marques
