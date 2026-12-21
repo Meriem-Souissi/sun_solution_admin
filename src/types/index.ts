@@ -136,7 +136,7 @@ export type Produit = {
   ficheTechnique?: string; // chemin du PDF
   badge?: string; // ex. « Top Vente »
   calculateur?: Calculateur;
-  unitePuissance: "Wc" | "kW" | "HP";
+  unitePuissance: string; // une des unités de la liste « Unités de puissance » (ex. « kW »)
   // Modèles (utilisés par les calculateurs du site) avec leur stock
   modeles: { nom: string; puissance: number; stock: number }[];
   stock: number; // stock du produit, utilisé seulement s'il n'a AUCUN modèle

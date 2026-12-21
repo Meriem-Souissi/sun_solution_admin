@@ -10,34 +10,37 @@ import { useToast } from "@/components/ui/Toast";
 import type { Produit } from "@/types";
 
 /*
-  Gestion des catégories et des marques du catalogue.
-  Une catégorie (ou marque) encore utilisée par un produit ne peut pas être
-  supprimée : il faut d'abord changer la catégorie de ces produits.
+  Gestion des catégories, des marques et des unités de puissance du catalogue.
+  Un élément encore utilisé par un produit ne peut pas être supprimé :
+  il faut d'abord modifier ces produits.
 */
 
 export default function CategoriesMarques({
   categories,
   marques,
+  unites,
   produits,
 }: {
   categories: string[];
   marques: string[];
+  unites: string[];
   produits: Produit[];
 }) {
   return (
     <>
       <PageHeader
         eyebrow="Équipements"
-        title="Catégories & marques"
+        title="Catégories, marques & unités"
         description="Listes proposées dans le formulaire produit et dans les filtres de la page Équipements."
         breadcrumb={[
           { label: "Accueil", href: "/" },
           { label: "Équipements", href: "/equipements" },
-          { label: "Catégories & marques" },
+          { label: "Catégories, marques & unités" },
         ]}
       />
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      {/* 1 colonne sur téléphone, 2 sur tablette, 3 sur grand écran */}
+      <div className="grid items-start gap-6 lg:grid-cols-2 xl:grid-cols-3">
         <ListeEditable
           titre="Catégories"
           placeholder="Ex. : Câbles & connectique"
@@ -50,12 +53,19 @@ export default function CategoriesMarques({
           initiaux={marques}
           nbProduits={(nom) => produits.filter((p) => p.marque === nom).length}
         />
+        {/* Unités de puissance (affichées à côté des puissances des modèles) */}
+        <ListeEditable
+          titre="Unités de puissance"
+          placeholder="Ex. : kVA"
+          initiaux={unites}
+          nbProduits={(nom) => produits.filter((p) => p.unitePuissance === nom).length}
+        />
       </div>
     </>
   );
 }
 
-/* Une liste de noms avec ajout et suppression (utilisée pour les catégories et les marques). */
+/* Une liste de noms avec ajout et suppression (utilisée pour les catégories, les marques et les unités). */
 function ListeEditable({
   titre,
   placeholder,

@@ -13,6 +13,9 @@ export const CATEGORIES = [
 
 export const MARQUES = ["Jonsol", "Huawei", "Sungrow", "INVT"];
 
+// Unités de puissance proposées dans le formulaire produit (Wc = watt-crête, HP = chevaux)
+export const UNITES = ["Wc", "kW", "HP"];
+
 // Badges déjà utilisés sur le site (proposés en suggestion dans le formulaire)
 export const BADGES = [
   "Top Vente",

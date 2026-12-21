@@ -20,6 +20,7 @@ import {
   CALCULATEUR_LABELS,
   CATEGORIES,
   MARQUES,
+  UNITES,
   produits,
 } from "@/mocks/equipements";
 import type { Calculateur, Produit } from "@/types";
@@ -308,17 +309,9 @@ export default function ProduitForm({
                   <Select
                     id="unite"
                     value={produit.unitePuissance}
-                    onChange={(e) =>
-                      modifier(
-                        "unitePuissance",
-                        e.target.value as Produit["unitePuissance"],
-                      )
-                    }
-                    options={[
-                      { value: "W", label: "W (watts)" },
-                      { value: "kW", label: "kW (kilowatts)" },
-                      { value: "HP", label: "HP (chevaux)" },
-                    ]}
+                    onChange={(e) => modifier("unitePuissance", e.target.value)}
+                    // Liste gérée dans la page « Catégories, marques & unités »
+                    options={UNITES.map((u) => ({ value: u, label: u }))}
                   />
                 </Field>
                 <Field

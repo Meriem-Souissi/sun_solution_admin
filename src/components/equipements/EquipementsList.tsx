@@ -176,7 +176,7 @@ export default function EquipementsList({ produitsInitiaux }: { produitsInitiaux
         actions={
           <>
             <Button href="/equipements/categories" variant="secondary" icon="layers">
-              Catégories & marques
+              Catégories, marques & unités
             </Button>
             <Button href="/equipements/nouveau" variant="sun" icon="plus">
               Ajouter un produit
