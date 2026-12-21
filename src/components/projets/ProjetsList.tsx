@@ -14,6 +14,7 @@ import PageHeader from "@/components/ui/PageHeader";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/cn";
 import { formatPuissance } from "@/lib/format";
+import { correspond } from "@/lib/recherche";
 import { PUBLICATION_STATUTS } from "@/lib/statuts";
 import { CATEGORIES_PROJET } from "@/mocks/projets";
 import type { CategorieProjet, Projet } from "@/types";
@@ -38,11 +39,10 @@ export default function ProjetsList({ projetsInitiaux }: { projetsInitiaux: Proj
   const nbGouvernorats = new Set(publies.map((p) => p.gouvernorat)).size;
 
   /* ---------- Filtrage ---------- */
-  const texte = recherche.trim().toLowerCase();
   const resultats = projets.filter((p) => {
     if (categorie !== "toutes" && p.categorie !== categorie) return false;
-    if (texte && !(p.titre + " " + p.gouvernorat + " " + p.description).toLowerCase().includes(texte)) return false;
-    return true;
+    // Recherche : titre, gouvernorat, catégorie (sans tenir compte des accents)
+    return correspond([p.titre, p.gouvernorat, p.categorie], recherche);
   });
 
   /* ---------- Actions ---------- */
@@ -110,7 +110,7 @@ export default function ProjetsList({ projetsInitiaux }: { projetsInitiaux: Proj
           </div>
           <SearchInput
             className="xl:w-72"
-            placeholder="Titre, gouvernorat…"
+            placeholder="Titre, gouvernorat, catégorie…"
             value={recherche}
             onChange={(e) => setRecherche(e.target.value)}
           />

@@ -13,6 +13,7 @@ import { cn } from "@/lib/cn";
 import { telechargerCSV } from "@/lib/csv";
 import { delaiReponse } from "@/lib/delai";
 import { formatDateTime, formatRelative, initials } from "@/lib/format";
+import { correspond } from "@/lib/recherche";
 import { MESSAGE_STATUTS } from "@/lib/statuts";
 import { MAINTENANT } from "@/mocks/maintenant";
 import type { Message } from "@/types";
@@ -34,14 +35,12 @@ export default function MessagesList({ messages }: { messages: Message[] }) {
 
   /* ---------- Filtrage : onglet + recherche ---------- */
   const ongletActif = ONGLETS.find((o) => o.id === onglet) ?? ONGLETS[0];
-  const texte = recherche.trim().toLowerCase();
+  const texte = recherche.trim();
 
   const resultats = messages
     .filter(ongletActif.garder)
-    .filter((m) => {
-      if (!texte) return true;
-      return [m.nom, m.email, m.telephone, m.adresse, m.message].join(" ").toLowerCase().includes(texte);
-    })
+    // Recherche : nom, e-mail, téléphone (sans tenir compte des accents)
+    .filter((m) => correspond([m.nom, m.email, m.telephone], recherche))
     .sort((a, b) => b.dateCreation.localeCompare(a.dateCreation)); // plus récent en premier
 
   const enRetard = messages.filter(
@@ -121,7 +120,7 @@ export default function MessagesList({ messages }: { messages: Message[] }) {
           </div>
           <SearchInput
             className="lg:w-72"
-            placeholder="Nom, e-mail, téléphone, mot du message…"
+            placeholder="Nom, e-mail, téléphone…"
             value={recherche}
             onChange={(e) => setRecherche(e.target.value)}
           />

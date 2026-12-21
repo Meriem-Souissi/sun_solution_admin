@@ -12,6 +12,7 @@ import { SearchInput, Select } from "@/components/ui/Field";
 import PageHeader from "@/components/ui/PageHeader";
 import { telechargerCSV } from "@/lib/csv";
 import { formatDate } from "@/lib/format";
+import { correspond } from "@/lib/recherche";
 import {
   ETUDE_STATUTS,
   TYPE_CLIENT_LABELS,
@@ -33,23 +34,9 @@ export default function EtudesList({ etudes }: { etudes: Etude[] }) {
   const [periode, setPeriode] = useState(""); // "7", "30" (jours) ou "mois"
 
   /* ---------- Application des filtres ---------- */
-  const texte = recherche.trim().toLowerCase();
-
   const resultats = etudes.filter((e) => {
-    // Recherche : nom, téléphone, e-mail, référence, ville et valeurs de l'étape 2 (réf. STEG…)
-    if (texte) {
-      const contenu = [
-        e.nom,
-        e.telephone,
-        e.email,
-        e.reference,
-        e.adresse,
-        ...e.etape2.map((i) => i.valeur),
-      ]
-        .join(" ")
-        .toLowerCase();
-      if (!contenu.includes(texte)) return false;
-    }
+    // Recherche : nom, téléphone, e-mail (sans tenir compte des accents)
+    if (!correspond([e.nom, e.telephone, e.email], recherche)) return false;
     if (typeProjet && e.typeProjet !== typeProjet) return false;
     if (typeClient && e.typeClient !== typeClient) return false;
     if (statut && e.statut !== statut) return false;
@@ -211,7 +198,7 @@ export default function EtudesList({ etudes }: { etudes: Etude[] }) {
         <div className="grid gap-3 border-b border-(--line) p-4 md:grid-cols-2 xl:grid-cols-6">
           <SearchInput
             className="md:col-span-2"
-            placeholder="Nom, téléphone, e-mail, référence STEG…"
+            placeholder="Nom, téléphone, e-mail…"
             value={recherche}
             onChange={(e) => setRecherche(e.target.value)}
           />

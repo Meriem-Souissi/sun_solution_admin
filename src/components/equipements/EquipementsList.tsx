@@ -13,6 +13,7 @@ import Icon from "@/components/ui/Icon";
 import { ConfirmDialog } from "@/components/ui/Modal";
 import PageHeader from "@/components/ui/PageHeader";
 import { useToast } from "@/components/ui/Toast";
+import { correspond } from "@/lib/recherche";
 import { ETAT_STOCK, etatProduit, stockTotal, type EtatStock } from "@/lib/stock";
 import { CATEGORIES, MARQUES } from "@/mocks/equipements";
 import type { Produit } from "@/types";
@@ -37,10 +38,10 @@ export default function EquipementsList({ produitsInitiaux }: { produitsInitiaux
   const [filtreStock, setFiltreStock] = useState(""); // "ok", "faible" ou "rupture"
 
   /* ---------- Filtrage ---------- */
-  const texte = recherche.trim().toLowerCase();
   const resultats = produits
     .filter((p) => {
-      if (texte && !(p.nom + " " + p.description).toLowerCase().includes(texte)) return false;
+      // Recherche : nom du produit, catégorie, marque (sans tenir compte des accents)
+      if (!correspond([p.nom, p.categorie, p.marque], recherche)) return false;
       if (categorie && p.categorie !== categorie) return false;
       if (marque && p.marque !== marque) return false;
       if (visibilite && p.visibilite !== visibilite) return false;
@@ -189,7 +190,7 @@ export default function EquipementsList({ produitsInitiaux }: { produitsInitiaux
         <div className="grid gap-3 border-b border-(--line) p-4 md:grid-cols-2 xl:grid-cols-5">
           <SearchInput
             className="md:col-span-2 xl:col-span-5" // recherche sur toute la largeur
-            placeholder="Nom ou description du produit…"
+            placeholder="Nom du produit, catégorie, marque…"
             value={recherche}
             onChange={(e) => setRecherche(e.target.value)}
           />

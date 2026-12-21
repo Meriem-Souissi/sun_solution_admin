@@ -12,6 +12,7 @@ import PageHeader from "@/components/ui/PageHeader";
 import { cn } from "@/lib/cn";
 import { telechargerCSV } from "@/lib/csv";
 import { formatDate } from "@/lib/format";
+import { correspond } from "@/lib/recherche";
 import { DEVIS_PANIER_STATUTS } from "@/lib/statuts";
 import type { DevisPanier, DevisPanierStatut } from "@/types";
 
@@ -47,25 +48,10 @@ export default function DevisPanierList({
   const [recherche, setRecherche] = useState("");
 
   /* ---------- Filtrage : onglet + recherche ---------- */
-  const texte = recherche.trim().toLowerCase();
-
   const resultats = demandes.filter((d) => {
     if (onglet !== "toutes" && d.statut !== onglet) return false;
-    if (texte) {
-      // Recherche dans le client, la référence et les noms de produits
-      const contenu = [
-        d.reference,
-        d.nom,
-        d.email,
-        d.telephone,
-        d.adresse,
-        resumeProduits(d),
-      ]
-        .join(" ")
-        .toLowerCase();
-      if (!contenu.includes(texte)) return false;
-    }
-    return true;
+    // Recherche : nom, téléphone, e-mail (sans tenir compte des accents)
+    return correspond([d.nom, d.telephone, d.email], recherche);
   });
 
   function exporter() {
@@ -206,7 +192,7 @@ export default function DevisPanierList({
           </div>
           <SearchInput
             className="xl:w-72"
-            placeholder="Client, référence, produit…"
+            placeholder="Nom, téléphone, e-mail…"
             value={recherche}
             onChange={(e) => setRecherche(e.target.value)}
           />
@@ -223,7 +209,7 @@ export default function DevisPanierList({
               icon="cart"
               title="Aucune demande ici"
               description={
-                texte
+                recherche.trim()
                   ? "Aucune demande ne correspond à votre recherche."
                   : "Aucune demande avec ce statut."
               }
