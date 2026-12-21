@@ -7,6 +7,7 @@ import { cn } from "@/lib/cn";
 import { formatRelative, initials } from "@/lib/format";
 import { adminUser, notifications as notificationsMock } from "@/mocks/admin";
 import { MAINTENANT } from "@/mocks/maintenant";
+import RechercheGlobale from "./RechercheGlobale";
 
 // Icône affichée selon le type de notification
 const NOTIF_ICONS: Record<string, IconName> = {
@@ -61,19 +62,8 @@ export default function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
           <Icon name="menu" size={19} />
         </button>
 
-        {/* Recherche globale (interface uniquement, pas encore fonctionnelle) */}
-        <div className="relative hidden max-w-md flex-1 sm:block">
-          <Icon
-            name="search"
-            size={16}
-            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-(--slate)"
-          />
-          <input
-            type="search"
-            placeholder="Rechercher un client, un produit, une demande…"
-            className="h-10 w-full rounded-full border border-(--line) bg-white pl-10 pr-4 text-sm text-(--ink) outline-none placeholder:text-(--slate)/70 focus:border-(--forest)"
-          />
-        </div>
+        {/* Recherche globale : études, devis, messages, équipements, projets */}
+        <RechercheGlobale />
 
         <div ref={menusRef} className="ml-auto flex items-center gap-2">
           {/* ----- Notifications ----- */}
