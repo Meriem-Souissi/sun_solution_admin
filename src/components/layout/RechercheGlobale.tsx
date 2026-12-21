@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import Icon, { type IconName } from "@/components/ui/Icon";
+import { cn } from "@/lib/cn";
 import { correspond } from "@/lib/recherche";
 import { devisPanier } from "@/mocks/devisPanier";
 import { produits } from "@/mocks/equipements";
@@ -25,18 +26,27 @@ const MAX_PAR_GROUPE = 5; // au-delà, on invite à utiliser la recherche de la 
 export default function RechercheGlobale() {
   const [recherche, setRecherche] = useState("");
   const [ouvert, setOuvert] = useState(false);
+  // Sur téléphone : vrai quand la barre est ouverte avec la loupe
+  const [mobileOuvert, setMobileOuvert] = useState(false);
   const zoneRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
-  // Ferme la liste quand on clique en dehors de la zone de recherche
+  // Ferme la liste (et la barre sur téléphone) quand on clique en dehors de la zone de recherche
   useEffect(() => {
     function handleClick(e: MouseEvent) {
       if (zoneRef.current && !zoneRef.current.contains(e.target as Node)) {
         setOuvert(false);
+        setMobileOuvert(false);
       }
     }
     document.addEventListener("mousedown", handleClick);
     return () => document.removeEventListener("mousedown", handleClick);
   }, []);
+
+  // Sur téléphone : quand la barre s'ouvre, on place le curseur dans le champ
+  useEffect(() => {
+    if (mobileOuvert) inputRef.current?.focus();
+  }, [mobileOuvert]);
 
   /* ---------- Résultats, groupés par rubrique ---------- */
   const tousLesGroupes: Groupe[] = [
@@ -81,70 +91,108 @@ export default function RechercheGlobale() {
 
   const afficherListe = ouvert && recherche.trim() !== "";
 
-  // Clic sur un résultat : on vide la barre et on ferme la liste
+  // Clic sur un résultat ou sur la croix : on vide la barre, on ferme la liste et la barre mobile
   function fermer() {
     setRecherche("");
     setOuvert(false);
+    setMobileOuvert(false);
   }
 
   return (
-    <div ref={zoneRef} className="relative hidden max-w-md flex-1 sm:block">
-      <Icon
-        name="search"
-        size={16}
-        className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-(--slate)"
-      />
-      <input
-        type="search"
-        aria-label="Recherche globale"
-        placeholder="Rechercher un client, un produit, un projet…"
-        value={recherche}
-        onChange={(e) => {
-          setRecherche(e.target.value);
-          setOuvert(true);
-        }}
-        onFocus={() => setOuvert(true)}
-        onClick={() => setOuvert(true)} // rouvre la liste après Échap
-        onKeyDown={(e) => e.key === "Escape" && setOuvert(false)} // Échap ferme la liste
-        className="h-10 w-full rounded-full border border-(--line) bg-white pl-10 pr-4 text-sm text-(--ink) outline-none placeholder:text-(--slate)/70 focus:border-(--forest)"
-      />
+    <>
+      {/* Loupe : visible seulement sur téléphone (sous 640 px), elle ouvre la barre */}
+      <button
+        type="button"
+        aria-label="Ouvrir la recherche"
+        onClick={() => setMobileOuvert(true)}
+        className="flex h-10 w-10 items-center justify-center rounded-full border border-(--line) bg-white text-(--ink) hover:border-(--forest) hover:text-(--forest) sm:hidden cursor-pointer"
+      >
+        <Icon name="search" size={18} />
+      </button>
 
-      {/* ----- Liste des résultats ----- */}
-      {afficherListe && (
-        <div className="animate-step-in absolute inset-x-0 top-[calc(100%+8px)] z-40 max-h-[70vh] overflow-y-auto rounded-2xl border border-(--line) bg-white py-2 shadow-[0_20px_40px_-20px_rgba(23,36,46,0.4)]">
-          {groupes.length === 0 ? (
-            <p className="px-4 py-6 text-center text-sm text-(--slate)">Aucun résultat pour « {recherche.trim()} ».</p>
-          ) : (
-            groupes.map((g) => (
-              <div key={g.titre} className="py-1">
-                {/* Titre de la rubrique + nombre de résultats */}
-                <p className="flex items-center gap-2 px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider text-(--slate)">
-                  <Icon name={g.icon} size={13} />
-                  {g.titre}
-                  <span className="font-semibold text-(--slate)/70">({g.resultats.length})</span>
-                </p>
+      {/*
+        Zone de recherche :
+        - sur téléphone : cachée, ou affichée par-dessus toute la barre du haut quand la loupe est cliquée ;
+        - sur ordinateur (sm:) : toujours affichée normalement, comme avant.
+      */}
+      <div
+        ref={zoneRef}
+        className={cn(
+          mobileOuvert ? "absolute inset-0 z-40 flex items-center gap-2 bg-(--cream) px-4" : "hidden",
+          "sm:static sm:z-auto sm:flex sm:max-w-md sm:flex-1 sm:bg-transparent sm:px-0",
+        )}
+      >
+        {/* Champ + liste des résultats (la liste se place sous le champ) */}
+        <div className="relative flex-1">
+          <Icon
+            name="search"
+            size={16}
+            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-(--slate)"
+          />
+          <input
+            ref={inputRef}
+            type="search"
+            aria-label="Recherche globale"
+            placeholder="Rechercher un client, un produit, un projet…"
+            value={recherche}
+            onChange={(e) => {
+              setRecherche(e.target.value);
+              setOuvert(true);
+            }}
+            onFocus={() => setOuvert(true)}
+            onClick={() => setOuvert(true)} // rouvre la liste après Échap
+            onKeyDown={(e) => e.key === "Escape" && fermer()} // Échap ferme la liste (et la barre sur téléphone)
+            className="h-10 w-full rounded-full border border-(--line) bg-white pl-10 pr-4 text-sm text-(--ink) outline-none placeholder:text-(--slate)/70 focus:border-(--forest)"
+          />
 
-                <ul>
-                  {g.resultats.slice(0, MAX_PAR_GROUPE).map((r) => (
-                    <li key={r.id}>
-                      <Link href={r.href} onClick={fermer} className="block px-4 py-2 hover:bg-(--sage)/60">
-                        <span className="block truncate text-[13px] font-semibold text-(--ink)">{r.titre}</span>
-                        <span className="block truncate text-xs text-(--slate)">{r.detail}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
+          {/* ----- Liste des résultats ----- */}
+          {afficherListe && (
+            <div className="animate-step-in absolute inset-x-0 top-[calc(100%+8px)] z-40 max-h-[70vh] overflow-y-auto rounded-2xl border border-(--line) bg-white py-2 shadow-[0_20px_40px_-20px_rgba(23,36,46,0.4)]">
+              {groupes.length === 0 ? (
+                <p className="px-4 py-6 text-center text-sm text-(--slate)">Aucun résultat pour « {recherche.trim()} ».</p>
+              ) : (
+                groupes.map((g) => (
+                  <div key={g.titre} className="py-1">
+                    {/* Titre de la rubrique + nombre de résultats */}
+                    <p className="flex items-center gap-2 px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider text-(--slate)">
+                      <Icon name={g.icon} size={13} />
+                      {g.titre}
+                      <span className="font-semibold text-(--slate)/70">({g.resultats.length})</span>
+                    </p>
 
-                {g.resultats.length > MAX_PAR_GROUPE && (
-                  <p className="px-4 pb-1 text-xs text-(--slate)">
-                    + {g.resultats.length - MAX_PAR_GROUPE} autre(s) : précisez votre recherche.
-                  </p>
-                )}
-              </div>
-            ))
+                    <ul>
+                      {g.resultats.slice(0, MAX_PAR_GROUPE).map((r) => (
+                        <li key={r.id}>
+                          <Link href={r.href} onClick={fermer} className="block px-4 py-2 hover:bg-(--sage)/60">
+                            <span className="block truncate text-[13px] font-semibold text-(--ink)">{r.titre}</span>
+                            <span className="block truncate text-xs text-(--slate)">{r.detail}</span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+
+                    {g.resultats.length > MAX_PAR_GROUPE && (
+                      <p className="px-4 pb-1 text-xs text-(--slate)">
+                        + {g.resultats.length - MAX_PAR_GROUPE} autre(s) : précisez votre recherche.
+                      </p>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
           )}
         </div>
-      )}
-    </div>
+
+        {/* Croix : visible seulement sur téléphone, elle referme la barre */}
+        <button
+          type="button"
+          aria-label="Fermer la recherche"
+          onClick={fermer}
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-(--line) bg-white text-(--ink) hover:border-(--forest) hover:text-(--forest) sm:hidden cursor-pointer"
+        >
+          <Icon name="x" size={18} />
+        </button>
+      </div>
+    </>
   );
 }
