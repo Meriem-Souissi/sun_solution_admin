@@ -159,13 +159,9 @@ export type Nouveaute = {
   ordre: number; // position dans le carrousel (1 = en premier)
 };
 
-/** Catégories de la page /projets du site. */
-export type CategorieProjet =
-  | "Centrale"
-  | "Résidentiel"
-  | "Collectivité"
-  | "Agriculture"
-  | "Off-Grid";
+/** Catégorie de la page /projets du site (ex. « Centrale »).
+ *  Simple texte : la liste est gérée dans la page « Catégories de projets ». */
+export type CategorieProjet = string;
 
 /** Projet / référence (page /projets du site). */
 export type Projet = {

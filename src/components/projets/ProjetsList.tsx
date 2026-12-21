@@ -65,9 +65,15 @@ export default function ProjetsList({ projetsInitiaux }: { projetsInitiaux: Proj
         description="Réalisations affichées sur la page « Projets » du site."
         breadcrumb={[{ label: "Accueil", href: "/" }, { label: "Projets & références" }]}
         actions={
-          <Button href="/projets/nouveau" variant="sun" icon="plus">
-            Ajouter un projet
-          </Button>
+          <>
+            {/* Même principe que « Catégories, marques & unités » des équipements */}
+            <Button href="/projets/categories" variant="secondary" icon="layers">
+              Catégories
+            </Button>
+            <Button href="/projets/nouveau" variant="sun" icon="plus">
+              Ajouter un projet
+            </Button>
+          </>
         }
       />
 
