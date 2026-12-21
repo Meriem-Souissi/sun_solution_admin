@@ -15,6 +15,7 @@ import { useToast } from "@/components/ui/Toast";
 import { formatPuissance } from "@/lib/format";
 import { CATEGORIES_PROJET, GOUVERNORATS } from "@/mocks/projets";
 import type { CategorieProjet, Projet, PublicationStatut } from "@/types";
+import RecadrageImage from "./RecadrageImage";
 
 /*
   Formulaire d'un projet :
@@ -43,6 +44,7 @@ export default function ProjetForm({ projetInitial }: { projetInitial?: Projet }
   const [nouvelleImage, setNouvelleImage] = useState<LocalFile[]>([]);
   const [erreurs, setErreurs] = useState<Record<string, string>>({});
   const [confirmerSuppression, setConfirmerSuppression] = useState(false);
+  const [recadrer, setRecadrer] = useState(false); // fenêtre de recadrage ouverte ?
 
   // Modifie un seul champ (ex. : modifier("gouvernorat", "Sfax"))
   function modifier<K extends keyof Projet>(champ: K, valeur: Projet[K]) {
@@ -159,6 +161,16 @@ export default function ProjetForm({ projetInitial }: { projetInitial?: Projet }
                   hint="JPG ou PNG"
                 />
               </Field>
+
+              {/* Bouton de recadrage : visible dès qu'il y a une photo */}
+              {image && (
+                <div className="mt-4 flex flex-wrap items-center gap-3">
+                  <Button variant="secondary" icon="image" onClick={() => setRecadrer(true)}>
+                    Recadrer la photo
+                  </Button>
+                  <span className="text-xs text-(--slate)">Ajuste la partie visible sur la carte du site.</span>
+                </div>
+              )}
             </CardBody>
           </Card>
         </div>
@@ -233,6 +245,20 @@ export default function ProjetForm({ projetInitial }: { projetInitial?: Projet }
           </div>
         </div>
       </div>
+
+      {/* Fenêtre de recadrage : l'image recadrée remplace la photo déposée */}
+      {recadrer && (
+        <RecadrageImage
+          imageUrl={image}
+          onClose={() => setRecadrer(false)}
+          onApply={(imageRecadree) => {
+            nouvelleImage.forEach((f) => URL.revokeObjectURL(f.url)); // libère l'ancienne image
+            setNouvelleImage([imageRecadree]);
+            setRecadrer(false);
+            toast("Photo recadrée");
+          }}
+        />
+      )}
 
       <ConfirmDialog
         open={confirmerSuppression}
