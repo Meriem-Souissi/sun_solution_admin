@@ -14,7 +14,7 @@ import { ConfirmDialog } from "@/components/ui/Modal";
 import PageHeader from "@/components/ui/PageHeader";
 import { useToast } from "@/components/ui/Toast";
 import { correspond } from "@/lib/recherche";
-import { ETAT_STOCK, etatProduit, stockTotal, type EtatStock } from "@/lib/stock";
+import { ETAT_STOCK, etatProduit, nbEnRupture, nbStockFaible, stockTotal, type EtatStock } from "@/lib/stock";
 import { CATEGORIES, MARQUES } from "@/mocks/equipements";
 import type { Produit } from "@/types";
 
@@ -35,7 +35,7 @@ export default function EquipementsList({ produitsInitiaux }: { produitsInitiaux
   const [categorie, setCategorie] = useState("");
   const [marque, setMarque] = useState("");
   const [visibilite, setVisibilite] = useState("");
-  const [filtreStock, setFiltreStock] = useState(""); // "ok", "faible" ou "rupture"
+  const [filtreStock, setFiltreStock] = useState(""); // "ok", "faible", "partielle" ou "rupture"
 
   /* ---------- Filtrage ---------- */
   const resultats = produits
@@ -77,7 +77,7 @@ export default function EquipementsList({ produitsInitiaux }: { produitsInitiaux
     {
       key: "produit",
       header: "Produit",
-      className: "min-w-64",
+      // Pas de largeur minimale : le nom passe à la ligne si la place manque (pas de barre horizontale)
       sortValue: (p) => p.nom,
       render: (p) => (
         <Link href={`/equipements/${p.id}`} className="group flex items-center gap-3">
@@ -86,20 +86,14 @@ export default function EquipementsList({ produitsInitiaux }: { produitsInitiaux
             alt=""
             width={48}
             height={48}
-            className="h-12 w-12 shrink-0 rounded-lg border border-(--line) object-cover"
+            // Cachée entre 1024 et 1279 px (lg:max-xl:hidden) : le menu de gauche y prend de la place,
+            // et sans la photo toutes les colonnes tiennent sans barre horizontale
+            className="h-12 w-12 shrink-0 rounded-lg border border-(--line) object-cover lg:max-xl:hidden"
           />
           <div className="min-w-0">
             <p className="font-semibold group-hover:text-(--forest)">{p.nom}</p>
-            <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-(--slate)">
-              {p.marque}
-              {/* « Top Vente » en dégradé orange (comme sur le site), les autres badges plus discrets */}
-              {p.badge &&
-                (p.badge.toLowerCase() === "top vente" ? (
-                  <HighlightBadge>{p.badge}</HighlightBadge>
-                ) : (
-                  <Badge tone="forest">{p.badge}</Badge>
-                ))}
-            </div>
+            <p className="mt-0.5 text-xs text-(--slate)">{p.marque}</p>
+            <BadgeProduit badge={p.badge} />
           </div>
         </Link>
       ),
@@ -113,25 +107,11 @@ export default function EquipementsList({ produitsInitiaux }: { produitsInitiaux
       render: (p) => p.categorie,
     },
     {
-      // Pastille = état le plus grave parmi les modèles (une rupture l'emporte)
       key: "stock",
       header: "Stock",
       className: "w-px whitespace-nowrap",
       sortValue: (p) => stockTotal(p),
-      render: (p) => {
-        const etat = ETAT_STOCK[etatProduit(p)];
-        return (
-          <div className="space-y-1">
-            <Badge tone={etat.tone} dot>
-              {etat.label}
-            </Badge>
-            <p className="text-xs text-(--slate)">
-              {stockTotal(p)} pièces
-              {p.modeles.length > 0 && ` · ${p.modeles.length} modèle${p.modeles.length > 1 ? "s" : ""}`}
-            </p>
-          </div>
-        );
-      },
+      render: (p) => <ResumeStock produit={p} />,
     },
     {
       key: "visibilite",
@@ -187,9 +167,10 @@ export default function EquipementsList({ produitsInitiaux }: { produitsInitiaux
 
       <Card className="overflow-hidden">
         {/* ----- Filtres ----- */}
-        <div className="grid gap-3 border-b border-(--line) p-4 md:grid-cols-2 xl:grid-cols-5">
+        {/* 4 filtres → 4 colonnes sur grand écran (ils prennent toute la largeur, sans texte coupé) */}
+        <div className="grid gap-3 border-b border-(--line) p-4 md:grid-cols-2 xl:grid-cols-4">
           <SearchInput
-            className="md:col-span-2 xl:col-span-5" // recherche sur toute la largeur
+            className="md:col-span-2 xl:col-span-4" // recherche sur toute la largeur
             placeholder="Nom du produit, catégorie, marque…"
             value={recherche}
             onChange={(e) => setRecherche(e.target.value)}
@@ -227,23 +208,70 @@ export default function EquipementsList({ produitsInitiaux }: { produitsInitiaux
           />
         </div>
 
-        <DataTable
-          columns={colonnes}
-          rows={resultats}
-          rowKey={(p) => p.id}
-          empty={
-            <EmptyState
-              icon="panel"
-              title="Aucun produit trouvé"
-              description={filtresActifs ? "Essayez une autre recherche ou d'autres filtres." : "Le catalogue est vide."}
-              action={
-                <Button href="/equipements/nouveau" variant="sun" icon="plus">
-                  Ajouter un produit
-                </Button>
-              }
-            />
-          }
-        />
+        {resultats.length === 0 ? (
+          <EmptyState
+            icon="panel"
+            title="Aucun produit trouvé"
+            description={filtresActifs ? "Essayez une autre recherche ou d'autres filtres." : "Le catalogue est vide."}
+            action={
+              <Button href="/equipements/nouveau" variant="sun" icon="plus">
+                Ajouter un produit
+              </Button>
+            }
+          />
+        ) : (
+          <>
+            {/* ----- Téléphone et petite tablette (sous 960 px) : une carte par produit, tout est visible sans défiler ----- */}
+            <ul className="divide-y divide-(--line) md:hidden">
+              {resultats.map((p) => (
+                <li key={p.id} className="space-y-3 p-4">
+                  <Link href={`/equipements/${p.id}`} className="flex gap-3">
+                    <Image
+                      src={p.image}
+                      alt=""
+                      width={56}
+                      height={56}
+                      className="h-14 w-14 shrink-0 rounded-lg border border-(--line) object-cover"
+                    />
+                    <div className="min-w-0">
+                      <p className="text-xs text-(--slate)">
+                        N° {p.ordre} · {p.categorie}
+                      </p>
+                      <p className="font-semibold text-(--ink)">{p.nom}</p>
+                      <p className="mt-0.5 text-xs text-(--slate)">{p.marque}</p>
+                      <BadgeProduit badge={p.badge} />
+                    </div>
+                  </Link>
+                  <ResumeStock produit={p} />
+                  {/* En ligne + actions sur la même ligne */}
+                  <div className="flex items-center justify-between gap-3">
+                    <Switch
+                      checked={p.visibilite === "en_ligne"}
+                      onChange={(enLigne) => basculerVisibilite(p, enLigne)}
+                      label={p.visibilite === "en_ligne" ? "En ligne" : "Masqué"}
+                    />
+                    <div className="flex gap-1.5">
+                      <Link
+                        href={`/equipements/${p.id}`}
+                        aria-label={`Modifier ${p.nom}`}
+                        title="Modifier"
+                        className="inline-flex h-8.5 w-8.5 items-center justify-center rounded-full border border-(--line) bg-white text-(--forest) transition-colors hover:border-(--forest) hover:bg-(--forest) hover:text-(--cream)"
+                      >
+                        <Icon name="edit" size={16} />
+                      </Link>
+                      <IconButton icon="trash" label={`Supprimer ${p.nom}`} danger onClick={() => setASupprimer(p)} />
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+
+            {/* ----- Grand écran (960 px et plus) : le tableau ----- */}
+            <div className="hidden md:block">
+              <DataTable columns={colonnes} rows={resultats} rowKey={(p) => p.id} />
+            </div>
+          </>
+        )}
       </Card>
 
       <ConfirmDialog
@@ -256,5 +284,65 @@ export default function EquipementsList({ produitsInitiaux }: { produitsInitiaux
         danger
       />
     </>
+  );
+}
+
+/*
+  Résumé du stock d'un produit (utilisé dans le tableau et dans les cartes du téléphone) :
+  - pastille : En stock, « X modèle(s) en stock faible », « X modèle(s) en rupture » ou Rupture (tout à 0) ;
+  - en dessous : modèles disponibles, puis nombre de pièces (sur 2 lignes pour rester étroit).
+*/
+function ResumeStock({ produit }: { produit: Produit }) {
+  const etatCle = etatProduit(produit);
+  const etat = ETAT_STOCK[etatCle];
+  const total = stockTotal(produit);
+  // Modèles disponibles = modèles avec au moins 1 pièce en stock
+  const disponibles = produit.modeles.filter((m) => m.stock > 0).length;
+  const s = disponibles > 1 ? "s" : ""; // pluriel de « modèle » et « disponible »
+
+  // Texte de la pastille : le nombre exact de modèles concernés
+  let libelle = etat.label; // « En stock », « Rupture », ou « Stock faible » pour un produit sans modèle
+  if (etatCle === "partielle") {
+    const n = nbEnRupture(produit);
+    libelle = `${n} modèle${n > 1 ? "s" : ""} en rupture`;
+  } else if (etatCle === "faible" && produit.modeles.length > 0) {
+    const n = nbStockFaible(produit);
+    libelle = `${n} modèle${n > 1 ? "s" : ""} en stock faible`;
+  }
+
+  return (
+    <div className="space-y-1">
+      <Badge tone={etat.tone} dot>
+        {libelle}
+      </Badge>
+      <p className="text-xs leading-snug text-(--slate)">
+        {/* Ex. : « 3 modèles sur 4 disponibles », puis « 66 pièces » (sans modèle : seulement les pièces) */}
+        {produit.modeles.length > 0 && (
+          <span className="block">
+            {disponibles} modèle{s} sur {produit.modeles.length} disponible{s}
+          </span>
+        )}
+        <span className="block">
+          {total} pièce{total > 1 ? "s" : ""}
+        </span>
+      </p>
+    </div>
+  );
+}
+
+/*
+  Badge commercial du produit, toujours sur sa propre ligne sous la marque.
+  « Top Vente » en dégradé orange (comme sur le site), les autres plus discrets.
+*/
+function BadgeProduit({ badge }: { badge?: string }) {
+  if (!badge) return null;
+  return (
+    <div className="mt-1">
+      {badge.toLowerCase() === "top vente" ? (
+        <HighlightBadge>{badge}</HighlightBadge>
+      ) : (
+        <Badge tone="forest">{badge}</Badge>
+      )}
+    </div>
   );
 }
