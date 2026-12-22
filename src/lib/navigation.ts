@@ -41,6 +41,11 @@ export const NAVIGATION: { title: string; items: NavItem[] }[] = [
     ],
   },
   {
+    // Gestion interne (jamais affichée sur le site)
+    title: "Gestion",
+    items: [{ href: "/stock", label: "Stock", icon: "archive", counter: "stock" }],
+  },
+  {
     title: "Contenu du site",
     items: [
       { href: "/equipements", label: "Équipements", icon: "panel" },

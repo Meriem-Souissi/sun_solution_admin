@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import DevisEditor from "@/components/devis/DevisEditor";
 import { StatusBadge } from "@/components/ui/Badge";
@@ -11,13 +12,17 @@ import PageHeader from "@/components/ui/PageHeader";
 import { useToast } from "@/components/ui/Toast";
 import { formatDateTime } from "@/lib/format";
 import { DEVIS_PANIER_STATUTS } from "@/lib/statuts";
-import type { DevisPanier, DevisPanierStatut } from "@/types";
+import { produits } from "@/mocks/equipements";
+import { mouvementsStock } from "@/mocks/mouvementsStock";
+import type { DevisPanier, DevisPanierStatut, MouvementStock } from "@/types";
+import LivraisonStock from "./LivraisonStock";
 
 /*
   Détail d'une demande de devis envoyée depuis le panier du site.
   - Les produits et quantités du panier sont repris dans le devis :
     il ne reste qu'à saisir les prix unitaires.
   - Le statut avance étape par étape avec un seul bouton « étape suivante ».
+  - « Marquer comme livrée » vérifie d'abord le stock, puis enregistre les sorties de stock (simulées).
 */
 
 // Pour chaque statut : l'étape suivante et le texte du bouton
@@ -32,8 +37,33 @@ export default function DevisPanierDetail({ demande }: { demande: DevisPanier })
   const toast = useToast();
   const [statut, setStatut] = useState<DevisPanierStatut>(demande.statut);
   const [confirmerAnnulation, setConfirmerAnnulation] = useState(false);
+  const [livraisonOuverte, setLivraisonOuverte] = useState(false);
+  // Sorties de stock liées à cette commande (une commande déjà livrée a les siennes dans les mocks)
+  const [sorties, setSorties] = useState<MouvementStock[]>(
+    mouvementsStock.filter((m) => m.type === "sortie" && m.reference === demande.reference),
+  );
 
   const suivante = ETAPE_SUIVANTE[statut];
+
+  // Bouton « étape suivante » : la livraison passe d'abord par la fenêtre de vérification du stock
+  function passerEtapeSuivante() {
+    if (!suivante) return;
+    if (suivante.statut === "livree") {
+      setLivraisonOuverte(true);
+      return;
+    }
+    setStatut(suivante.statut);
+    toast(`Statut mis à jour : ${DEVIS_PANIER_STATUTS[suivante.statut].label}`);
+  }
+
+  // Livraison confirmée : statut « Livrée » + sorties de stock
+  function confirmerLivraison(nouvellesSorties: MouvementStock[]) {
+    setStatut("livree");
+    setSorties(nouvellesSorties);
+    setLivraisonOuverte(false);
+    const n = nouvellesSorties.length;
+    toast(`Commande livrée : ${n} sortie${n > 1 ? "s" : ""} de stock enregistrée${n > 1 ? "s" : ""} (démo)`);
+  }
   const terminee = statut === "livree" || statut === "annulee";
 
   // Lignes du panier → lignes du devis (prix à 0, à compléter)
@@ -130,15 +160,7 @@ export default function DevisPanierDetail({ demande }: { demande: DevisPanier })
 
               {/* Bouton « étape suivante » (absent si la demande est terminée) */}
               {suivante && (
-                <Button
-                  variant="primary"
-                  icon="check"
-                  className="w-full"
-                  onClick={() => {
-                    setStatut(suivante.statut);
-                    toast(`Statut mis à jour : ${DEVIS_PANIER_STATUTS[suivante.statut].label}`);
-                  }}
-                >
+                <Button variant="primary" icon="check" className="w-full" onClick={passerEtapeSuivante}>
                   {suivante.bouton}
                 </Button>
               )}
@@ -157,6 +179,26 @@ export default function DevisPanierDetail({ demande }: { demande: DevisPanier })
             </CardBody>
           </Card>
 
+          {/* Sorties de stock : seulement pour une commande livrée */}
+          {statut === "livree" && sorties.length > 0 && (
+            <Card>
+              <CardHeader title="Sorties de stock" description="Produits sortis du stock à la livraison" />
+              <ul>
+                {sorties.map((s) => (
+                  <li key={s.id} className="flex items-center justify-between gap-3 border-b border-(--line) px-5 py-3 text-sm">
+                    <span className="text-(--ink)">{s.modele}</span>
+                    <span className="font-bold whitespace-nowrap text-(--terracotta)">−{Math.abs(s.quantite)}</span>
+                  </li>
+                ))}
+              </ul>
+              <CardBody>
+                <Link href="/stock" className="text-sm font-semibold text-(--forest-soft) hover:text-(--forest) hover:underline">
+                  Voir la page Stock →
+                </Link>
+              </CardBody>
+            </Card>
+          )}
+
           <Card>
             <CardHeader title="Coordonnées" />
             <CardBody className="space-y-3">
@@ -167,6 +209,16 @@ export default function DevisPanierDetail({ demande }: { demande: DevisPanier })
           </Card>
         </div>
       </div>
+
+      {/* Vérification du stock avant la livraison */}
+      {livraisonOuverte && (
+        <LivraisonStock
+          demande={demande}
+          produits={produits}
+          onClose={() => setLivraisonOuverte(false)}
+          onConfirmer={confirmerLivraison}
+        />
+      )}
 
       {/* Confirmation avant d'annuler */}
       <ConfirmDialog

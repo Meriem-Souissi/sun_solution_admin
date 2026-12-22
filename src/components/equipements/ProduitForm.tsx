@@ -302,6 +302,14 @@ export default function ProduitForm({
             <CardHeader
               title="Modèles, puissances et stock"
               description="Les modèles servent au calculateur du site. Le stock reste interne à l'admin."
+              // Lien vers la page Stock (seulement pour un produit qui existe déjà)
+              actions={
+                !estNouveau && (
+                  <Button href="/stock" variant="ghost" size="sm" iconRight="chevron-right">
+                    Voir le stock et l&apos;historique
+                  </Button>
+                )
+              }
             />
             <CardBody className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">

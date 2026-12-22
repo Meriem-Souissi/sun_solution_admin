@@ -335,13 +335,9 @@ export default function DashboardPage() {
           title="Alertes stock"
           description="Modèles en rupture ou sous le seuil d'alerte — à commander auprès des fournisseurs"
           actions={
-            <Button
-              href="/equipements"
-              variant="ghost"
-              size="sm"
-              iconRight="chevron-right"
-            >
-              Voir le catalogue
+            // La page Stock montre tous les modèles, les alertes en premier
+            <Button href="/stock" variant="ghost" size="sm" iconRight="chevron-right">
+              Voir la page Stock
             </Button>
           }
         />

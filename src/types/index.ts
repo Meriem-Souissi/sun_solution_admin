@@ -199,7 +199,25 @@ export interface NavCounters {
   etudes: number;
   messages: number;
   devisPanier: number;
+  stock: number; // modèles en rupture ou en stock faible
 }
+
+/* ---------------- Stock ---------------- */
+
+/** Type d'un mouvement de stock. */
+export type TypeMouvement = "reception" | "sortie" | "correction";
+
+/** Un mouvement de stock (page Stock) : chaque entrée ou sortie de pièces est enregistrée. */
+export type MouvementStock = {
+  id: string;
+  date: string; // date ISO
+  produitId: string; // produit concerné (lien vers sa fiche)
+  modele: string; // nom du modèle (ou du produit s'il n'a pas de modèle)
+  type: TypeMouvement;
+  quantite: number; // positive pour une entrée (+20), négative pour une sortie (−20)
+  reference?: string; // bon de livraison fournisseur (BL-…) ou devis client (DP-…)
+  motif?: string; // fournisseur, client, raison d'une correction…
+};
 
 /* ---------------- Paramètres ---------------- */
 

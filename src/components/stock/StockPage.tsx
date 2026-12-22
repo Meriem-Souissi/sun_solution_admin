@@ -1,0 +1,491 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import Badge from "@/components/ui/Badge";
+import Button from "@/components/ui/Button";
+import { Card, StatCard } from "@/components/ui/Card";
+import DataTable, { type Column } from "@/components/ui/DataTable";
+import EmptyState from "@/components/ui/EmptyState";
+import { SearchInput, Select } from "@/components/ui/Field";
+import PageHeader from "@/components/ui/PageHeader";
+import { useToast } from "@/components/ui/Toast";
+import { cn } from "@/lib/cn";
+import { formatDate } from "@/lib/format";
+import { correspond } from "@/lib/recherche";
+import { ETAT_STOCK, etatStock, lignesStock, type EtatStock } from "@/lib/stock";
+import { CATEGORIES } from "@/mocks/equipements";
+import type { DevisPanier, MouvementStock, Produit, Tone, TypeMouvement } from "@/types";
+import CorrectionInventaire, { type Correction } from "./CorrectionInventaire";
+import ReceptionFournisseur, { type Reception } from "./ReceptionFournisseur";
+
+/*
+  Page Stock (gestion interne, jamais affichée sur le site).
+  - Onglet « État du stock » : une ligne par modèle, avec son état (mêmes règles que la page Équipements).
+  - Onglet « Mouvements »    : l'historique des entrées et sorties, du plus récent au plus ancien.
+  Données fictives : rien n'est enregistré.
+*/
+
+// Libellé et couleur de chaque type de mouvement
+const TYPES_MOUVEMENT: Record<TypeMouvement, { label: string; tone: Tone }> = {
+  reception: { label: "Réception fournisseur", tone: "success" },
+  sortie: { label: "Sortie (livraison)", tone: "danger" },
+  correction: { label: "Correction d'inventaire", tone: "gold" },
+};
+
+// Les 3 états possibles pour UN modèle (« partielle » ne concerne qu'un produit entier)
+const ETATS_MODELE: EtatStock[] = ["ok", "faible", "rupture"];
+
+// Une ligne de l'onglet « État du stock » : un modèle (ou un produit sans modèle)
+type LigneEtat = {
+  cle: string;
+  modele: string;
+  produit: Produit;
+  stock: number;
+  etat: EtatStock;
+};
+
+export default function StockPage({
+  produitsInitiaux,
+  mouvementsInitiaux,
+  devis,
+}: {
+  produitsInitiaux: Produit[];
+  mouvementsInitiaux: MouvementStock[];
+  devis: DevisPanier[];
+}) {
+  const toast = useToast();
+  // Copies locales : une réception modifie le stock et ajoute un mouvement (perdus au rechargement)
+  const [produits, setProduits] = useState(produitsInitiaux);
+  const [mouvements, setMouvements] = useState(mouvementsInitiaux);
+  const [receptionOuverte, setReceptionOuverte] = useState(false);
+  const [correctionOuverte, setCorrectionOuverte] = useState(false);
+  const [onglet, setOnglet] = useState<"etat" | "mouvements">("etat");
+
+  /* ---------- Réception fournisseur ---------- */
+  function enregistrerReception(r: Reception) {
+    // 1. On ajoute la quantité au bon modèle (ou au produit s'il n'a pas de modèle)
+    setProduits(
+      produits.map((p) => {
+        if (p.id !== r.produitId) return p;
+        if (p.modeles.length === 0) return { ...p, stock: p.stock + r.quantite };
+        return {
+          ...p,
+          modeles: p.modeles.map((m) => (m.nom === r.modele ? { ...m, stock: m.stock + r.quantite } : m)),
+        };
+      }),
+    );
+
+    // 2. On ajoute le mouvement en haut de l'historique
+    const mouvement: MouvementStock = {
+      id: `reception-${Date.now()}`,
+      date: new Date().toISOString(),
+      produitId: r.produitId,
+      modele: r.modele,
+      type: "reception",
+      quantite: r.quantite,
+      reference: r.bonLivraison || undefined, // champ vide → pas de référence
+      motif: r.fournisseur || undefined,
+    };
+    setMouvements([mouvement, ...mouvements]);
+
+    setReceptionOuverte(false);
+    toast(`Réception enregistrée : +${r.quantite} ${r.modele}`);
+  }
+
+  /* ---------- Correction d'inventaire ---------- */
+  function enregistrerCorrection(c: Correction) {
+    // 1. On REMPLACE le stock par le stock compté (et non une addition comme pour la réception)
+    setProduits(
+      produits.map((p) => {
+        if (p.id !== c.produitId) return p;
+        if (p.modeles.length === 0) return { ...p, stock: c.nouveauStock };
+        return {
+          ...p,
+          modeles: p.modeles.map((m) => (m.nom === c.modele ? { ...m, stock: c.nouveauStock } : m)),
+        };
+      }),
+    );
+
+    // 2. Le mouvement garde l'écart (−2 ou +2) et le motif
+    const mouvement: MouvementStock = {
+      id: `correction-${Date.now()}`,
+      date: new Date().toISOString(),
+      produitId: c.produitId,
+      modele: c.modele,
+      type: "correction",
+      quantite: c.ecart,
+      motif: c.motif,
+    };
+    setMouvements([mouvement, ...mouvements]);
+
+    setCorrectionOuverte(false);
+    toast(`Correction enregistrée : ${c.modele} → ${c.nouveauStock} pièce${c.nouveauStock > 1 ? "s" : ""}`);
+  }
+
+  // Filtres de l'onglet « État du stock »
+  const [recherche, setRecherche] = useState("");
+  const [categorie, setCategorie] = useState("");
+  const [filtreEtat, setFiltreEtat] = useState("");
+
+  // Filtres de l'onglet « Mouvements »
+  const [rechercheMvt, setRechercheMvt] = useState("");
+  const [filtreType, setFiltreType] = useState("");
+
+  /* ---------- Une ligne par modèle ---------- */
+  const lignes: LigneEtat[] = produits.flatMap((p) =>
+    lignesStock(p).map((l) => ({
+      cle: `${p.id}-${l.nom}`,
+      modele: l.nom,
+      produit: p,
+      stock: l.stock,
+      etat: etatStock(l.stock, p.seuilAlerte),
+    })),
+  );
+
+  /* ---------- Chiffres clés ---------- */
+  const nbRupture = lignes.filter((l) => l.etat === "rupture").length;
+  const nbFaible = lignes.filter((l) => l.etat === "faible").length;
+  const totalPieces = lignes.reduce((somme, l) => somme + l.stock, 0);
+
+  /* ---------- Filtrage ---------- */
+  const lignesFiltrees = lignes
+    .filter((l) => {
+      // Recherche : modèle, produit, catégorie, marque (sans accents ni majuscules)
+      if (!correspond([l.modele, l.produit.nom, l.produit.categorie, l.produit.marque], recherche)) return false;
+      if (categorie && l.produit.categorie !== categorie) return false;
+      if (filtreEtat && l.etat !== filtreEtat) return false;
+      return true;
+    })
+    // Les alertes en premier : rupture, puis stock faible, puis en stock
+    .sort((a, b) => ETATS_MODELE.indexOf(b.etat) - ETATS_MODELE.indexOf(a.etat));
+
+  const mouvementsFiltres = mouvements
+    .filter((m) => {
+      // Recherche : modèle, référence (BL-…, DP-…), motif (fournisseur, client…)
+      if (!correspond([m.modele, m.reference ?? "", m.motif ?? ""], rechercheMvt)) return false;
+      if (filtreType && m.type !== filtreType) return false;
+      return true;
+    })
+    // Du plus récent au plus ancien (les dates ISO se comparent comme du texte)
+    .sort((a, b) => b.date.localeCompare(a.date));
+
+  /* ---------- Colonnes : État du stock ---------- */
+  const colonnesEtat: Column<LigneEtat>[] = [
+    {
+      key: "modele",
+      header: "Modèle",
+      sortValue: (l) => l.modele,
+      render: (l) => <span className="font-semibold">{l.modele}</span>,
+    },
+    {
+      key: "produit",
+      header: "Produit",
+      sortValue: (l) => l.produit.nom,
+      render: (l) => <LienProduit produit={l.produit} />,
+    },
+    {
+      key: "stock",
+      header: "Stock",
+      className: "w-px whitespace-nowrap",
+      sortValue: (l) => l.stock,
+      render: (l) => <Pieces nombre={l.stock} />,
+    },
+    {
+      key: "seuil",
+      header: "Seuil",
+      className: "w-px whitespace-nowrap",
+      sortValue: (l) => l.produit.seuilAlerte,
+      render: (l) => <span className="text-(--slate)">{l.produit.seuilAlerte}</span>,
+    },
+    {
+      key: "etat",
+      header: "État",
+      className: "w-px whitespace-nowrap",
+      sortValue: (l) => ETATS_MODELE.indexOf(l.etat),
+      render: (l) => <PastilleEtat etat={l.etat} />,
+    },
+  ];
+
+  /* ---------- Colonnes : Mouvements ---------- */
+  const colonnesMvt: Column<MouvementStock>[] = [
+    {
+      key: "date",
+      header: "Date",
+      className: "w-px whitespace-nowrap",
+      sortValue: (m) => m.date,
+      render: (m) => <span className="text-(--slate)">{formatDate(m.date)}</span>,
+    },
+    {
+      key: "modele",
+      header: "Modèle",
+      sortValue: (m) => m.modele,
+      render: (m) => <span className="font-semibold">{m.modele}</span>,
+    },
+    {
+      key: "type",
+      header: "Mouvement",
+      className: "w-px whitespace-nowrap",
+      sortValue: (m) => m.type,
+      render: (m) => <PastilleType type={m.type} />,
+    },
+    {
+      key: "quantite",
+      header: "Qté",
+      className: "w-px whitespace-nowrap",
+      align: "right",
+      sortValue: (m) => m.quantite,
+      render: (m) => <Quantite valeur={m.quantite} />,
+    },
+    {
+      key: "reference",
+      header: "Référence / motif",
+      render: (m) => <ReferenceMotif mouvement={m} devis={devis} />,
+    },
+  ];
+
+  const onglets = [
+    { id: "etat" as const, label: "État du stock", nombre: lignes.length },
+    { id: "mouvements" as const, label: "Mouvements", nombre: mouvements.length },
+  ];
+
+  return (
+    <>
+      <PageHeader
+        eyebrow="Gestion"
+        title="Stock"
+        description="Stock de chaque modèle et historique des entrées et sorties. Interne à l'admin : rien n'est affiché sur le site."
+        breadcrumb={[{ label: "Accueil", href: "/" }, { label: "Stock" }]}
+        actions={
+          <>
+            <Button variant="secondary" icon="edit" onClick={() => setCorrectionOuverte(true)}>
+              Correction d&apos;inventaire
+            </Button>
+            <Button variant="sun" icon="plus" onClick={() => setReceptionOuverte(true)}>
+              Réception fournisseur
+            </Button>
+          </>
+        }
+      />
+
+      {/* Fenêtre de correction : créée à chaque ouverture, donc ses champs repartent à zéro */}
+      {correctionOuverte && (
+        <CorrectionInventaire
+          produits={produits}
+          onClose={() => setCorrectionOuverte(false)}
+          onValider={enregistrerCorrection}
+        />
+      )}
+
+      {/* Fenêtre de réception : créée à chaque ouverture, donc ses champs repartent à zéro */}
+      {receptionOuverte && (
+        <ReceptionFournisseur
+          produits={produits}
+          onClose={() => setReceptionOuverte(false)}
+          onValider={enregistrerReception}
+        />
+      )}
+
+      {/* ----- Chiffres clés ----- */}
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard label="Modèles suivis" value={lignes.length} icon="archive" trend={`${produits.length} produits`} />
+        <StatCard label="En rupture" value={nbRupture} icon="alert" accent="terracotta" trend="à commander en priorité" />
+        <StatCard label="Stock faible" value={nbFaible} icon="alert" accent="gold" trend="sous le seuil d'alerte" />
+        <StatCard label="Pièces en stock" value={totalPieces} icon="layers" accent="sky" trend="tous modèles confondus" />
+      </div>
+
+      <Card className="overflow-hidden">
+        {/* ----- Onglets ----- */}
+        <div className="no-scrollbar flex gap-1 overflow-x-auto border-b border-(--line) p-4">
+          {onglets.map((o) => {
+            const actif = o.id === onglet;
+            return (
+              <button
+                key={o.id}
+                type="button"
+                onClick={() => setOnglet(o.id)}
+                className={cn(
+                  "flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors cursor-pointer",
+                  actif ? "bg-(--forest) text-(--cream)" : "text-(--slate) hover:bg-(--sage) hover:text-(--forest)",
+                )}
+              >
+                {o.label}
+                <span className={cn("rounded-full px-1.5 text-xs", actif ? "bg-white/20" : "bg-(--cream-2)")}>
+                  {o.nombre}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {onglet === "etat" ? (
+          <>
+            {/* ----- Filtres : état du stock ----- */}
+            <div className="grid gap-3 border-b border-(--line) p-4 md:grid-cols-3">
+              <SearchInput
+                placeholder="Modèle, produit, catégorie, marque…"
+                value={recherche}
+                onChange={(e) => setRecherche(e.target.value)}
+              />
+              <Select
+                aria-label="Catégorie"
+                value={categorie}
+                onChange={(e) => setCategorie(e.target.value)}
+                placeholder="Toutes les catégories"
+                options={CATEGORIES.map((c) => ({ value: c, label: c }))}
+              />
+              <Select
+                aria-label="État du stock"
+                value={filtreEtat}
+                onChange={(e) => setFiltreEtat(e.target.value)}
+                placeholder="Tous les états"
+                options={ETATS_MODELE.map((e) => ({ value: e, label: ETAT_STOCK[e].label }))}
+              />
+            </div>
+
+            {lignesFiltrees.length === 0 ? (
+              <EmptyState icon="archive" title="Aucun modèle trouvé" description="Essayez une autre recherche ou d'autres filtres." />
+            ) : (
+              <>
+                {/* Téléphone et petite tablette (sous 960 px) : une carte par modèle, sans barre horizontale */}
+                <ul className="divide-y divide-(--line) md:hidden">
+                  {lignesFiltrees.map((l) => (
+                    <li key={l.cle} className="space-y-1.5 p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <p className="font-semibold text-(--ink)">{l.modele}</p>
+                        <PastilleEtat etat={l.etat} />
+                      </div>
+                      <LienProduit produit={l.produit} />
+                      <p className="text-xs text-(--slate)">
+                        <Pieces nombre={l.stock} /> · seuil {l.produit.seuilAlerte}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+                {/* Grand écran : le tableau (tri et pagination) */}
+                <div className="hidden md:block">
+                  <DataTable columns={colonnesEtat} rows={lignesFiltrees} rowKey={(l) => l.cle} />
+                </div>
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            {/* ----- Filtres : mouvements ----- */}
+            <div className="grid gap-3 border-b border-(--line) p-4 md:grid-cols-2">
+              <SearchInput
+                placeholder="Modèle, référence (BL, DP), fournisseur, client…"
+                value={rechercheMvt}
+                onChange={(e) => setRechercheMvt(e.target.value)}
+              />
+              <Select
+                aria-label="Type de mouvement"
+                value={filtreType}
+                onChange={(e) => setFiltreType(e.target.value)}
+                placeholder="Tous les mouvements"
+                options={(Object.keys(TYPES_MOUVEMENT) as TypeMouvement[]).map((t) => ({
+                  value: t,
+                  label: TYPES_MOUVEMENT[t].label,
+                }))}
+              />
+            </div>
+
+            {mouvementsFiltres.length === 0 ? (
+              <EmptyState icon="archive" title="Aucun mouvement trouvé" description="Essayez une autre recherche ou un autre type." />
+            ) : (
+              <>
+                {/* Téléphone et petite tablette : une carte par mouvement */}
+                <ul className="divide-y divide-(--line) md:hidden">
+                  {mouvementsFiltres.map((m) => (
+                    <li key={m.id} className="space-y-1.5 p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <p className="font-semibold text-(--ink)">{m.modele}</p>
+                        <Quantite valeur={m.quantite} />
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <PastilleType type={m.type} />
+                        <span className="text-xs text-(--slate)">{formatDate(m.date)}</span>
+                      </div>
+                      <ReferenceMotif mouvement={m} devis={devis} />
+                    </li>
+                  ))}
+                </ul>
+                {/* Grand écran : le tableau */}
+                <div className="hidden md:block">
+                  <DataTable columns={colonnesMvt} rows={mouvementsFiltres} rowKey={(m) => m.id} />
+                </div>
+              </>
+            )}
+          </>
+        )}
+      </Card>
+    </>
+  );
+}
+
+/* ---------- Petits composants d'affichage ---------- */
+
+// Nom du produit, avec un lien vers sa fiche dans Équipements
+function LienProduit({ produit }: { produit: Produit }) {
+  return (
+    <Link href={`/equipements/${produit.id}`} className="text-sm text-(--forest-soft) hover:text-(--forest) hover:underline">
+      {produit.nom}
+    </Link>
+  );
+}
+
+// « 6 pièces », « 1 pièce », « 0 pièce »
+function Pieces({ nombre }: { nombre: number }) {
+  return (
+    <span>
+      {nombre} pièce{nombre > 1 ? "s" : ""}
+    </span>
+  );
+}
+
+// Pastille d'état d'un modèle : En stock / Stock faible / Rupture
+function PastilleEtat({ etat }: { etat: EtatStock }) {
+  return (
+    <Badge tone={ETAT_STOCK[etat].tone} dot>
+      {ETAT_STOCK[etat].label}
+    </Badge>
+  );
+}
+
+// Pastille du type de mouvement : Réception / Sortie / Correction
+function PastilleType({ type }: { type: TypeMouvement }) {
+  return (
+    <Badge tone={TYPES_MOUVEMENT[type].tone} dot>
+      {TYPES_MOUVEMENT[type].label}
+    </Badge>
+  );
+}
+
+// Quantité avec son signe : +20 en vert, −20 en rouge
+function Quantite({ valeur }: { valeur: number }) {
+  return (
+    <span className={cn("font-bold whitespace-nowrap", valeur > 0 ? "text-(--success)" : "text-(--terracotta)")}>
+      {valeur > 0 ? `+${valeur}` : `−${Math.abs(valeur)}`}
+    </span>
+  );
+}
+
+// Référence (lien vers le devis pour une sortie) et motif (fournisseur, client, raison)
+function ReferenceMotif({ mouvement, devis }: { mouvement: MouvementStock; devis: DevisPanier[] }) {
+  // Une référence « DP-… » correspond à un devis : on retrouve son identifiant pour faire un lien
+  const devisLie = devis.find((d) => d.reference === mouvement.reference);
+
+  return (
+    <div className="text-sm">
+      {mouvement.reference &&
+        (devisLie ? (
+          <Link href={`/devis-panier/${devisLie.id}`} className="font-semibold text-(--forest-soft) hover:text-(--forest) hover:underline">
+            {mouvement.reference}
+          </Link>
+        ) : (
+          <span className="font-semibold text-(--ink)">{mouvement.reference}</span>
+        ))}
+      {mouvement.motif && <p className="text-xs text-(--slate)">{mouvement.motif}</p>}
+    </div>
+  );
+}
