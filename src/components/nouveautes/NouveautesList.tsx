@@ -151,8 +151,14 @@ export default function NouveautesList({ nouveautesInitiales }: { nouveautesInit
 
                 {/* Actions (sur leur propre ligne sur mobile) */}
                 <div className="flex w-full shrink-0 items-center justify-end gap-1.5 sm:w-auto">
-                  <IconButton icon="chevron-up" label="Monter" onClick={() => deplacer(index, index - 1)} />
-                  <IconButton icon="chevron-down" label="Descendre" onClick={() => deplacer(index, index + 1)} />
+                  {/* Grisés aux extrémités : la 1re ne peut pas monter, la dernière ne peut pas descendre */}
+                  <IconButton icon="chevron-up" label="Monter" disabled={index === 0} onClick={() => deplacer(index, index - 1)} />
+                  <IconButton
+                    icon="chevron-down"
+                    label="Descendre"
+                    disabled={index === liste.length - 1}
+                    onClick={() => deplacer(index, index + 1)}
+                  />
                   <IconButton
                     icon={n.statut === "publie" ? "eye-off" : "eye"}
                     label={n.statut === "publie" ? "Repasser en brouillon" : "Publier"}

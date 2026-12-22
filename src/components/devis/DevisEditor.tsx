@@ -4,6 +4,7 @@ import Image from "next/image";
 import { Fragment, useState } from "react";
 import { createPortal } from "react-dom";
 import Button, { IconButton } from "@/components/ui/Button";
+import Icon from "@/components/ui/Icon";
 import Modal from "@/components/ui/Modal";
 import NumberInput from "@/components/ui/NumberInput";
 import { useToast } from "@/components/ui/Toast";
@@ -54,6 +55,7 @@ export default function DevisEditor({
   const [lignes, setLignes] = useState(lignesInitiales);
   const [tauxTva, setTauxTva] = useState(parametres.devis.tauxTva); // TVA par défaut (Paramètres)
   const [apercuOuvert, setApercuOuvert] = useState(false);
+  const [erreur, setErreur] = useState(""); // message si le devis est incomplet
 
   /* ---------- Calcul des totaux ---------- */
   const totalHT = lignes.reduce(
@@ -79,6 +81,7 @@ export default function DevisEditor({
 
   function supprimerLigne(id: string) {
     setLignes(lignes.filter((l) => l.id !== id));
+    setErreur(""); // la ligne fautive a peut-être été supprimée
   }
 
   // Met à jour un seul champ d'une ligne (ex. : la quantité)
@@ -88,6 +91,30 @@ export default function DevisEditor({
     valeur: string | number,
   ) {
     setLignes(lignes.map((l) => (l.id === id ? { ...l, [champ]: valeur } : l)));
+    setErreur(""); // on efface le message dès qu'on corrige une ligne
+  }
+
+  /* ---------- Enregistrement ---------- */
+  // Renvoie le premier problème trouvé, ou "" si le devis est complet
+  function verifierDevis() {
+    if (lignes.length === 0) return "Ajoutez au moins une ligne au devis.";
+    for (const l of lignes) {
+      const nom = l.designation.trim();
+      if (!nom) return "Chaque ligne doit avoir une désignation.";
+      if (l.quantite <= 0) return `La quantité de « ${nom} » doit être supérieure à 0.`;
+      if (l.prixUnitaire <= 0) return `Indiquez le prix unitaire de « ${nom} ».`;
+    }
+    return "";
+  }
+
+  function enregistrer() {
+    const probleme = verifierDevis();
+    setErreur(probleme);
+    if (probleme) {
+      toast("Le devis est incomplet", "error");
+      return;
+    }
+    toast("Devis enregistré (démo)");
   }
 
   return (
@@ -225,6 +252,7 @@ export default function DevisEditor({
                 value={tauxTva}
                 onChange={setTauxTva}
                 decimales={2}
+                max={100} // un taux de TVA ne dépasse pas 100 %
                 disabled={lectureSeule}
                 className="w-14 rounded-md border border-(--line) bg-(--cream) px-2 py-0.5 text-center text-(--ink) outline-none focus:border-(--forest)"
               />
@@ -241,6 +269,14 @@ export default function DevisEditor({
         </div>
       </div>
 
+      {/* Devis incomplet : ligne vide, quantité 0 ou prix à 0 */}
+      {erreur && (
+        <p role="alert" className="mt-4 flex items-center justify-end gap-1.5 text-xs font-medium text-(--terracotta)">
+          <Icon name="alert" size={13} />
+          {erreur}
+        </p>
+      )}
+
       <div className="mt-5 flex flex-wrap justify-end gap-2 border-t border-(--line) pt-4">
         <Button
           variant="secondary"
@@ -254,7 +290,7 @@ export default function DevisEditor({
           <Button
             variant="sun"
             icon="check"
-            onClick={() => toast("Devis enregistré (démo)")}
+            onClick={enregistrer}
           >
             Enregistrer le devis
           </Button>

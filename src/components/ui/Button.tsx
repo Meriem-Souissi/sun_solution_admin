@@ -107,11 +107,13 @@ export function IconButton({
   icon,
   label,
   danger = false,
+  disabled = false,
   onClick,
 }: {
   icon: IconName;
   label: string; // texte lu par les lecteurs d'écran + infobulle
   danger?: boolean;
+  disabled?: boolean; // bouton grisé, non cliquable
   onClick?: () => void;
 }) {
   return (
@@ -120,8 +122,10 @@ export function IconButton({
       aria-label={label}
       title={label}
       onClick={onClick}
+      disabled={disabled}
       className={cn(
         "inline-flex h-8.5 w-8.5 items-center justify-center rounded-full border border-(--line) bg-white cursor-pointer transition-colors",
+        "disabled:pointer-events-none disabled:opacity-40", // grisé quand désactivé
         danger
           ? "text-(--terracotta) hover:bg-(--danger-bg) hover:border-(--terracotta)"
           : "text-(--forest) hover:bg-(--forest) hover:text-(--cream) hover:border-(--forest)",

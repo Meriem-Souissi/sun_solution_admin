@@ -24,6 +24,9 @@ const projetsPublies = projets.filter((p) => p.statut === "publie");
 
 // Lien Google Maps valide : https://www.google.com/maps/…, https://maps.app.goo.gl/…,
 // https://goo.gl/maps/… ou https://maps.google.com/…
+// Téléphone tunisien : +216 suivi de 8 chiffres (les espaces sont acceptés : « +216 71 781 089 »)
+const TELEPHONE_REGEX = /^\+216\d{8}$/;
+
 const MAPS_REGEX = /^https:\/\/(www\.google\.[a-z.]+\/maps|maps\.google\.[a-z.]+|maps\.app\.goo\.gl|goo\.gl\/maps)\//i;
 const INSTALLATIONS_AUTO = projetsPublies.length;
 const PUISSANCE_AUTO = projetsPublies.reduce((somme, p) => somme + p.puissanceKwc, 0);
@@ -46,6 +49,9 @@ export default function Parametres() {
     const erreurs: Record<string, string> = {};
     if (!EMAIL_REGEX.test(entreprise.email)) erreurs.email = "Adresse e-mail invalide.";
     if (!entreprise.telephone.trim()) erreurs.telephone = "Le téléphone est obligatoire.";
+    // On retire les espaces avant de vérifier le format
+    else if (!TELEPHONE_REGEX.test(entreprise.telephone.replace(/\s/g, "")))
+      erreurs.telephone = "Format attendu : +216 suivi de 8 chiffres (ex. +216 71 781 089).";
     if (!entreprise.adresse.trim()) erreurs.adresse = "L'adresse est obligatoire.";
     // Le lien est facultatif, mais s'il est rempli il doit être un vrai lien Google Maps
     if (entreprise.lienMaps.trim() && !MAPS_REGEX.test(entreprise.lienMaps.trim()))
@@ -373,6 +379,7 @@ export default function Parametres() {
                     value={devis.tauxTva}
                     onChange={(n) => setDevis({ ...devis, tauxTva: n })}
                     decimales={2}
+                    max={100} // un taux de TVA ne dépasse pas 100 %
                     className="input-class"
                   />
                 </Field>

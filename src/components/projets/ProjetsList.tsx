@@ -123,7 +123,20 @@ export default function ProjetsList({ projetsInitiaux }: { projetsInitiaux: Proj
         </div>
 
         {/* ----- Grille de cartes ----- */}
-        {resultats.length === 0 ? (
+        {projets.length === 0 ? (
+          // Aucun projet du tout : on propose d'en ajouter un
+          <EmptyState
+            icon="briefcase"
+            title="Aucun projet pour le moment"
+            description="Ajoutez votre première réalisation : elle apparaîtra sur la page Projets du site une fois publiée."
+            action={
+              <Button href="/projets/nouveau" variant="sun" icon="plus">
+                Ajouter un projet
+              </Button>
+            }
+          />
+        ) : resultats.length === 0 ? (
+          // Des projets existent, mais aucun ne correspond aux filtres
           <EmptyState icon="briefcase" title="Aucun projet trouvé" description="Essayez une autre catégorie ou recherche." />
         ) : (
           <div className="grid gap-5 p-4 sm:grid-cols-2 sm:p-5 xl:grid-cols-3">
