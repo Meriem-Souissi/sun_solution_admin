@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+import { demarrerChargement } from "@/components/layout/BarreProgression";
 import { useState } from "react";
 import Button from "@/components/ui/Button";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
@@ -70,6 +71,7 @@ export default function NouveauteForm({ nouveauteInitiale }: { nouveauteInitiale
     const message =
       nouveaute.statut === "publie" ? "Nouveauté enregistrée et publiée (démo)" : "Brouillon enregistré (démo)";
     toast(message);
+    demarrerChargement(); // affiche la barre de progression en haut
     router.push("/nouveautes");
   }
 
@@ -243,6 +245,7 @@ export default function NouveauteForm({ nouveauteInitiale }: { nouveauteInitiale
         onClose={() => setConfirmerSuppression(false)}
         onConfirm={() => {
           toast("Nouveauté supprimée (démo)");
+          demarrerChargement(); // affiche la barre de progression en haut
           router.push("/nouveautes");
         }}
         title="Supprimer cette nouveauté ?"

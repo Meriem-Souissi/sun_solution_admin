@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { ToastProvider } from "@/components/ui/Toast";
+import BarreProgression from "./BarreProgression";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 
@@ -11,6 +12,8 @@ export default function AdminShell({ children }: { children: ReactNode }) {
 
   return (
     <ToastProvider>
+      {/* Barre de chargement en haut de l'écran, pendant les changements de page */}
+      <BarreProgression />
       <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} />
       <div className="flex min-h-screen flex-col lg:pl-68 print:pl-0">
         <Topbar onMenuClick={() => setMenuOpen(true)} />

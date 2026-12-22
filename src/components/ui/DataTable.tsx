@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { demarrerChargement } from "@/components/layout/BarreProgression";
 import { cn } from "@/lib/cn";
 import Icon from "./Icon";
 
@@ -121,7 +122,15 @@ export default function DataTable<T>({
             {visibleRows.map((row) => (
               <tr
                 key={rowKey(row)}
-                onClick={onRowClick ? () => onRowClick(row) : undefined}
+                onClick={
+                  onRowClick
+                    ? () => {
+                        // Le clic sur une ligne ouvre une autre page : on affiche la barre de progression
+                        demarrerChargement();
+                        onRowClick(row);
+                      }
+                    : undefined
+                }
                 className={cn(
                   "border-b border-(--line) last:border-b-0",
                   onRowClick && "cursor-pointer hover:bg-(--sage)/60",

@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+import { demarrerChargement } from "@/components/layout/BarreProgression";
 import { useState } from "react";
 import Button from "@/components/ui/Button";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
@@ -69,6 +70,7 @@ export default function ProjetForm({ projetInitial }: { projetInitial?: Projet }
 
     // Plus tard : envoi au back-end. Pour l'instant : simulation.
     toast(projet.statut === "publie" ? "Projet enregistré et publié (démo)" : "Brouillon enregistré (démo)");
+    demarrerChargement(); // affiche la barre de progression en haut
     router.push("/projets");
   }
 
@@ -265,6 +267,7 @@ export default function ProjetForm({ projetInitial }: { projetInitial?: Projet }
         onClose={() => setConfirmerSuppression(false)}
         onConfirm={() => {
           toast("Projet supprimé (démo)");
+          demarrerChargement(); // affiche la barre de progression en haut
           router.push("/projets");
         }}
         title="Supprimer ce projet ?"
