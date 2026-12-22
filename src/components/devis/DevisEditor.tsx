@@ -1,14 +1,14 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { createPortal } from "react-dom";
 import Button, { IconButton } from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
 import NumberInput from "@/components/ui/NumberInput";
 import { useToast } from "@/components/ui/Toast";
 import { formatDate, formatPrice } from "@/lib/format";
-import { stockPourDesignation } from "@/lib/stock";
+import { etatStock, infoStockDesignation } from "@/lib/stock";
 import { produits } from "@/mocks/equipements";
 import { MAINTENANT } from "@/mocks/maintenant";
 import { parametres } from "@/mocks/parametres";
@@ -117,53 +117,68 @@ export default function DevisEditor({
               </tr>
             </thead>
             <tbody>
-              {lignes.map((l) => (
-                <tr key={l.id} className="border-b border-(--line)">
-                  <td className="py-2 pr-2">
-                    <input
-                      list="suggestions-devis"
-                      value={l.designation}
-                      onChange={(e) =>
-                        modifierLigne(l.id, "designation", e.target.value)
-                      }
-                      placeholder="Produit ou prestation"
-                      className="input-class py-2"
-                    />
-                    <InfoStock designation={l.designation} quantite={l.quantite} />
-                  </td>
-                  <td className="px-2 py-2">
-                    {/* Quantité : nombre entier uniquement */}
-                    <NumberInput
-                      aria-label="Quantité"
-                      value={l.quantite}
-                      onChange={(n) => modifierLigne(l.id, "quantite", n)}
-                      className="input-class py-2"
-                    />
-                  </td>
-                  <td className="px-2 py-2">
-                    {/* Prix : jusqu'à 3 décimales (millimes) */}
-                    <NumberInput
-                      aria-label="Prix unitaire HT"
-                      value={l.prixUnitaire}
-                      onChange={(n) => modifierLigne(l.id, "prixUnitaire", n)}
-                      decimales={3}
-                      placeholder="0,000"
-                      className="input-class py-2"
-                    />
-                  </td>
-                  <td className="px-2 py-2 text-right font-semibold whitespace-nowrap text-(--ink)">
-                    {formatPrice(l.quantite * l.prixUnitaire)}
-                  </td>
-                  <td className="py-2 pl-1">
-                    <IconButton
-                      icon="trash"
-                      label="Supprimer la ligne"
-                      danger
-                      onClick={() => supprimerLigne(l.id)}
-                    />
-                  </td>
-                </tr>
-              ))}
+              {lignes.map((l) => {
+                // Remarque de stock (null pour une prestation comme « Installation »)
+                const remarque = messageStock(l.designation, l.quantite);
+                return (
+                  // Fragment : une ligne de devis = la ligne des champs + (si besoin) la ligne de remarque
+                  <Fragment key={l.id}>
+                    <tr className={remarque ? "" : "border-b border-(--line)"}>
+                      <td className="py-2 pr-2">
+                        <input
+                          list="suggestions-devis"
+                          value={l.designation}
+                          onChange={(e) =>
+                            modifierLigne(l.id, "designation", e.target.value)
+                          }
+                          placeholder="Produit ou prestation"
+                          className="input-class py-2"
+                        />
+                      </td>
+                      <td className="px-2 py-2">
+                        {/* Quantité : nombre entier uniquement */}
+                        <NumberInput
+                          aria-label="Quantité"
+                          value={l.quantite}
+                          onChange={(n) => modifierLigne(l.id, "quantite", n)}
+                          className="input-class py-2"
+                        />
+                      </td>
+                      <td className="px-2 py-2">
+                        {/* Prix : jusqu'à 3 décimales (millimes) */}
+                        <NumberInput
+                          aria-label="Prix unitaire HT"
+                          value={l.prixUnitaire}
+                          onChange={(n) => modifierLigne(l.id, "prixUnitaire", n)}
+                          decimales={3}
+                          placeholder="0,000"
+                          className="input-class py-2"
+                        />
+                      </td>
+                      <td className="px-2 py-2 text-right font-semibold whitespace-nowrap text-(--ink)">
+                        {formatPrice(l.quantite * l.prixUnitaire)}
+                      </td>
+                      <td className="py-2 pl-1">
+                        <IconButton
+                          icon="trash"
+                          label="Supprimer la ligne"
+                          danger
+                          onClick={() => supprimerLigne(l.id)}
+                        />
+                      </td>
+                    </tr>
+
+                    {/* Remarque de stock : une seule cellule sur toute la largeur (colSpan = 5 colonnes) */}
+                    {remarque && (
+                      <tr className="border-b border-(--line)">
+                        <td colSpan={5} className="pb-2.5">
+                          <RemarqueStock message={remarque} />
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -387,20 +402,48 @@ function DocumentDevis({
   );
 }
 
-/*
-  Petite ligne sous la désignation : stock disponible pour ce produit/modèle.
-  Rien n'est affiché pour une prestation (ex. « Installation »).
-*/
-function InfoStock({ designation, quantite }: { designation: string; quantite: number }) {
-  const stock = stockPourDesignation(produits, designation);
-  if (stock === null) return null;
+// Couleurs du texte et du point (vert, jaune-doré ou rouge), comme les pastilles de la page Équipements
+const COULEURS = {
+  success: { texte: "text-(--success)", point: "bg-(--success)" },
+  gold: { texte: "text-(--gold-deep)", point: "bg-(--gold)" },
+  danger: { texte: "text-(--terracotta)", point: "bg-(--terracotta)" },
+};
 
-  if (quantite > stock) {
-    return (
-      <p className="mt-1 text-xs font-semibold text-(--terracotta)">
-        Stock insuffisant : {stock} disponible{stock > 1 ? "s" : ""}
-      </p>
-    );
+type MessageStock = { couleur: keyof typeof COULEURS; texte: string };
+
+/*
+  Remarque de stock pour une ligne du devis, avec les mêmes couleurs que la page Équipements.
+  - modèle précis (ou produit sans modèle) : En stock / Stock faible / Rupture / Stock insuffisant ;
+  - produit qui a des modèles : on demande de choisir un modèle précis ;
+  - prestation (ex. « Installation ») : null (pas de remarque).
+*/
+function messageStock(designation: string, quantite: number): MessageStock | null {
+  const info = infoStockDesignation(produits, designation);
+  if (info === null) return null;
+
+  // Produit avec modèles : son stock total ne veut rien dire pour un devis
+  if (info.type === "choisir") {
+    return { couleur: "gold", texte: `Choisissez un modèle précis (${info.modeles.join(", ")})` };
   }
-  return <p className="mt-1 text-xs text-(--slate)">Stock : {stock} disponible{stock > 1 ? "s" : ""}</p>;
+
+  const { stock, seuil } = info;
+  const pieces = `${stock} pièce${stock > 1 ? "s" : ""}`;
+
+  if (stock <= 0) return { couleur: "danger", texte: "Rupture : 0 pièce" };
+  if (quantite > stock) {
+    return { couleur: "danger", texte: `Stock insuffisant : ${pieces} pour ${quantite} demandée${quantite > 1 ? "s" : ""}` };
+  }
+  if (etatStock(stock, seuil) === "faible") return { couleur: "gold", texte: `Stock faible : ${pieces}` };
+  return { couleur: "success", texte: `En stock : ${pieces}` };
+}
+
+// La remarque : un point de couleur suivi du texte
+function RemarqueStock({ message }: { message: MessageStock }) {
+  const couleur = COULEURS[message.couleur];
+  return (
+    <p className={`flex items-center gap-1.5 text-xs font-medium ${couleur.texte}`}>
+      <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${couleur.point}`} />
+      {message.texte}
+    </p>
+  );
 }

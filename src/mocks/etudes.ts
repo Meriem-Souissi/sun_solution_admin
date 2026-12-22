@@ -266,7 +266,7 @@ const saisies: EtudeSaisie[] = [
       },
       {
         id: "l2",
-        designation: "Huawei SUN2000 (2-3-4-4.6)",
+        designation: "Huawei SUN2000 (3 kW)",
         quantite: 1,
         prixUnitaire: 3200,
       },

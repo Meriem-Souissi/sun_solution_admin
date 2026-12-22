@@ -1,6 +1,7 @@
 import type { DevisPanier } from "@/types";
 
-/* Demandes de devis fictives envoyées depuis le panier du site. */
+/* Demandes de devis fictives envoyées depuis le panier du site.
+   Comme sur le site, chaque ligne contient le nom d'un modèle précis (ou du produit s'il n'a pas de modèle). */
 
 export const devisPanier: DevisPanier[] = [
   {
@@ -12,7 +13,7 @@ export const devisPanier: DevisPanier[] = [
     adresse: "Ben Arous",
     lignes: [
       { produit: "JONSOL 550 Wc", quantite: 8 },
-      { produit: "Onduleur Huawei SUN2000 (2-3-4-4.6)", quantite: 1 },
+      { produit: "Huawei SUN2000 (4 kW)", quantite: 1 },
     ],
     message:
       "Bonjour, c'est pour une maison avec toiture en béton. La pose est-elle comprise ?",
@@ -27,7 +28,7 @@ export const devisPanier: DevisPanier[] = [
     email: "achats@batipro.tn",
     adresse: "Tunis",
     lignes: [
-      { produit: "Onduleur Huawei SUN2000 (12~25)", quantite: 2 },
+      { produit: "Huawei SUN2000 (20 kW)", quantite: 2 },
       { produit: "EMU 200A (Energy Management Unit)", quantite: 1 },
     ],
     message:
@@ -42,7 +43,7 @@ export const devisPanier: DevisPanier[] = [
     telephone: "+216 98 753 159",
     email: "anis.toumi@gmail.com",
     adresse: "Kairouan",
-    lignes: [{ produit: "INVT GD100-PV (2~50 HP)", quantite: 1 }],
+    lignes: [{ produit: "INVT GD100-PV (10 HP)", quantite: 1 }],
     statut: "devis_envoye",
     dateCreation: "2026-11-21T09:45:00+01:00",
   },
@@ -53,7 +54,7 @@ export const devisPanier: DevisPanier[] = [
     telephone: "+216 22 951 357",
     email: "rim.ayari@gmail.com",
     adresse: "Sousse",
-    lignes: [{ produit: "Huawei LUNA2000", quantite: 1 }],
+    lignes: [{ produit: "Huawei LUNA2000 (10 kW)", quantite: 1 }],
     statut: "confirmee",
     dateCreation: "2026-11-12T15:30:00+01:00",
   },
@@ -78,7 +79,7 @@ export const devisPanier: DevisPanier[] = [
     telephone: "+216 55 258 369",
     email: "kamel.nasri@gmail.com",
     adresse: "Nabeul",
-    lignes: [{ produit: "Onduleur Huawei SUN2000 (6-8-10)", quantite: 1 }],
+    lignes: [{ produit: "Huawei SUN2000 (8 kW)", quantite: 1 }],
     statut: "annulee",
     dateCreation: "2026-10-18T14:10:00+01:00",
   },

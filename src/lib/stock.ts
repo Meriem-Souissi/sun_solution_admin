@@ -60,20 +60,32 @@ export function etatProduit(produit: Produit): EtatStock {
   return "ok";
 }
 
+/** Ce qu'on sait du stock pour une ligne de devis (voir infoStockDesignation). */
+export type InfoStockDesignation =
+  | { type: "stock"; stock: number; seuil: number } // un modèle précis, ou un produit sans modèle
+  | { type: "choisir"; modeles: string[] }; // un produit qui a des modèles : il faut en choisir un
+
 /**
- * Stock disponible pour une désignation de devis (nom d'un modèle ou d'un produit).
- * Renvoie null si la désignation ne correspond à aucun produit (ex. « Installation »).
+ * Stock pour une désignation de devis.
+ * - nom d'un modèle (ou d'un produit sans modèle) → son stock et le seuil d'alerte du produit ;
+ * - nom d'un produit qui a des modèles → la liste des modèles à choisir (son stock total ne veut rien dire) ;
+ * - autre texte (ex. « Installation ») → null.
  */
-export function stockPourDesignation(produits: Produit[], designation: string): number | null {
+export function infoStockDesignation(produits: Produit[], designation: string): InfoStockDesignation | null {
   const nom = designation.trim().toLowerCase();
   if (!nom) return null;
 
   for (const produit of produits) {
     // 1. Nom exact d'un modèle → stock de ce modèle
     const modele = produit.modeles.find((m) => m.nom.toLowerCase() === nom);
-    if (modele) return modele.stock;
-    // 2. Nom du produit → stock total du produit
-    if (produit.nom.toLowerCase() === nom) return stockTotal(produit);
+    if (modele) return { type: "stock", stock: modele.stock, seuil: produit.seuilAlerte };
+
+    // 2. Nom du produit
+    if (produit.nom.toLowerCase() === nom) {
+      if (produit.modeles.length === 0) return { type: "stock", stock: produit.stock, seuil: produit.seuilAlerte };
+      // Produit avec modèles : on liste les puissances (ex. « 2 kW, 3 kW, 4 kW »)
+      return { type: "choisir", modeles: produit.modeles.map((m) => `${m.puissance} ${produit.unitePuissance}`) };
+    }
   }
   return null;
 }
