@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { StatusBadge } from "@/components/ui/Badge";
@@ -46,6 +47,8 @@ export default function DevisPanierList({
   const router = useRouter();
   const [onglet, setOnglet] = useState<"toutes" | DevisPanierStatut>("toutes");
   const [recherche, setRecherche] = useState("");
+  // Sur téléphone : nombre de cartes affichées (10 de plus à chaque « Afficher plus »)
+  const [nbCartes, setNbCartes] = useState(10);
 
   /* ---------- Filtrage : onglet + recherche ---------- */
   const resultats = demandes.filter((d) => {
@@ -198,24 +201,63 @@ export default function DevisPanierList({
           />
         </div>
 
-        {/* ----- Tableau ----- */}
-        <DataTable
-          columns={colonnes}
-          rows={resultats}
-          rowKey={(d) => d.id}
-          onRowClick={(d) => router.push(`/devis-panier/${d.id}`)}
-          empty={
-            <EmptyState
-              icon="cart"
-              title="Aucune demande ici"
-              description={
-                recherche.trim()
-                  ? "Aucune demande ne correspond à votre recherche."
-                  : "Aucune demande avec ce statut."
-              }
-            />
-          }
-        />
+        {resultats.length === 0 ? (
+          <EmptyState
+            icon="cart"
+            title="Aucune demande ici"
+            description={
+              recherche.trim()
+                ? "Aucune demande ne correspond à votre recherche."
+                : "Aucune demande avec ce statut."
+            }
+          />
+        ) : (
+          <>
+            {/* Téléphone et petite tablette (sous 960 px) : une carte par demande, sans barre horizontale */}
+            <ul className="divide-y divide-(--line) md:hidden">
+              {resultats.slice(0, nbCartes).map((d) => (
+                <li key={d.id}>
+                  <Link href={`/devis-panier/${d.id}`} className="block space-y-1.5 p-4 transition-colors hover:bg-(--sage)/60">
+                    <div className="flex items-start justify-between gap-3">
+                      <p className="text-xs">
+                        <span className="font-mono font-semibold text-(--forest)">{d.reference}</span>
+                        <span className="text-(--slate)"> · {formatDate(d.dateCreation)}</span>
+                      </p>
+                      <StatusBadge statut={DEVIS_PANIER_STATUTS[d.statut]} />
+                    </div>
+                    <p className="font-semibold text-(--ink)">
+                      {d.nom} <span className="text-xs font-normal text-(--slate)">· {d.adresse}</span>
+                    </p>
+                    {/* Résumé des produits : 2 lignes au maximum */}
+                    <p className="line-clamp-2 text-sm text-(--ink)">{resumeProduits(d)}</p>
+                    <p className="text-xs text-(--slate)">
+                      {nombreArticles(d)} article{nombreArticles(d) > 1 ? "s" : ""} · {d.lignes.length} produit
+                      {d.lignes.length > 1 ? "s" : ""}
+                    </p>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            {/* « Afficher plus » remplace la pagination du tableau sur téléphone */}
+            {resultats.length > nbCartes && (
+              <div className="border-t border-(--line) p-4 md:hidden">
+                <Button variant="secondary" className="w-full" onClick={() => setNbCartes(nbCartes + 10)}>
+                  Afficher plus ({resultats.length - nbCartes} restantes)
+                </Button>
+              </div>
+            )}
+
+            {/* Grand écran : le tableau (tri et pagination) */}
+            <div className="hidden md:block">
+              <DataTable
+                columns={colonnes}
+                rows={resultats}
+                rowKey={(d) => d.id}
+                onRowClick={(d) => router.push(`/devis-panier/${d.id}`)}
+              />
+            </div>
+          </>
+        )}
       </Card>
     </>
   );

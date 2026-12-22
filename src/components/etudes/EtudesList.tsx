@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { COULEURS_PROJET } from "@/components/dashboard/EtudesParMoisChart";
@@ -32,6 +33,8 @@ export default function EtudesList({ etudes }: { etudes: Etude[] }) {
   const [typeClient, setTypeClient] = useState("");
   const [statut, setStatut] = useState("");
   const [periode, setPeriode] = useState(""); // "7", "30" (jours) ou "mois"
+  // Sur téléphone : nombre de cartes affichées (10 de plus à chaque « Afficher plus »)
+  const [nbCartes, setNbCartes] = useState(10);
 
   /* ---------- Application des filtres ---------- */
   const resultats = etudes.filter((e) => {
@@ -257,26 +260,66 @@ export default function EtudesList({ etudes }: { etudes: Etude[] }) {
           )}
         </div>
 
-        {/* ----- Tableau ----- */}
-        <DataTable
-          columns={colonnes}
-          rows={resultats}
-          rowKey={(e) => e.id}
-          pageSize={10}
-          onRowClick={(e) => router.push(`/etudes/${e.id}`)}
-          empty={
-            <EmptyState
-              icon="search"
-              title="Aucune demande trouvée"
-              description="Essayez une autre recherche ou réinitialisez les filtres."
-              action={
-                <Button variant="secondary" onClick={reinitialiser}>
-                  Réinitialiser les filtres
+        {resultats.length === 0 ? (
+          <EmptyState
+            icon="search"
+            title="Aucune demande trouvée"
+            description="Essayez une autre recherche ou réinitialisez les filtres."
+            action={
+              <Button variant="secondary" onClick={reinitialiser}>
+                Réinitialiser les filtres
+              </Button>
+            }
+          />
+        ) : (
+          <>
+            {/* Téléphone et petite tablette (sous 960 px) : une carte par demande, sans barre horizontale */}
+            <ul className="divide-y divide-(--line) border-t border-(--line) md:hidden">
+              {resultats.slice(0, nbCartes).map((e) => (
+                <li key={e.id}>
+                  <Link href={`/etudes/${e.id}`} className="block space-y-1.5 p-4 transition-colors hover:bg-(--sage)/60">
+                    <div className="flex items-start justify-between gap-3">
+                      <p className="text-xs">
+                        <span className="font-mono font-semibold text-(--forest)">{e.reference}</span>
+                        <span className="text-(--slate)"> · {formatDate(e.dateCreation)}</span>
+                      </p>
+                      <StatusBadge statut={ETUDE_STATUTS[e.statut]} />
+                    </div>
+                    <p className="font-semibold text-(--ink)">
+                      {e.nom} <span className="text-xs font-normal text-(--slate)">· {TYPE_CLIENT_LABELS[e.typeClient]}</span>
+                    </p>
+                    <p className="flex items-center gap-2 text-sm text-(--ink)">
+                      <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ backgroundColor: COULEURS_PROJET[e.typeProjet] }} />
+                      {TYPE_PROJET_LABELS[e.typeProjet]}
+                    </p>
+                    <p className="text-xs text-(--slate)">
+                      {e.adresse} · {e.telephone}
+                    </p>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            {/* « Afficher plus » remplace la pagination du tableau sur téléphone */}
+            {resultats.length > nbCartes && (
+              <div className="border-t border-(--line) p-4 md:hidden">
+                <Button variant="secondary" className="w-full" onClick={() => setNbCartes(nbCartes + 10)}>
+                  Afficher plus ({resultats.length - nbCartes} restantes)
                 </Button>
-              }
-            />
-          }
-        />
+              </div>
+            )}
+
+            {/* Grand écran : le tableau (tri et pagination) */}
+            <div className="hidden md:block">
+              <DataTable
+                columns={colonnes}
+                rows={resultats}
+                rowKey={(e) => e.id}
+                pageSize={10}
+                onRowClick={(e) => router.push(`/etudes/${e.id}`)}
+              />
+            </div>
+          </>
+        )}
       </Card>
     </>
   );
