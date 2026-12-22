@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Button from "@/components/ui/Button";
 import { Field, Input, Select } from "@/components/ui/Field";
+import Icon from "@/components/ui/Icon";
 import Modal from "@/components/ui/Modal";
 import NumberInput from "@/components/ui/NumberInput";
 import { cn } from "@/lib/cn";
@@ -11,19 +12,24 @@ import type { Produit } from "@/types";
 
 /*
   Fenêtre « Correction d'inventaire » de la page Stock.
-  On saisit le stock RÉELLEMENT compté au dépôt : l'écart avec le stock actuel est calculé automatiquement.
-  « Valider » renvoie la correction à la page Stock, qui remplace le stock et ajoute le mouvement.
+  On choisit d'AJOUTER ou de RETIRER des pièces, puis la quantité et le motif.
+  « Valider » renvoie la correction à la page Stock, qui met le stock à jour et ajoute le mouvement.
 */
 
-// Motifs proposés (le motif est obligatoire pour garder une trace claire)
-const MOTIFS = ["Inventaire (écart constaté)", "Pièce endommagée", "Perte ou vol", "Erreur de saisie", "Autre"];
+type Sens = "ajouter" | "retirer";
+
+// Motifs proposés selon le sens (le motif est obligatoire pour garder une trace claire)
+const MOTIFS: Record<Sens, string[]> = {
+  ajouter: ["Pièces retrouvées", "Erreur de saisie", "Inventaire (écart constaté)", "Autre"],
+  retirer: ["Pièce endommagée", "Perte ou vol", "Erreur de saisie", "Inventaire (écart constaté)", "Autre"],
+};
 
 // Ce que la fenêtre renvoie à la page Stock
 export type Correction = {
   produitId: string;
   modele: string; // nom du modèle (ou du produit s'il n'a pas de modèle)
-  nouveauStock: number; // stock compté
-  ecart: number; // nouveauStock − stock actuel (ex. −2 ou +2)
+  nouveauStock: number; // stock après la correction
+  ecart: number; // pièces ajoutées (+2) ou retirées (−2)
   motif: string; // motif choisi + précision éventuelle
 };
 
@@ -38,8 +44,8 @@ export default function CorrectionInventaire({
 }) {
   const [produitId, setProduitId] = useState("");
   const [modele, setModele] = useState("");
-  // null = pas encore saisi (0 est un vrai stock compté possible)
-  const [stockCompte, setStockCompte] = useState<number | null>(null);
+  const [sens, setSens] = useState<Sens | null>(null); // null = pas encore choisi
+  const [quantite, setQuantite] = useState(0);
   const [motif, setMotif] = useState("");
   const [precision, setPrecision] = useState("");
   const [erreurs, setErreurs] = useState<Record<string, string>>({});
@@ -50,8 +56,8 @@ export default function CorrectionInventaire({
   const nomLigne = aDesModeles ? modele : (produit?.nom ?? "");
   const stockActuel = produit ? lignesStock(produit).find((l) => l.nom === nomLigne)?.stock : undefined;
 
-  // Écart entre le stock compté et le stock actuel (null tant qu'on ne peut pas le calculer)
-  const ecart = stockActuel !== undefined && stockCompte !== null ? stockCompte - stockActuel : null;
+  // Écart signé : +quantité pour ajouter, −quantité pour retirer
+  const ecart = sens === "retirer" ? -quantite : quantite;
 
   // Efface le message d'erreur d'un champ dès qu'on le corrige
   function effacerErreur(champ: string) {
@@ -65,22 +71,32 @@ export default function CorrectionInventaire({
     effacerErreur("produit");
   }
 
+  // Changer de sens : on garde le motif seulement s'il existe aussi dans la nouvelle liste
+  function choisirSens(nouveau: Sens) {
+    setSens(nouveau);
+    if (!MOTIFS[nouveau].includes(motif)) setMotif("");
+    setErreurs({ ...erreurs, sens: "", quantite: "" });
+  }
+
   function valider() {
     const nouvellesErreurs: Record<string, string> = {};
     if (!produit) nouvellesErreurs.produit = "Choisissez un produit.";
-    if (aDesModeles && !modele) nouvellesErreurs.modele = "Choisissez le modèle compté.";
-    if (stockCompte === null) nouvellesErreurs.stock = "Indiquez le stock compté.";
-    else if (ecart === 0) nouvellesErreurs.stock = "Aucun écart : rien à corriger.";
+    if (aDesModeles && !modele) nouvellesErreurs.modele = "Choisissez le modèle à corriger.";
+    if (!sens) nouvellesErreurs.sens = "Choisissez Ajouter ou Retirer.";
+    if (quantite <= 0) nouvellesErreurs.quantite = "Indiquez le nombre de pièces.";
+    // Le stock ne peut pas devenir négatif
+    else if (sens === "retirer" && stockActuel !== undefined && quantite > stockActuel)
+      nouvellesErreurs.quantite = `Impossible : il n'y a que ${stockActuel} pièce${stockActuel > 1 ? "s" : ""} en stock.`;
     if (!motif) nouvellesErreurs.motif = "Choisissez un motif.";
     setErreurs(nouvellesErreurs);
-    if (Object.keys(nouvellesErreurs).length > 0 || stockCompte === null || ecart === null) return;
+    if (Object.keys(nouvellesErreurs).length > 0 || stockActuel === undefined) return;
 
     onValider({
       produitId,
       modele: nomLigne,
-      nouveauStock: stockCompte,
+      nouveauStock: stockActuel + ecart,
       ecart,
-      // Ex. : « Pièce endommagée : carton abîmé à la livraison »
+      // Ex. : « Pièce endommagée : carton abîmé »
       motif: precision.trim() ? `${motif} : ${precision.trim()}` : motif,
     });
   }
@@ -90,7 +106,7 @@ export default function CorrectionInventaire({
       open
       onClose={onClose}
       title="Correction d'inventaire"
-      description="Saisissez le stock réellement compté au dépôt : l'écart est calculé automatiquement."
+      description="Ajoutez ou retirez des pièces quand le stock réel ne correspond pas à l'admin."
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
@@ -123,39 +139,37 @@ export default function CorrectionInventaire({
                 setModele(e.target.value);
                 effacerErreur("modele");
               }}
-              placeholder="Choisir le modèle compté"
+              placeholder="Choisir le modèle"
               options={produit.modeles.map((m) => ({ value: m.nom, label: `${m.nom} — ${m.stock} en stock` }))}
             />
           </Field>
         )}
 
-        <Field label="Stock compté (pièces)" htmlFor="correction-stock" required error={erreurs.stock}>
-          <NumberInput
-            id="correction-stock"
-            value={stockCompte ?? 0}
-            onChange={(n) => {
-              setStockCompte(n);
-              effacerErreur("stock");
-            }}
-            className="input-class"
-          />
+        {/* ----- Ajouter ou retirer : deux gros boutons ----- */}
+        <Field label="Type de correction" required error={erreurs.sens}>
+          <div className="grid grid-cols-2 gap-3">
+            <BoutonSens actif={sens === "ajouter"} couleur="vert" icone="plus" onClick={() => choisirSens("ajouter")}>
+              Ajouter des pièces
+            </BoutonSens>
+            <BoutonSens actif={sens === "retirer"} couleur="rouge" icone="minus" onClick={() => choisirSens("retirer")}>
+              Retirer des pièces
+            </BoutonSens>
+          </div>
         </Field>
 
-        {/* Écart : rouge s'il manque des pièces, vert s'il y en a en plus */}
-        {ecart !== null && stockActuel !== undefined && !erreurs.stock && (
-          <p className="-mt-2 text-xs text-(--slate)">
-            Stock : {stockActuel} → {stockCompte} pièce{(stockCompte ?? 0) > 1 ? "s" : ""}{" "}
-            {ecart === 0 ? (
-              <span className="font-semibold">(aucun écart)</span>
-            ) : (
-              <span className={cn("font-bold", ecart > 0 ? "text-(--success)" : "text-(--terracotta)")}>
-                ({ecart > 0 ? `+${ecart}` : `−${Math.abs(ecart)}`})
-              </span>
-            )}
-          </p>
-        )}
-
         <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Quantité (pièces)" htmlFor="correction-quantite" required error={erreurs.quantite}>
+            <NumberInput
+              id="correction-quantite"
+              value={quantite}
+              onChange={(n) => {
+                setQuantite(n);
+                effacerErreur("quantite");
+              }}
+              className="input-class"
+            />
+          </Field>
+          {/* Le motif n'apparaît qu'après le choix Ajouter / Retirer (la liste dépend du sens) */}
           <Field label="Motif" htmlFor="correction-motif" required error={erreurs.motif}>
             <Select
               id="correction-motif"
@@ -164,20 +178,64 @@ export default function CorrectionInventaire({
                 setMotif(e.target.value);
                 effacerErreur("motif");
               }}
-              placeholder="Choisir un motif"
-              options={MOTIFS.map((m) => ({ value: m, label: m }))}
-            />
-          </Field>
-          <Field label="Précision" htmlFor="correction-precision">
-            <Input
-              id="correction-precision"
-              value={precision}
-              onChange={(e) => setPrecision(e.target.value)}
-              placeholder="Ex. : carton abîmé"
+              disabled={!sens}
+              placeholder={sens ? "Choisir un motif" : "Choisissez d'abord Ajouter ou Retirer"}
+              options={(sens ? MOTIFS[sens] : []).map((m) => ({ value: m, label: m }))}
             />
           </Field>
         </div>
+
+        {/* Aperçu : stock avant → après (rouge si on retire, vert si on ajoute) */}
+        {sens && quantite > 0 && stockActuel !== undefined && !erreurs.quantite && (
+          <p className="-mt-2 text-xs text-(--slate)">
+            Stock : {stockActuel} → {stockActuel + ecart} pièce{stockActuel + ecart > 1 ? "s" : ""}{" "}
+            <span className={cn("font-bold", ecart > 0 ? "text-(--success)" : "text-(--terracotta)")}>
+              ({ecart > 0 ? `+${ecart}` : `−${Math.abs(ecart)}`})
+            </span>
+          </p>
+        )}
+
+        <Field label="Précision" htmlFor="correction-precision">
+          <Input
+            id="correction-precision"
+            value={precision}
+            onChange={(e) => setPrecision(e.target.value)}
+            placeholder="Ex. : 2 modules retrouvés au fond du dépôt"
+          />
+        </Field>
       </div>
     </Modal>
+  );
+}
+
+/* Bouton « Ajouter » ou « Retirer » : coloré quand il est choisi */
+function BoutonSens({
+  actif,
+  couleur,
+  icone,
+  onClick,
+  children,
+}: {
+  actif: boolean;
+  couleur: "vert" | "rouge";
+  icone: "plus" | "minus";
+  onClick: () => void;
+  children: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={actif}
+      className={cn(
+        "flex cursor-pointer items-center justify-center gap-2 rounded-xl border px-3 py-3 text-sm font-semibold transition-colors",
+        !actif && "border-(--line) text-(--slate) hover:bg-(--sage)",
+        actif && couleur === "vert" && "border-(--success) bg-(--success)/10 text-(--success)",
+        actif && couleur === "rouge" && "border-(--terracotta) bg-(--terracotta)/10 text-(--terracotta)",
+      )}
+    >
+      <Icon name={icone} size={16} />
+      {children}
+    </button>
   );
 }

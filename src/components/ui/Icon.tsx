@@ -81,6 +81,7 @@ const PATHS = {
   "chevron-up": <path d="m18 15-6-6-6 6" />,
   "chevrons-up-down": <path d="m7 15 5 5 5-5M7 9l5-5 5 5" />,
   plus: <path d="M12 5v14M5 12h14" />,
+  minus: <path d="M5 12h14" />,
   edit: (
     <>
       <path d="M12 20h9" />
