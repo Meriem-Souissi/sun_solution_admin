@@ -10,7 +10,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/Card";
 import { Field, Input, Select, Switch, Textarea } from "@/components/ui/Field";
 import FileDropzone, { type LocalFile } from "@/components/ui/FileDropzone";
 import Icon from "@/components/ui/Icon";
-import { ConfirmDialog } from "@/components/ui/Modal";
+import Modal, { ConfirmDialog } from "@/components/ui/Modal";
 import NumberInput from "@/components/ui/NumberInput";
 import PageHeader from "@/components/ui/PageHeader";
 import { useToast } from "@/components/ui/Toast";
@@ -81,8 +81,8 @@ export default function ProduitForm({
   const [nouvelleFiche, setNouvelleFiche] = useState<LocalFile[]>([]);
   const [erreurs, setErreurs] = useState<Record<string, string>>({});
   const [confirmerSuppression, setConfirmerSuppression] = useState(false);
-  // Modèle en attente de confirmation avant d'être retiré (null = aucune fenêtre)
-  const [modeleARetirer, setModeleARetirer] = useState<ModeleForm | null>(null);
+  // Modèle qu'on ne peut pas retirer car il a encore du stock (null = aucune fenêtre)
+  const [modeleBloque, setModeleBloque] = useState<ModeleForm | null>(null);
 
   // Modifie un seul champ du produit (ex. : modifier("nom", "JONSOL 600 Wc"))
   function modifier<K extends keyof Produit>(champ: K, valeur: Produit[K]) {
@@ -132,10 +132,25 @@ export default function ProduitForm({
   function retirerModele(cle: number) {
     setModeles(modeles.filter((m) => m.cle !== cle));
   }
-  // Clic sur la corbeille : confirmation seulement si le modèle a encore du stock
+  // Clic sur la corbeille d'un modèle
   function demanderRetraitModele(m: ModeleForm) {
-    if (m.stock > 0) setModeleARetirer(m);
-    else retirerModele(m.cle);
+    // 1. Dernier modèle : son stock revient au produit (rien n'est perdu)
+    if (modeles.length === 1) {
+      retirerModele(m.cle);
+      if (m.stock > 0) {
+        modifier("stock", m.stock);
+        toast(`Le stock du modèle (${m.stock} pièce${m.stock > 1 ? "s" : ""}) revient au produit`);
+      }
+      return;
+    }
+    // 2. Produit existant et modèle avec du stock : retrait bloqué.
+    //    Il faut d'abord retirer les pièces depuis la page Stock (pour garder l'historique).
+    if (!estNouveau && m.stock > 0) {
+      setModeleBloque(m);
+      return;
+    }
+    // 3. Sinon (stock à 0, ou produit en création) : retrait direct
+    retirerModele(m.cle);
   }
 
   /* ---------- Enregistrement ---------- */
@@ -379,16 +394,18 @@ export default function ProduitForm({
                     puissance, il a donc un stock unique.
                   </p>
                   <Field
-                    label="Stock du produit (pièces)"
+                    label={estNouveau ? "Stock initial (pièces)" : "Stock du produit (pièces)"}
                     htmlFor="stock-produit"
                     className="max-w-56"
                   >
                     <div className="flex items-center gap-3">
+                      {/* Modifiable seulement à la création (voir la note plus bas) */}
                       <NumberInput
                         id="stock-produit"
                         value={produit.stock}
                         onChange={(n) => modifier("stock", n)}
-                        className="input-class"
+                        disabled={!estNouveau}
+                        className="input-class disabled:bg-(--cream-2) disabled:text-(--slate)"
                       />
                       <PastilleStock
                         quantite={produit.stock}
@@ -441,7 +458,8 @@ export default function ProduitForm({
                           aria-label="Stock"
                           value={m.stock}
                           onChange={(n) => modifierModele(m.cle, "stock", n)}
-                          className="input-class w-20"
+                          disabled={!estNouveau} // modifiable seulement à la création
+                          className="input-class w-20 disabled:bg-(--cream-2) disabled:text-(--slate)"
                         />
                         <PastilleStock
                           quantite={m.stock}
@@ -457,6 +475,16 @@ export default function ProduitForm({
                     </div>
                   ))}
                 </div>
+              )}
+
+              {/* Produit existant : le stock change uniquement depuis la page Stock,
+                  pour que chaque changement laisse un mouvement dans l'historique */}
+              {!estNouveau && (
+                <p className="flex items-start gap-1.5 text-xs text-(--slate)">
+                  <Icon name="info" size={13} className="mt-0.5 shrink-0" />
+                  Le stock se modifie depuis la page Stock (réception fournisseur ou correction
+                  d&apos;inventaire), pour garder l&apos;historique des mouvements.
+                </p>
               )}
 
               {/* Erreur sur les modèles (nom vide, puissance 0, doublon) */}
@@ -657,22 +685,25 @@ export default function ProduitForm({
         danger
       />
 
-      {/* Confirmation avant de retirer un modèle qui a encore du stock */}
-      <ConfirmDialog
-        open={modeleARetirer !== null}
-        onClose={() => setModeleARetirer(null)}
-        onConfirm={() => {
-          if (modeleARetirer) retirerModele(modeleARetirer.cle);
-        }}
-        title="Retirer ce modèle ?"
-        message={
-          modeleARetirer
-            ? `« ${modeleARetirer.nom || "Modèle sans nom"} » a encore ${modeleARetirer.stock} pièce${modeleARetirer.stock > 1 ? "s" : ""} en stock. Ce stock sera perdu.`
-            : ""
+      {/* Retrait bloqué : le modèle a encore du stock */}
+      <Modal
+        open={modeleBloque !== null}
+        onClose={() => setModeleBloque(null)}
+        title="Retrait impossible"
+        footer={
+          <Button variant="primary" onClick={() => setModeleBloque(null)}>
+            Compris
+          </Button>
         }
-        confirmLabel="Retirer le modèle"
-        danger
-      />
+      >
+        {modeleBloque && (
+          <p className="text-sm text-(--ink)">
+            « {modeleBloque.nom || "Modèle sans nom"} » a encore {modeleBloque.stock} pièce
+            {modeleBloque.stock > 1 ? "s" : ""} en stock. Retirez d&apos;abord ces pièces avec une{" "}
+            <strong>correction d&apos;inventaire</strong> sur la page Stock, puis revenez retirer le modèle.
+          </p>
+        )}
+      </Modal>
     </>
   );
 }
