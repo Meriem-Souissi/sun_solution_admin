@@ -131,7 +131,9 @@ export default function DevisPanierList({
       key: "statut",
       header: "Statut",
       className: "w-px whitespace-nowrap",
-      sortValue: (d) => d.statut,
+      // Tri dans l'ordre du suivi (Nouvelle → Devis envoyé → Confirmée → Livrée → Annulée),
+      // grâce à la position du statut dans DEVIS_PANIER_STATUTS
+      sortValue: (d) => Object.keys(DEVIS_PANIER_STATUTS).indexOf(d.statut),
       render: (d) => <StatusBadge statut={DEVIS_PANIER_STATUTS[d.statut]} />,
     },
   ];

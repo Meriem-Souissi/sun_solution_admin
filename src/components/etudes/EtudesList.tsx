@@ -172,7 +172,9 @@ export default function EtudesList({ etudes }: { etudes: Etude[] }) {
       key: "statut",
       header: "Statut",
       className: "w-px whitespace-nowrap",
-      sortValue: (e) => e.statut,
+      // Tri dans l'ordre de la procédure (Nouveau → … → Gagné → Perdu),
+      // grâce à la position du statut dans ETUDE_STATUTS
+      sortValue: (e) => Object.keys(ETUDE_STATUTS).indexOf(e.statut),
       render: (e) => <StatusBadge statut={ETUDE_STATUTS[e.statut]} />,
     },
   ];

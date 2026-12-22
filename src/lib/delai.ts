@@ -17,7 +17,9 @@ export function delaiReponse(
   maintenant: Date,
 ): { label: string; tone: Tone } {
   const heuresEcoulees = (maintenant.getTime() - new Date(dateMessage).getTime()) / 3_600_000;
-  const heuresRestantes = Math.round(DELAI_REPONSE_HEURES - heuresEcoulees);
+  // Arrondi SUPÉRIEUR : il reste 0,4 h → « Reste 1 h » (et pas « En retard » trop tôt).
+  // On n'est en retard qu'une fois les 48 h vraiment dépassées.
+  const heuresRestantes = Math.ceil(DELAI_REPONSE_HEURES - heuresEcoulees);
 
   if (heuresRestantes <= 0) {
     return { label: "En retard (+48h)", tone: "danger" };

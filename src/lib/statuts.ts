@@ -13,6 +13,7 @@ export interface StatutInfo {
   tone: Tone;
 }
 
+// ⚠️ L'ordre des lignes compte : il sert au tri par statut dans les listes
 export const ETUDE_STATUTS: Record<EtudeStatut, StatutInfo> = {
   nouveau: { label: "Nouveau", tone: "gold" },
   contacte: { label: "Contacté", tone: "info" },
@@ -45,6 +46,7 @@ export const MESSAGE_STATUTS: Record<MessageStatut, StatutInfo> = {
   archive: { label: "Archivé", tone: "neutral" },
 };
 
+// ⚠️ L'ordre des lignes compte : il sert au tri par statut dans les listes
 export const DEVIS_PANIER_STATUTS: Record<DevisPanierStatut, StatutInfo> = {
   nouvelle: { label: "Nouvelle", tone: "gold" },
   devis_envoye: { label: "Devis envoyé", tone: "info" },
