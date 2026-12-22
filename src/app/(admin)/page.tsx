@@ -333,7 +333,7 @@ export default function DashboardPage() {
       <Card className="mt-6">
         <CardHeader
           title="Alertes stock"
-          description="Modèles en rupture ou sous le seuil d'alerte — à commander auprès des fournisseurs"
+          description="Modèles en rupture, au seuil d'alerte ou en dessous — à commander auprès des fournisseurs"
           actions={
             // La page Stock montre tous les modèles, les alertes en premier
             <Button href="/stock" variant="ghost" size="sm" iconRight="chevron-right">

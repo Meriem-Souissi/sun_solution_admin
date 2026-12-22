@@ -217,7 +217,7 @@ export default function Parametres() {
               <Field
                 label="Puissance cumulée (kWc)"
                 htmlFor="puissance"
-                hint={chiffres.calculAuto ? "Calculé" : `Affiché : ${formatPuissance(puissanceKwc)}`}
+                hint={chiffres.calculAuto ? "Calculé" : `Affichée : ${formatPuissance(puissanceKwc)}`}
               >
                 <NumberInput
                   key={`puis-${chiffres.calculAuto}`}
@@ -407,7 +407,7 @@ export default function Parametres() {
               <div className="rounded-xl border border-dashed border-(--line) bg-(--cream) p-3">
                 <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-(--slate)">Aperçu sur le devis</p>
                 <p className="text-xs text-(--slate)">
-                  Devis valable {devis.validiteJours} jours. {devis.texteBasDePage}
+                  Devis valable {devis.validiteJours} jour{devis.validiteJours > 1 ? "s" : ""}. {devis.texteBasDePage}
                 </p>
               </div>
 

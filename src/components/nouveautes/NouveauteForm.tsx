@@ -201,7 +201,7 @@ export default function NouveauteForm({ nouveauteInitiale }: { nouveauteInitiale
                   onChange={(v) => modifier("statut", v as PublicationStatut)}
                   options={[
                     { value: "brouillon", label: "Brouillon" },
-                    { value: "publie", label: "Publié" },
+                    { value: "publie", label: "Publiée" },
                   ]}
                 />
               </Field>

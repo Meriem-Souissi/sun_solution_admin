@@ -129,7 +129,7 @@ export default function RecadrageImage({
 
       {/* Les 3 curseurs */}
       <div className="mt-5 space-y-4">
-        <Curseur label="Zoom" valeur={zoom} min={1} max={3} pas={0.05} onChange={setZoom} affichage={`× ${zoom.toFixed(1)}`} />
+        <Curseur label="Zoom" valeur={zoom} min={1} max={3} pas={0.05} onChange={setZoom} affichage={`× ${zoom.toFixed(1).replace(".", ",")}`} />
         <Curseur label="Gauche ↔ Droite" valeur={posX} min={0} max={100} pas={1} onChange={setPosX} affichage={`${posX} %`} />
         <Curseur label="Haut ↕ Bas" valeur={posY} min={0} max={100} pas={1} onChange={setPosY} affichage={`${posY} %`} />
       </div>
@@ -159,7 +159,7 @@ function Curseur({
   max: number;
   pas: number;
   onChange: (n: number) => void;
-  affichage: string; // valeur affichée à droite (ex. « × 1.5 »)
+  affichage: string; // valeur affichée à droite (ex. « × 1,5 »)
 }) {
   return (
     <label className="block">

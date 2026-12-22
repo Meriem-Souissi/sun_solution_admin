@@ -60,6 +60,12 @@ export const PUBLICATION_STATUTS: Record<PublicationStatut, StatutInfo> = {
   publie: { label: "Publié", tone: "success" },
 };
 
+// Les mêmes statuts au féminin, pour les nouveautés (« une nouveauté publiée »)
+export const NOUVEAUTE_STATUTS: Record<PublicationStatut, StatutInfo> = {
+  brouillon: { label: "Brouillon", tone: "neutral" },
+  publie: { label: "Publiée", tone: "success" },
+};
+
 /* ---------- Libellés des types (formulaire /devis du site) ---------- */
 
 export const TYPE_PROJET_LABELS: Record<TypeProjet, string> = {

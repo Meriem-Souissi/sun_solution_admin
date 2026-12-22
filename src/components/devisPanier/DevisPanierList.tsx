@@ -244,7 +244,7 @@ export default function DevisPanierList({
             {resultats.length > nbCartes && (
               <div className="border-t border-(--line) p-4 md:hidden">
                 <Button variant="secondary" className="w-full" onClick={() => setNbCartes(nbCartes + 10)}>
-                  Afficher plus ({resultats.length - nbCartes} restantes)
+                  Afficher plus ({resultats.length - nbCartes} restante{resultats.length - nbCartes > 1 ? "s" : ""})
                 </Button>
               </div>
             )}

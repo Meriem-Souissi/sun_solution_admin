@@ -310,7 +310,7 @@ export default function StockPage({
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Modèles suivis" value={lignes.length} icon="archive" trend={`${produits.length} produits`} />
         <StatCard label="En rupture" value={nbRupture} icon="alert" accent="terracotta" trend="à commander en priorité" />
-        <StatCard label="Stock faible" value={nbFaible} icon="alert" accent="gold" trend="sous le seuil d'alerte" />
+        <StatCard label="Stock faible" value={nbFaible} icon="alert" accent="gold" trend="au seuil d'alerte ou en dessous" />
         <StatCard label="Pièces en stock" value={totalPieces} icon="layers" accent="sky" trend="tous modèles confondus" />
       </div>
 

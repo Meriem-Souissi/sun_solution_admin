@@ -137,7 +137,7 @@ export default function ProjetForm({ projetInitial }: { projetInitial?: Projet }
                 required
                 error={erreurs.puissance}
                 // Rappel de la conversion affichée sur le site
-                hint={projet.puissanceKwc > 0 ? `Affiché sur le site : ${formatPuissance(projet.puissanceKwc)}` : "1 MWc = 1 000 kWc"}
+                hint={projet.puissanceKwc > 0 ? `Affichée sur le site : ${formatPuissance(projet.puissanceKwc)}` : "1 MWc = 1 000 kWc"}
               >
                 <NumberInput
                   id="puissance"

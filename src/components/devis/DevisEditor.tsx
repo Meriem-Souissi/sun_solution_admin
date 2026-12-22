@@ -396,7 +396,7 @@ function DocumentDevis({
 
       <p className="mt-8 text-[11px] text-(--slate)">
         {/* Validité et texte réglés dans Paramètres > Devis */}
-        Devis valable {parametres.devis.validiteJours} jours. {parametres.devis.texteBasDePage}
+        Devis valable {parametres.devis.validiteJours} jour{parametres.devis.validiteJours > 1 ? "s" : ""}. {parametres.devis.texteBasDePage}
       </p>
     </div>
   );

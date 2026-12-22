@@ -13,7 +13,7 @@ import PageHeader from "@/components/ui/PageHeader";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/format";
-import { PUBLICATION_STATUTS } from "@/lib/statuts";
+import { NOUVEAUTE_STATUTS } from "@/lib/statuts";
 import type { Nouveaute } from "@/types";
 
 /*
@@ -141,7 +141,7 @@ export default function NouveautesList({ nouveautesInitiales }: { nouveautesInit
                   <div className="mb-1 flex flex-wrap items-center gap-2">
                     {/* Pas de pastille vide quand la nouveauté n'a pas de badge */}
                     {n.badge && <Badge tone="gold">{n.badge}</Badge>}
-                    <StatusBadge statut={PUBLICATION_STATUTS[n.statut]} />
+                    <StatusBadge statut={NOUVEAUTE_STATUTS[n.statut]} />
                   </div>
                   <Link href={`/nouveautes/${n.id}`} className="line-clamp-1 text-sm font-semibold text-(--ink) hover:text-(--forest)">
                     {n.titre}

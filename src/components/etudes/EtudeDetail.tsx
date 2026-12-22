@@ -291,8 +291,9 @@ export default function EtudeDetail({ etude }: { etude: Etude }) {
                 label="Visite technique"
                 htmlFor="visite"
                 hint={
+                  // Visite passée → « Effectuée le… » ; visite à venir → « Prévue le… »
                   visite
-                    ? `Prévue le ${formatDateTime(visite)}`
+                    ? `${new Date(visite) < MAINTENANT ? "Effectuée" : "Prévue"} le ${formatDateTime(visite)}`
                     : "Aucune visite planifiée"
                 }
               >

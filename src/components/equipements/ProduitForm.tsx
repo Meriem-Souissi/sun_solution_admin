@@ -375,7 +375,7 @@ export default function ProduitForm({
                 <Field
                   label="Seuil d'alerte stock"
                   htmlFor="seuil"
-                  hint="« Stock faible » à partir de ce nombre de pièces"
+                  hint="« Stock faible » quand il reste ce nombre de pièces ou moins"
                 >
                   <NumberInput
                     id="seuil"

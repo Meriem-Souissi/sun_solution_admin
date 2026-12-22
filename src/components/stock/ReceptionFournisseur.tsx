@@ -125,7 +125,11 @@ export default function ReceptionFournisseur({
           required
           error={erreurs.quantite}
           // Aperçu du nouveau stock dès que la ligne est choisie
-          hint={stockActuel !== undefined ? `Stock : ${stockActuel} → ${stockActuel + quantite} pièces` : undefined}
+          hint={
+            stockActuel !== undefined
+              ? `Stock : ${stockActuel} → ${stockActuel + quantite} pièce${stockActuel + quantite > 1 ? "s" : ""}`
+              : undefined
+          }
         >
           <NumberInput
             id="reception-quantite"
