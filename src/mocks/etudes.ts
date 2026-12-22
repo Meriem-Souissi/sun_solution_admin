@@ -438,10 +438,50 @@ const saisies: EtudeSaisie[] = [
   },
 ];
 
-// Ajout des champs calculés : historique, et listes vides par défaut
-export const etudes: Etude[] = saisies.map((e) => ({
-  notes: [],
-  devis: [],
-  ...e,
-  historique: historiqueFictif(e.statut, e.dateCreation),
-}));
+/* Devis fictif d'une étude avancée (selon le type de projet) */
+function devisFictif(typeProjet: Etude["typeProjet"]): Etude["devis"] {
+  const lignes: [string, number, number][] =
+    typeProjet === "pompage"
+      ? [
+          ["JONSOL 550 Wc", 12, 420],
+          ["INVT GD100-PV (10 HP)", 1, 2800],
+          ["Structure au sol + câblage", 1, 1600],
+          ["Installation et mise en service", 1, 1100],
+        ]
+      : typeProjet === "autorisation"
+        ? [
+            ["JONSOL 550 Wc", 1800, 390],
+            ["Huawei SUN2000 (50 kW)", 18, 9800],
+            ["Dossier d'autorisation STEG", 1, 15000],
+            ["Installation et mise en service", 1, 120000],
+          ]
+        : [
+            ["JONSOL 550 Wc", 10, 420],
+            ["Huawei SUN2000 (4 kW)", 1, 3500],
+            ["Structure aluminium + câblage", 1, 1400],
+            ["Installation et mise en service", 1, 900],
+          ];
+  return lignes.map(([designation, quantite, prixUnitaire], i) => ({
+    id: `l${i + 1}`,
+    designation,
+    quantite,
+    prixUnitaire,
+  }));
+}
+
+// Ajout des champs calculés : historique, et listes vides par défaut.
+// Une étude qui a dépassé l'étape « Étude chiffrée envoyée » (ou perdue après l'envoi)
+// a forcément eu une visite et un devis : on les complète s'ils n'ont pas été saisis.
+export const etudes: Etude[] = saisies.map((e) => {
+  const historique = historiqueFictif(e.statut, e.dateCreation);
+  const etudeEnvoyee = historique.some((h) => h.statut === "etude_envoyee");
+  // Date de la visite = date de l'étape « Visite planifiée » dans l'historique
+  const dateVisite = historique.find((h) => h.statut === "visite_planifiee")?.date;
+  return {
+    notes: [],
+    ...e,
+    visiteTechnique: e.visiteTechnique ?? (etudeEnvoyee ? dateVisite : undefined),
+    devis: e.devis ?? (etudeEnvoyee ? devisFictif(e.typeProjet) : []),
+    historique,
+  };
+});

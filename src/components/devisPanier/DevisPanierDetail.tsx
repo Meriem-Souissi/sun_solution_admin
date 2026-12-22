@@ -13,6 +13,7 @@ import { useToast } from "@/components/ui/Toast";
 import { formatDateTime } from "@/lib/format";
 import { DEVIS_PANIER_STATUTS } from "@/lib/statuts";
 import { produits } from "@/mocks/equipements";
+import { PRIX_DEMO } from "@/mocks/devisPanier";
 import { mouvementsStock } from "@/mocks/mouvementsStock";
 import type { DevisPanier, DevisPanierStatut, MouvementStock } from "@/types";
 import LivraisonStock from "./LivraisonStock";
@@ -53,7 +54,7 @@ export default function DevisPanierDetail({ demande }: { demande: DevisPanier })
       return;
     }
     setStatut(suivante.statut);
-    toast(`Statut mis à jour : ${DEVIS_PANIER_STATUTS[suivante.statut].label}`);
+    toast(`Statut mis à jour : ${DEVIS_PANIER_STATUTS[suivante.statut].label} (démo)`);
   }
 
   // Livraison confirmée : statut « Livrée » + sorties de stock
@@ -66,13 +67,18 @@ export default function DevisPanierDetail({ demande }: { demande: DevisPanier })
   }
   const terminee = statut === "livree" || statut === "annulee";
 
-  // Lignes du panier → lignes du devis (prix à 0, à compléter)
+  // Lignes du panier → lignes du devis.
+  // Devis déjà envoyé (démo) : on reprend ses prix ; sinon prix à 0, à compléter.
+  const devisDejaEnvoye = ["devis_envoye", "confirmee", "livree"].includes(demande.statut);
   const lignesDevis = demande.lignes.map((l, i) => ({
     id: `panier-${i}`,
     designation: l.produit,
     quantite: l.quantite,
-    prixUnitaire: 0,
+    prixUnitaire: devisDejaEnvoye ? (PRIX_DEMO[l.produit] ?? 0) : 0,
   }));
+
+  // Commande confirmée, livrée ou annulée : le devis ne se modifie plus
+  const devisVerrouille = statut === "confirmee" || terminee;
 
   const nombreArticles = demande.lignes.reduce((somme, l) => somme + l.quantite, 0);
   const sujetEmail = encodeURIComponent(`Votre demande de devis ${demande.reference} — Sun Solution`);
@@ -139,11 +145,16 @@ export default function DevisPanierDetail({ demande }: { demande: DevisPanier })
           <Card>
             <CardHeader
               title="Devis"
-              description="Les produits et quantités du panier sont repris : saisissez les prix unitaires."
+              description={
+                devisVerrouille
+                  ? "Devis verrouillé : la commande est confirmée ou terminée. Vous pouvez seulement le consulter et l'imprimer."
+                  : "Les produits et quantités du panier sont repris : saisissez les prix unitaires."
+              }
             />
             <CardBody>
               <DevisEditor
                 lignesInitiales={lignesDevis}
+                lectureSeule={devisVerrouille}
                 // « DV- » + référence de la demande : DV-DP-2026-006 (jamais le même qu'une étude)
                 numero={`DV-${demande.reference}`}
                 client={{ nom: demande.nom, adresse: demande.adresse, telephone: demande.telephone, email: demande.email }}
@@ -227,7 +238,7 @@ export default function DevisPanierDetail({ demande }: { demande: DevisPanier })
         onClose={() => setConfirmerAnnulation(false)}
         onConfirm={() => {
           setStatut("annulee");
-          toast("Demande annulée");
+          toast("Demande annulée (démo)");
         }}
         title="Annuler cette demande ?"
         message={`La demande ${demande.reference} de ${demande.nom} passera au statut « Annulée ».`}

@@ -13,6 +13,7 @@ import { delaiReponse } from "@/lib/delai";
 import { formatDateTime, initials } from "@/lib/format";
 import { MESSAGE_STATUTS } from "@/lib/statuts";
 import { MAINTENANT } from "@/mocks/maintenant";
+import { parametres } from "@/mocks/parametres";
 import type { Message, MessageStatut } from "@/types";
 
 /*
@@ -23,22 +24,25 @@ import type { Message, MessageStatut } from "@/types";
     est seulement ajoutée à l'historique de la page.
 */
 
+// Téléphone de l'entreprise, réglé dans la page Paramètres (utilisé dans la signature)
+const TELEPHONE = parametres.entreprise.telephone;
+
 // Modèles de réponse : le texte est construit avec le nom du client
 const MODELES = [
   {
     titre: "Rappel par un conseiller",
     texte: (m: Message) =>
-      `Bonjour ${m.nom},\n\nMerci pour votre message. Un conseiller Sun Solution vous rappellera dans les plus brefs délais au ${m.telephone}.\n\nCordialement,\nL'équipe Sun Solution\n+216 71 781 089`,
+      `Bonjour ${m.nom},\n\nMerci pour votre message. Un conseiller Sun Solution vous rappellera dans les plus brefs délais au ${m.telephone}.\n\nCordialement,\nL'équipe Sun Solution\n${TELEPHONE}`,
   },
   {
     titre: "Proposer l'étude",
     texte: (m: Message) =>
-      `Bonjour ${m.nom},\n\nMerci pour votre intérêt. Pour vous proposer une solution adaptée, nous vous invitons à remplir notre demande d'étude sans engagement :\nhttps://sun-solution.vercel.app/devis\n\nCordialement,\nL'équipe Sun Solution\n+216 71 781 089`,
+      `Bonjour ${m.nom},\n\nMerci pour votre intérêt. Pour vous proposer une solution adaptée, nous vous invitons à remplir notre demande d'étude sans engagement :\nhttps://sun-solution.vercel.app/devis\n\nCordialement,\nL'équipe Sun Solution\n${TELEPHONE}`,
   },
   {
     titre: "Demander des informations",
     texte: (m: Message) =>
-      `Bonjour ${m.nom},\n\nAfin de préparer votre projet, pourriez-vous nous transmettre une copie de vos deux dernières factures STEG ainsi qu'une photo de votre compteur ?\n\nCordialement,\nL'équipe Sun Solution\n+216 71 781 089`,
+      `Bonjour ${m.nom},\n\nAfin de préparer votre projet, pourriez-vous nous transmettre une copie de vos deux dernières factures STEG ainsi qu'une photo de votre compteur ?\n\nCordialement,\nL'équipe Sun Solution\n${TELEPHONE}`,
   },
 ];
 
@@ -57,7 +61,7 @@ export default function MessageDetail({ message }: { message: Message }) {
 
   function changerStatut(nouveau: MessageStatut, confirmation: string) {
     setStatut(nouveau);
-    toast(confirmation);
+    toast(`${confirmation} (démo)`);
   }
 
   function envoyerDepuisAdmin() {

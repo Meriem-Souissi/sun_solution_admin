@@ -49,12 +49,12 @@ export default function ProjetsList({ projetsInitiaux }: { projetsInitiaux: Proj
   function basculerStatut(projet: Projet) {
     const nouveauStatut = projet.statut === "publie" ? "brouillon" : "publie";
     setProjets(projets.map((p) => (p.id === projet.id ? { ...p, statut: nouveauStatut } : p)));
-    toast(nouveauStatut === "publie" ? "Projet publié sur le site" : "Projet repassé en brouillon");
+    toast(nouveauStatut === "publie" ? "Projet publié sur le site (démo)" : "Projet repassé en brouillon (démo)");
   }
 
   function supprimer(projet: Projet) {
     setProjets(projets.filter((p) => p.id !== projet.id));
-    toast("Projet supprimé");
+    toast("Projet supprimé (démo)");
   }
 
   return (

@@ -3,6 +3,19 @@ import type { DevisPanier } from "@/types";
 /* Demandes de devis fictives envoyées depuis le panier du site.
    Comme sur le site, chaque ligne contient le nom d'un modèle précis (ou du produit s'il n'a pas de modèle). */
 
+/* Prix unitaires HT (en DT) des devis déjà envoyés, pour la démo.
+   Une demande « Nouvelle » n'a pas encore de devis : ses prix restent à 0, à saisir. */
+export const PRIX_DEMO: Record<string, number> = {
+  "JONSOL 550 Wc": 420,
+  "Huawei SUN2000 (4 kW)": 3500,
+  "Huawei SUN2000 (8 kW)": 5900,
+  "Huawei SUN2000 (20 kW)": 11800,
+  "Huawei LUNA2000 (10 kW)": 14500,
+  "INVT GD100-PV (10 HP)": 2800,
+  "EMU 200A (Energy Management Unit)": 950,
+  "COM 100E (Boîtier de communication)": 650,
+};
+
 export const devisPanier: DevisPanier[] = [
   {
     id: "6",

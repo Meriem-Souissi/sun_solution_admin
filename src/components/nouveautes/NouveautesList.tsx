@@ -53,7 +53,7 @@ export default function NouveautesList({ nouveautesInitiales }: { nouveautesInit
 
   function finGlisser() {
     setIdGlisse(null);
-    toast("Ordre du carrousel mis à jour");
+    toast("Ordre du carrousel mis à jour (démo)");
   }
 
   /* ---------- Autres actions ---------- */
@@ -61,12 +61,12 @@ export default function NouveautesList({ nouveautesInitiales }: { nouveautesInit
   function basculerStatut(nouveaute: Nouveaute) {
     const nouveauStatut = nouveaute.statut === "publie" ? "brouillon" : "publie";
     setListe(liste.map((n) => (n.id === nouveaute.id ? { ...n, statut: nouveauStatut } : n)));
-    toast(nouveauStatut === "publie" ? "Nouveauté publiée sur le site" : "Nouveauté repassée en brouillon");
+    toast(nouveauStatut === "publie" ? "Nouveauté publiée sur le site (démo)" : "Nouveauté repassée en brouillon (démo)");
   }
 
   function supprimer(nouveaute: Nouveaute) {
     setListe(liste.filter((n) => n.id !== nouveaute.id).map((n, i) => ({ ...n, ordre: i + 1 })));
-    toast("Nouveauté supprimée");
+    toast("Nouveauté supprimée (démo)");
   }
 
   return (

@@ -59,13 +59,13 @@ export default function EtudeDetail({ etude }: { etude: Etude }) {
       ...historique,
       { statut: statutChoisi, date: MAINTENANT.toISOString() },
     ]);
-    toast(`Statut mis à jour : ${ETUDE_STATUTS[statutChoisi].label}`);
+    toast(`Statut mis à jour : ${ETUDE_STATUTS[statutChoisi].label} (démo)`);
   }
 
   function enregistrerVisite() {
     if (!champVisite) return;
     setVisite(depuisChampDate(champVisite));
-    toast("Visite technique enregistrée");
+    toast("Visite technique enregistrée (démo)");
   }
 
   function ajouterNote() {
@@ -77,7 +77,7 @@ export default function EtudeDetail({ etude }: { etude: Etude }) {
     };
     setNotes([note, ...notes]); // la plus récente en premier
     setNouvelleNote("");
-    toast("Note ajoutée");
+    toast("Note ajoutée (démo)");
   }
 
   /* ---------- Liens de contact ---------- */

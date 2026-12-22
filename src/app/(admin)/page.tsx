@@ -37,11 +37,10 @@ export default function DashboardPage() {
   }).length;
 
   const messagesNonLus = messages.filter((m) => m.statut === "non_lu");
-  // En retard = en attente de réponse (non lu ou lu) depuis plus de 48h
-  const messagesEnRetard = messages.filter(
-    (m) =>
-      (m.statut === "non_lu" || m.statut === "lu") &&
-      delaiReponse(m.dateCreation, MAINTENANT).tone === "danger",
+  // Parmi les messages NON LUS, ceux qui attendent depuis plus de 48h
+  // (affiché sous la carte « Messages non lus » : on ne compte donc pas les messages déjà lus)
+  const messagesEnRetard = messagesNonLus.filter(
+    (m) => delaiReponse(m.dateCreation, MAINTENANT).tone === "danger",
   ).length;
 
   const devisEnAttente = devisPanier.filter(

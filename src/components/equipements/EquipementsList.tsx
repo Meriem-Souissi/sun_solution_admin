@@ -57,12 +57,12 @@ export default function EquipementsList({ produitsInitiaux }: { produitsInitiaux
   // Interrupteur : en ligne ↔ masqué
   function basculerVisibilite(produit: Produit, enLigne: boolean) {
     setProduits(produits.map((p) => (p.id === produit.id ? { ...p, visibilite: enLigne ? "en_ligne" : "masque" } : p)));
-    toast(enLigne ? `« ${produit.nom} » est visible sur le site` : `« ${produit.nom} » est masqué sur le site`);
+    toast(enLigne ? `« ${produit.nom} » est visible sur le site (démo)` : `« ${produit.nom} » est masqué sur le site (démo)`);
   }
 
   function supprimer(produit: Produit) {
     setProduits(produits.filter((p) => p.id !== produit.id));
-    toast(`« ${produit.nom} » supprimé`);
+    toast(`« ${produit.nom} » supprimé (démo)`);
   }
 
   /* ---------- Colonnes du tableau ---------- */

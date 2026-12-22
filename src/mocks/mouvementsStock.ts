@@ -5,6 +5,7 @@ import type { MouvementStock } from "@/types";
   - réception : livraison d'un fournisseur (+), avec le n° du bon de livraison (BL-…) ;
   - sortie    : commande client livrée (−), avec la référence du devis (DP-…) ;
   - correction : écart constaté à l'inventaire (+ ou −), avec le motif.
+    Format du motif, comme dans la fenêtre « Correction d'inventaire » : « Motif : précision ».
 */
 
 export const mouvementsStock: MouvementStock[] = [
@@ -65,7 +66,7 @@ export const mouvementsStock: MouvementStock[] = [
     modele: "Huawei SUN2000 (4.6 kW)",
     type: "correction",
     quantite: -1,
-    motif: "Pièce endommagée au dépôt",
+    motif: "Pièce endommagée : carton abîmé au dépôt",
   },
   {
     id: "m-7",
@@ -94,7 +95,7 @@ export const mouvementsStock: MouvementStock[] = [
     modele: "INVT GD100-PV (45 HP)",
     type: "correction",
     quantite: -2,
-    motif: "Inventaire : écart constaté",
+    motif: "Inventaire (écart constaté)",
   },
   {
     id: "m-10",
@@ -113,6 +114,6 @@ export const mouvementsStock: MouvementStock[] = [
     modele: "JONSOL 550 Wc",
     type: "correction",
     quantite: 2,
-    motif: "Inventaire : 2 modules retrouvés",
+    motif: "Pièces retrouvées : 2 modules au fond du dépôt",
   },
 ];

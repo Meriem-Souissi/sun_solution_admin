@@ -43,10 +43,12 @@ export default function DevisEditor({
   lignesInitiales,
   client,
   numero,
+  lectureSeule = false,
 }: {
   lignesInitiales: LigneDevis[];
   client: Client;
   numero: string; // numéro affiché sur le devis
+  lectureSeule?: boolean; // devis verrouillé (commande confirmée ou terminée) : on peut seulement le consulter
 }) {
   const toast = useToast();
   const [lignes, setLignes] = useState(lignesInitiales);
@@ -119,7 +121,8 @@ export default function DevisEditor({
             <tbody>
               {lignes.map((l) => {
                 // Remarque de stock (null pour une prestation comme « Installation »)
-                const remarque = messageStock(l.designation, l.quantite);
+                // (pas de remarque sur un devis verrouillé : les pièces sont déjà réservées ou livrées)
+                const remarque = lectureSeule ? null : messageStock(l.designation, l.quantite);
                 return (
                   // Fragment : une ligne de devis = la ligne des champs + (si besoin) la ligne de remarque
                   <Fragment key={l.id}>
@@ -132,7 +135,8 @@ export default function DevisEditor({
                             modifierLigne(l.id, "designation", e.target.value)
                           }
                           placeholder="Produit ou prestation"
-                          className="input-class py-2"
+                          disabled={lectureSeule}
+                          className="input-class py-2 disabled:bg-(--cream-2) disabled:text-(--ink)"
                         />
                       </td>
                       <td className="px-2 py-2">
@@ -141,7 +145,8 @@ export default function DevisEditor({
                           aria-label="Quantité"
                           value={l.quantite}
                           onChange={(n) => modifierLigne(l.id, "quantite", n)}
-                          className="input-class py-2"
+                          disabled={lectureSeule}
+                          className="input-class py-2 disabled:bg-(--cream-2) disabled:text-(--ink)"
                         />
                       </td>
                       <td className="px-2 py-2">
@@ -152,19 +157,23 @@ export default function DevisEditor({
                           onChange={(n) => modifierLigne(l.id, "prixUnitaire", n)}
                           decimales={3}
                           placeholder="0,000"
-                          className="input-class py-2"
+                          disabled={lectureSeule}
+                          className="input-class py-2 disabled:bg-(--cream-2) disabled:text-(--ink)"
                         />
                       </td>
                       <td className="px-2 py-2 text-right font-semibold whitespace-nowrap text-(--ink)">
                         {formatPrice(l.quantite * l.prixUnitaire)}
                       </td>
                       <td className="py-2 pl-1">
-                        <IconButton
-                          icon="trash"
-                          label="Supprimer la ligne"
-                          danger
-                          onClick={() => supprimerLigne(l.id)}
-                        />
+                        {/* Pas de suppression sur un devis verrouillé */}
+                        {!lectureSeule && (
+                          <IconButton
+                            icon="trash"
+                            label="Supprimer la ligne"
+                            danger
+                            onClick={() => supprimerLigne(l.id)}
+                          />
+                        )}
                       </td>
                     </tr>
 
@@ -185,14 +194,19 @@ export default function DevisEditor({
       )}
 
       <div className="mt-4 flex flex-col gap-5 md:flex-row md:items-start md:justify-between">
-        <Button
-          variant="secondary"
-          size="sm"
-          icon="plus"
-          onClick={ajouterLigne}
-        >
-          Ajouter une ligne
-        </Button>
+        {/* Devis verrouillé : pas d'ajout de ligne (un <span> vide garde les totaux à droite) */}
+        {lectureSeule ? (
+          <span />
+        ) : (
+          <Button
+            variant="secondary"
+            size="sm"
+            icon="plus"
+            onClick={ajouterLigne}
+          >
+            Ajouter une ligne
+          </Button>
+        )}
 
         {/* Totaux */}
         <div className="w-full space-y-1.5 text-sm md:w-72">
@@ -211,6 +225,7 @@ export default function DevisEditor({
                 value={tauxTva}
                 onChange={setTauxTva}
                 decimales={2}
+                disabled={lectureSeule}
                 className="w-14 rounded-md border border-(--line) bg-(--cream) px-2 py-0.5 text-center text-(--ink) outline-none focus:border-(--forest)"
               />
               %
@@ -235,13 +250,15 @@ export default function DevisEditor({
         >
           Aperçu du devis
         </Button>
-        <Button
-          variant="sun"
-          icon="check"
-          onClick={() => toast("Devis enregistré (démo)")}
-        >
-          Enregistrer le devis
-        </Button>
+        {!lectureSeule && (
+          <Button
+            variant="sun"
+            icon="check"
+            onClick={() => toast("Devis enregistré (démo)")}
+          >
+            Enregistrer le devis
+          </Button>
+        )}
       </div>
 
       {/* ----- Aperçu à l'écran ----- */}

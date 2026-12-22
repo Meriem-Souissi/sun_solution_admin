@@ -15,6 +15,7 @@ import { formatDate } from "@/lib/format";
 import { correspond } from "@/lib/recherche";
 import { ETAT_STOCK, etatStock, lignesStock, type EtatStock } from "@/lib/stock";
 import { CATEGORIES } from "@/mocks/equipements";
+import { MAINTENANT } from "@/mocks/maintenant";
 import type { DevisPanier, MouvementStock, Produit, Tone, TypeMouvement } from "@/types";
 import CorrectionInventaire, { type Correction } from "./CorrectionInventaire";
 import ReceptionFournisseur, { type Reception } from "./ReceptionFournisseur";
@@ -81,7 +82,7 @@ export default function StockPage({
     // 2. On ajoute le mouvement en haut de l'historique
     const mouvement: MouvementStock = {
       id: `reception-${Date.now()}`,
-      date: new Date().toISOString(),
+      date: MAINTENANT.toISOString(), // date « du jour » de la démo (29/11), comme les autres données
       produitId: r.produitId,
       modele: r.modele,
       type: "reception",
@@ -92,7 +93,7 @@ export default function StockPage({
     setMouvements([mouvement, ...mouvements]);
 
     setReceptionOuverte(false);
-    toast(`Réception enregistrée : +${r.quantite} ${r.modele}`);
+    toast(`Réception enregistrée : +${r.quantite} ${r.modele} (démo)`);
   }
 
   /* ---------- Correction d'inventaire ---------- */
@@ -112,7 +113,7 @@ export default function StockPage({
     // 2. Le mouvement garde l'écart (−2 ou +2) et le motif
     const mouvement: MouvementStock = {
       id: `correction-${Date.now()}`,
-      date: new Date().toISOString(),
+      date: MAINTENANT.toISOString(), // date « du jour » de la démo (29/11), comme les autres données
       produitId: c.produitId,
       modele: c.modele,
       type: "correction",
@@ -122,7 +123,7 @@ export default function StockPage({
     setMouvements([mouvement, ...mouvements]);
 
     setCorrectionOuverte(false);
-    toast(`Correction enregistrée : ${c.modele} → ${c.nouveauStock} pièce${c.nouveauStock > 1 ? "s" : ""}`);
+    toast(`Correction enregistrée : ${c.modele} → ${c.nouveauStock} pièce${c.nouveauStock > 1 ? "s" : ""} (démo)`);
   }
 
   // Filtre « un seul produit » (lien depuis la fiche produit). Un id inconnu est ignoré.
@@ -155,15 +156,16 @@ export default function StockPage({
     })),
   );
 
-  /* ---------- Chiffres clés ---------- */
-  const nbRupture = lignes.filter((l) => l.etat === "rupture").length;
-  const nbFaible = lignes.filter((l) => l.etat === "faible").length;
-  const totalPieces = lignes.reduce((somme, l) => somme + l.stock, 0);
-
   /* ---------- Filtrage ---------- */
   // 1. D'abord le filtre « un seul produit » (s'il y en a un)
   const lignesDuProduit = produitFiltre ? lignes.filter((l) => l.produit.id === produitFiltre.id) : lignes;
   const mouvementsDuProduit = produitFiltre ? mouvements.filter((m) => m.produitId === produitFiltre.id) : mouvements;
+
+  /* ---------- Chiffres clés ---------- */
+  // Calculés sur les lignes du produit filtré (ou sur tout le stock s'il n'y a pas de filtre)
+  const nbRupture = lignesDuProduit.filter((l) => l.etat === "rupture").length;
+  const nbFaible = lignesDuProduit.filter((l) => l.etat === "faible").length;
+  const totalPieces = lignesDuProduit.reduce((somme, l) => somme + l.stock, 0);
 
   // 2. Puis les filtres de chaque onglet
   const lignesFiltrees = lignesDuProduit
@@ -308,10 +310,15 @@ export default function StockPage({
 
       {/* ----- Chiffres clés ----- */}
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Modèles suivis" value={lignes.length} icon="archive" trend={`${produits.length} produits`} />
+        <StatCard
+          label="Modèles suivis"
+          value={lignesDuProduit.length}
+          icon="archive"
+          trend={produitFiltre ? produitFiltre.nom : `${produits.length} produits`}
+        />
         <StatCard label="En rupture" value={nbRupture} icon="alert" accent="terracotta" trend="à commander en priorité" />
         <StatCard label="Stock faible" value={nbFaible} icon="alert" accent="gold" trend="au seuil d'alerte ou en dessous" />
-        <StatCard label="Pièces en stock" value={totalPieces} icon="layers" accent="sky" trend="tous modèles confondus" />
+        <StatCard label="Pièces en stock" value={totalPieces} icon="layers" accent="sky" trend={produitFiltre ? "de ce produit" : "tous modèles confondus"} />
       </div>
 
       {/* ----- Bandeau du filtre « un seul produit » ----- */}

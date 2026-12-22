@@ -42,12 +42,12 @@ export default function ListeEditable({
     }
     setElements([...elements, nom]);
     setNouveau("");
-    toast(`« ${nom} » ajouté`);
+    toast(`« ${nom} » ajouté (démo)`);
   }
 
   function supprimer(nom: string) {
     setElements(elements.filter((el) => el !== nom));
-    toast(`« ${nom} » supprimé`);
+    toast(`« ${nom} » supprimé (démo)`);
   }
 
   return (

@@ -6,6 +6,7 @@ import Icon from "@/components/ui/Icon";
 import Modal from "@/components/ui/Modal";
 import { cn } from "@/lib/cn";
 import { infoStockDesignation } from "@/lib/stock";
+import { MAINTENANT } from "@/mocks/maintenant";
 import type { DevisPanier, MouvementStock, Produit } from "@/types";
 
 /*
@@ -30,6 +31,8 @@ export default function LivraisonStock({
   const lignes = demande.lignes.map((l) => {
     const info = infoStockDesignation(produits, l.produit);
     const stock = info?.type === "stock" ? info.stock : null;
+    // Nom d'un produit qui a plusieurs modèles : on ne sait pas lequel sortir du stock
+    const modeleAPreciser = info?.type === "choisir";
     // Produit du catalogue qui contient ce modèle (pour le lien vers sa fiche dans le mouvement)
     const produit = produits.find((p) => p.nom === l.produit || p.modeles.some((m) => m.nom === l.produit));
     return {
@@ -38,10 +41,14 @@ export default function LivraisonStock({
       stock,
       produitId: produit?.id ?? "",
       insuffisant: stock !== null && l.quantite > stock,
+      modeleAPreciser,
     };
   });
 
-  const bloque = lignes.some((l) => l.insuffisant);
+  // Livraison bloquée : stock insuffisant, ou modèle à préciser
+  const stockInsuffisant = lignes.some((l) => l.insuffisant);
+  const modeleManquant = lignes.some((l) => l.modeleAPreciser);
+  const bloque = stockInsuffisant || modeleManquant;
 
   function confirmer() {
     // Un mouvement « sortie » (quantité négative) par modèle connu du stock
@@ -49,7 +56,7 @@ export default function LivraisonStock({
       .filter((l) => l.stock !== null)
       .map((l, i) => ({
         id: `sortie-${Date.now()}-${i}`,
-        date: new Date().toISOString(),
+        date: MAINTENANT.toISOString(), // date « du jour » de la démo (29/11), comme les autres données
         produitId: l.produitId,
         modele: l.modele,
         type: "sortie",
@@ -88,7 +95,14 @@ export default function LivraisonStock({
         </thead>
         <tbody>
           {lignes.map((l) => (
-            <tr key={l.modele} className={cn("border-b border-(--line)", l.insuffisant && "bg-(--danger-bg)")}>
+            <tr
+              key={l.modele}
+              className={cn(
+                "border-b border-(--line)",
+                l.insuffisant && "bg-(--danger-bg)",
+                l.modeleAPreciser && "bg-(--warning-bg)",
+              )}
+            >
               <td className="py-2.5 pr-2">
                 <p className="font-medium text-(--ink)">{l.modele}</p>
                 {l.insuffisant && (
@@ -99,7 +113,9 @@ export default function LivraisonStock({
               </td>
               <td className="px-2 py-2.5 text-right">{l.quantite}</td>
               <td className="py-2.5 pl-2 text-right whitespace-nowrap">
-                {l.stock === null ? (
+                {l.modeleAPreciser ? (
+                  <span className="text-xs font-semibold text-(--gold-deep)">Modèle à préciser</span>
+                ) : l.stock === null ? (
                   <span className="text-xs text-(--slate)">hors catalogue</span>
                 ) : (
                   // Stock avant → après la livraison (en rouge s'il deviendrait négatif)
@@ -113,8 +129,19 @@ export default function LivraisonStock({
         </tbody>
       </table>
 
-      {/* Livraison impossible : on explique quoi faire */}
-      {bloque && (
+      {/* Modèle à préciser : on explique quoi faire */}
+      {modeleManquant && (
+        <div className="mt-4 flex gap-2 rounded-xl bg-(--warning-bg) p-3 text-sm text-(--gold-deep)">
+          <Icon name="alert" size={16} className="mt-0.5 shrink-0" />
+          <p>
+            Livraison impossible : un produit du panier n&apos;a pas de modèle précis (puissance), on ne sait donc
+            pas quelles pièces sortir du stock. Vérifiez le modèle exact avec le client.
+          </p>
+        </div>
+      )}
+
+      {/* Stock insuffisant : on explique quoi faire */}
+      {stockInsuffisant && (
         <div className="mt-4 flex gap-2 rounded-xl bg-(--danger-bg) p-3 text-sm text-(--terracotta)">
           <Icon name="alert" size={16} className="mt-0.5 shrink-0" />
           <p>

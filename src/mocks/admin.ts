@@ -48,7 +48,7 @@ export const notifications: AdminNotification[] = [
     id: "n-3",
     type: "devis",
     titre: "Demande de devis (panier)",
-    description: "8 × JONSOL 550 W, 1 × Huawei SUN2000",
+    description: "8 × JONSOL 550 Wc, 1 × Huawei SUN2000 (4 kW)",
     date: "2026-11-28T17:05:00+01:00",
     lue: false,
     href: "/devis-panier/6",
