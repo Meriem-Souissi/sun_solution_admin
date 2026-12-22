@@ -46,6 +46,16 @@ export default function ProjetForm({ projetInitial }: { projetInitial?: Projet }
   const [erreurs, setErreurs] = useState<Record<string, string>>({});
   const [confirmerSuppression, setConfirmerSuppression] = useState(false);
   const [recadrer, setRecadrer] = useState(false); // fenêtre de recadrage ouverte ?
+  // Photo d'origine (avant tout recadrage) : on recadre toujours à partir d'elle,
+  // pour pouvoir revenir en arrière et ne pas perdre en qualité. "" = photo du projet.
+  const [photoOriginale, setPhotoOriginale] = useState("");
+
+  // Nouvelle photo déposée (ou retirée) : elle devient la photo d'origine
+  function changerPhoto(fichiers: LocalFile[]) {
+    if (photoOriginale && photoOriginale !== fichiers[0]?.url) URL.revokeObjectURL(photoOriginale);
+    setNouvelleImage(fichiers);
+    setPhotoOriginale(fichiers[0]?.url ?? "");
+  }
 
   // Modifie un seul champ (ex. : modifier("gouvernorat", "Sfax"))
   function modifier<K extends keyof Projet>(champ: K, valeur: Projet[K]) {
@@ -158,7 +168,7 @@ export default function ProjetForm({ projetInitial }: { projetInitial?: Projet }
                 <FileDropzone
                   accept="image/*"
                   value={nouvelleImage}
-                  onChange={setNouvelleImage}
+                  onChange={changerPhoto}
                   label={projet.image ? "Remplacer la photo" : "Déposer une photo"}
                   hint="JPG ou PNG"
                 />
@@ -248,13 +258,17 @@ export default function ProjetForm({ projetInitial }: { projetInitial?: Projet }
         </div>
       </div>
 
-      {/* Fenêtre de recadrage : l'image recadrée remplace la photo déposée */}
+      {/* Fenêtre de recadrage : on part TOUJOURS de la photo d'origine,
+          l'image recadrée remplace seulement l'aperçu */}
       {recadrer && (
         <RecadrageImage
-          imageUrl={image}
+          imageUrl={photoOriginale || projet.image}
           onClose={() => setRecadrer(false)}
           onApply={(imageRecadree) => {
-            nouvelleImage.forEach((f) => URL.revokeObjectURL(f.url)); // libère l'ancienne image
+            // Libère l'ancien recadrage, mais jamais la photo d'origine
+            nouvelleImage.forEach((f) => {
+              if (f.url !== photoOriginale) URL.revokeObjectURL(f.url);
+            });
             setNouvelleImage([imageRecadree]);
             setRecadrer(false);
             toast("Photo recadrée");

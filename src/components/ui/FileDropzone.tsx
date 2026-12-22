@@ -25,6 +25,21 @@ function toLocal(file: File): LocalFile {
   };
 }
 
+/**
+ * Le fichier correspond-il au type attendu (`accept`) ?
+ * Le bouton « parcourir » filtre déjà les fichiers, mais pas le glisser-déposer :
+ * on refait donc la vérification ici.
+ * Formats gérés : "image/*", "application/pdf", ".pdf" (séparés par des virgules).
+ */
+function fichierAccepte(file: File, accept: string) {
+  return accept.split(",").some((type) => {
+    const t = type.trim().toLowerCase();
+    if (t.startsWith(".")) return file.name.toLowerCase().endsWith(t); // extension
+    if (t.endsWith("/*")) return file.type.startsWith(t.slice(0, -1)); // ex. "image/"
+    return file.type === t; // type exact
+  });
+}
+
 function formatSize(bytes: number) {
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} Ko`;
   return `${(bytes / 1024 / 1024).toFixed(1)} Mo`;
@@ -51,10 +66,22 @@ export default function FileDropzone({
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
+  const [refus, setRefus] = useState(""); // message si un fichier a le mauvais format
 
   function add(list: FileList | null) {
     if (!list || list.length === 0) return;
-    const added = Array.from(list).map(toLocal);
+    // On garde seulement les fichiers du bon type
+    const fichiers = Array.from(list);
+    const valides = fichiers.filter((f) => fichierAccepte(f, accept));
+    setRefus(
+      valides.length < fichiers.length
+        ? accept.includes("pdf")
+          ? "Format refusé : déposez un fichier PDF."
+          : "Format refusé : déposez une image (JPG, PNG…)."
+        : "",
+    );
+    if (valides.length === 0) return;
+    const added = valides.map(toLocal);
     if (multiple) {
       onChange([...value, ...added]);
     } else {
@@ -99,6 +126,12 @@ export default function FileDropzone({
         <span className="text-sm font-semibold text-(--ink)">{label}</span>
         {hint && <span className="text-xs text-(--slate)">{hint}</span>}
       </button>
+      {refus && (
+        <p role="alert" className="flex items-center gap-1 text-xs text-(--terracotta)">
+          <Icon name="alert" size={13} />
+          {refus}
+        </p>
+      )}
       <input
         ref={inputRef}
         type="file"

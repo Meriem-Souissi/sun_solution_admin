@@ -81,6 +81,8 @@ export default function ProduitForm({
   const [nouvelleFiche, setNouvelleFiche] = useState<LocalFile[]>([]);
   const [erreurs, setErreurs] = useState<Record<string, string>>({});
   const [confirmerSuppression, setConfirmerSuppression] = useState(false);
+  // Modèle en attente de confirmation avant d'être retiré (null = aucune fenêtre)
+  const [modeleARetirer, setModeleARetirer] = useState<ModeleForm | null>(null);
 
   // Modifie un seul champ du produit (ex. : modifier("nom", "JONSOL 600 Wc"))
   function modifier<K extends keyof Produit>(champ: K, valeur: Produit[K]) {
@@ -106,10 +108,17 @@ export default function ProduitForm({
 
   /* ---------- Modèles (nom + puissance + stock) ---------- */
   function ajouterModele() {
+    // Premier modèle d'un produit qui avait un stock unique :
+    // ce stock est reporté sur le modèle (sinon il disparaîtrait)
+    const stockReporte = modeles.length === 0 ? produit.stock : 0;
     setModeles([
       ...modeles,
-      { cle: prochaineCle++, nom: "", puissance: 0, stock: 0 },
+      { cle: prochaineCle++, nom: "", puissance: 0, stock: stockReporte },
     ]);
+    if (stockReporte > 0) {
+      modifier("stock", 0);
+      toast(`Le stock du produit (${stockReporte} pièce${stockReporte > 1 ? "s" : ""}) a été reporté sur ce modèle`);
+    }
   }
   function modifierModele(
     cle: number,
@@ -123,6 +132,11 @@ export default function ProduitForm({
   function retirerModele(cle: number) {
     setModeles(modeles.filter((m) => m.cle !== cle));
   }
+  // Clic sur la corbeille : confirmation seulement si le modèle a encore du stock
+  function demanderRetraitModele(m: ModeleForm) {
+    if (m.stock > 0) setModeleARetirer(m);
+    else retirerModele(m.cle);
+  }
 
   /* ---------- Enregistrement ---------- */
   function enregistrer() {
@@ -135,6 +149,25 @@ export default function ProduitForm({
     if (!produit.marque) nouvellesErreurs.marque = "Choisissez une marque.";
     if (!produit.image && nouvelleImage.length === 0)
       nouvellesErreurs.image = "Ajoutez une image du produit.";
+
+    // Vérification des modèles : nom rempli, puissance > 0, pas de doublon
+    const nomsVus: string[] = [];
+    for (const m of modeles) {
+      const nom = m.nom.trim().toLowerCase();
+      if (!nom) {
+        nouvellesErreurs.modeles = "Chaque modèle doit avoir un nom.";
+        break;
+      }
+      if (m.puissance <= 0) {
+        nouvellesErreurs.modeles = `Indiquez la puissance du modèle « ${m.nom.trim()} ».`;
+        break;
+      }
+      if (nomsVus.includes(nom)) {
+        nouvellesErreurs.modeles = `Le modèle « ${m.nom.trim()} » est en double.`;
+        break;
+      }
+      nomsVus.push(nom);
+    }
     setErreurs(nouvellesErreurs);
 
     if (Object.keys(nouvellesErreurs).length > 0) {
@@ -419,11 +452,19 @@ export default function ProduitForm({
                         icon="trash"
                         label="Retirer le modèle"
                         danger
-                        onClick={() => retirerModele(m.cle)}
+                        onClick={() => demanderRetraitModele(m)}
                       />
                     </div>
                   ))}
                 </div>
+              )}
+
+              {/* Erreur sur les modèles (nom vide, puissance 0, doublon) */}
+              {erreurs.modeles && (
+                <p role="alert" className="flex items-center gap-1.5 text-xs font-medium text-(--terracotta)">
+                  <Icon name="alert" size={13} />
+                  {erreurs.modeles}
+                </p>
               )}
 
               <Button
@@ -613,6 +654,23 @@ export default function ProduitForm({
         title="Supprimer ce produit ?"
         message={`« ${produit.nom} » sera retiré du catalogue et de la page Équipements du site.`}
         confirmLabel="Supprimer"
+        danger
+      />
+
+      {/* Confirmation avant de retirer un modèle qui a encore du stock */}
+      <ConfirmDialog
+        open={modeleARetirer !== null}
+        onClose={() => setModeleARetirer(null)}
+        onConfirm={() => {
+          if (modeleARetirer) retirerModele(modeleARetirer.cle);
+        }}
+        title="Retirer ce modèle ?"
+        message={
+          modeleARetirer
+            ? `« ${modeleARetirer.nom || "Modèle sans nom"} » a encore ${modeleARetirer.stock} pièce${modeleARetirer.stock > 1 ? "s" : ""} en stock. Ce stock sera perdu.`
+            : ""
+        }
+        confirmLabel="Retirer le modèle"
         danger
       />
     </>

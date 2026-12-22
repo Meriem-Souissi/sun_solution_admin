@@ -17,6 +17,7 @@ export default function NumberInput({
   value,
   onChange,
   decimales = 0,
+  max,
   placeholder = "0",
   className,
   ...props
@@ -24,6 +25,7 @@ export default function NumberInput({
   value: number;
   onChange: (valeur: number) => void;
   decimales?: number; // nombre de chiffres autorisés après la virgule (0 = entier)
+  max?: number; // valeur maximale (ex. 100 pour un pourcentage) : au-delà, la frappe est ignorée
   placeholder?: string;
   className?: string; // style complet du champ (ex. : "input-class")
   id?: string; // pour relier le champ à son <label htmlFor>
@@ -41,9 +43,13 @@ export default function NumberInput({
     // Caractère interdit (lettre, deuxième virgule…) : on ignore la frappe
     if (!format.test(saisie)) return;
 
-    setTexte(saisie);
     // Conversion en nombre : « 250,5 » → 250.5 ; champ vide → 0
-    onChange(Number(saisie.replace(",", ".")) || 0);
+    const nombre = Number(saisie.replace(",", ".")) || 0;
+    // Au-delà du maximum : on ignore la frappe (ex. « 150 » refusé, le champ garde « 15 »)
+    if (max !== undefined && nombre > max) return;
+
+    setTexte(saisie);
+    onChange(nombre);
   }
 
   return (

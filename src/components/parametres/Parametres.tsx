@@ -21,6 +21,10 @@ import { projets } from "@/mocks/projets";
 
 // Chiffres calculés à partir des projets PUBLIÉS (même calcul que la page Projets)
 const projetsPublies = projets.filter((p) => p.statut === "publie");
+
+// Lien Google Maps valide : https://www.google.com/maps/…, https://maps.app.goo.gl/…,
+// https://goo.gl/maps/… ou https://maps.google.com/…
+const MAPS_REGEX = /^https:\/\/(www\.google\.[a-z.]+\/maps|maps\.google\.[a-z.]+|maps\.app\.goo\.gl|goo\.gl\/maps)\//i;
 const INSTALLATIONS_AUTO = projetsPublies.length;
 const PUISSANCE_AUTO = projetsPublies.reduce((somme, p) => somme + p.puissanceKwc, 0);
 
@@ -43,6 +47,9 @@ export default function Parametres() {
     if (!EMAIL_REGEX.test(entreprise.email)) erreurs.email = "Adresse e-mail invalide.";
     if (!entreprise.telephone.trim()) erreurs.telephone = "Le téléphone est obligatoire.";
     if (!entreprise.adresse.trim()) erreurs.adresse = "L'adresse est obligatoire.";
+    // Le lien est facultatif, mais s'il est rempli il doit être un vrai lien Google Maps
+    if (entreprise.lienMaps.trim() && !MAPS_REGEX.test(entreprise.lienMaps.trim()))
+      erreurs.lienMaps = "Lien invalide : copiez le lien « Partager » de Google Maps (il commence par https://).";
     setErreursEntreprise(erreurs);
 
     if (Object.keys(erreurs).length > 0) {
@@ -137,15 +144,23 @@ export default function Parametres() {
                 invalid={!!erreursEntreprise.adresse}
               />
             </Field>
-            <Field label="Lien Google Maps" htmlFor="maps" hint="Lien du bouton « Voir sur la carte »." className="md:col-span-2">
+            <Field
+              label="Lien Google Maps"
+              htmlFor="maps"
+              hint="Lien du bouton « Voir sur la carte »."
+              error={erreursEntreprise.lienMaps}
+              className="md:col-span-2"
+            >
               <div className="flex gap-2">
                 <Input
                   id="maps"
                   type="url"
                   value={entreprise.lienMaps}
                   onChange={(e) => setEntreprise({ ...entreprise, lienMaps: e.target.value })}
+                  invalid={!!erreursEntreprise.lienMaps}
                 />
-                {entreprise.lienMaps && (
+                {/* « Tester » seulement si le lien est valide (sinon il mènerait à une page d'erreur) */}
+                {MAPS_REGEX.test(entreprise.lienMaps.trim()) && (
                   <Button href={entreprise.lienMaps} externe variant="secondary" icon="external-link" className="shrink-0">
                     Tester
                   </Button>
@@ -234,7 +249,8 @@ export default function Parametres() {
                 <NumberInput
                   id="satisfaits"
                   value={chiffres.clientsSatisfaits}
-                  onChange={(n) => setChiffres({ ...chiffres, clientsSatisfaits: Math.min(n, 100) })}
+                  onChange={(n) => setChiffres({ ...chiffres, clientsSatisfaits: n })}
+                  max={100} // un pourcentage ne dépasse pas 100
                   className="input-class"
                 />
               </Field>

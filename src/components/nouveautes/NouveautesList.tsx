@@ -139,7 +139,8 @@ export default function NouveautesList({ nouveautesInitiales }: { nouveautesInit
 
                 <div className="min-w-0 flex-1">
                   <div className="mb-1 flex flex-wrap items-center gap-2">
-                    <Badge tone="gold">{n.badge}</Badge>
+                    {/* Pas de pastille vide quand la nouveauté n'a pas de badge */}
+                    {n.badge && <Badge tone="gold">{n.badge}</Badge>}
                     <StatusBadge statut={PUBLICATION_STATUTS[n.statut]} />
                   </div>
                   <Link href={`/nouveautes/${n.id}`} className="line-clamp-1 text-sm font-semibold text-(--ink) hover:text-(--forest)">
