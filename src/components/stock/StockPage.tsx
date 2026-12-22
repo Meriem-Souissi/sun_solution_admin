@@ -49,10 +49,12 @@ export default function StockPage({
   produitsInitiaux,
   mouvementsInitiaux,
   devis,
+  produitIdInitial,
 }: {
   produitsInitiaux: Produit[];
   mouvementsInitiaux: MouvementStock[];
   devis: DevisPanier[];
+  produitIdInitial?: string; // vient de l'adresse /stock?produit=… (lien de la fiche produit)
 }) {
   const toast = useToast();
   // Copies locales : une réception modifie le stock et ajoute un mouvement (perdus au rechargement)
@@ -123,6 +125,16 @@ export default function StockPage({
     toast(`Correction enregistrée : ${c.modele} → ${c.nouveauStock} pièce${c.nouveauStock > 1 ? "s" : ""}`);
   }
 
+  // Filtre « un seul produit » (lien depuis la fiche produit). Un id inconnu est ignoré.
+  const [produitFiltreId, setProduitFiltreId] = useState(produitIdInitial ?? "");
+  const produitFiltre = produits.find((p) => p.id === produitFiltreId);
+
+  // Retirer le filtre : on nettoie aussi l'adresse, pour qu'un rechargement affiche tout le stock
+  function voirToutLeStock() {
+    setProduitFiltreId("");
+    window.history.replaceState(null, "", "/stock");
+  }
+
   // Filtres de l'onglet « État du stock »
   const [recherche, setRecherche] = useState("");
   const [categorie, setCategorie] = useState("");
@@ -149,7 +161,12 @@ export default function StockPage({
   const totalPieces = lignes.reduce((somme, l) => somme + l.stock, 0);
 
   /* ---------- Filtrage ---------- */
-  const lignesFiltrees = lignes
+  // 1. D'abord le filtre « un seul produit » (s'il y en a un)
+  const lignesDuProduit = produitFiltre ? lignes.filter((l) => l.produit.id === produitFiltre.id) : lignes;
+  const mouvementsDuProduit = produitFiltre ? mouvements.filter((m) => m.produitId === produitFiltre.id) : mouvements;
+
+  // 2. Puis les filtres de chaque onglet
+  const lignesFiltrees = lignesDuProduit
     .filter((l) => {
       // Recherche : modèle, produit, catégorie, marque (sans accents ni majuscules)
       if (!correspond([l.modele, l.produit.nom, l.produit.categorie, l.produit.marque], recherche)) return false;
@@ -160,10 +177,13 @@ export default function StockPage({
     // Les alertes en premier : rupture, puis stock faible, puis en stock
     .sort((a, b) => ETATS_MODELE.indexOf(b.etat) - ETATS_MODELE.indexOf(a.etat));
 
-  const mouvementsFiltres = mouvements
+  const mouvementsFiltres = mouvementsDuProduit
     .filter((m) => {
-      // Recherche : modèle, référence (BL-…, DP-…), motif (fournisseur, client…)
-      if (!correspond([m.modele, m.reference ?? "", m.motif ?? ""], rechercheMvt)) return false;
+      // Le produit du mouvement (pour chercher aussi par nom de produit et catégorie)
+      const produit = produits.find((p) => p.id === m.produitId);
+      // Recherche : modèle, produit, catégorie, référence (BL-…, DP-…), motif (fournisseur, client…)
+      const champs = [m.modele, produit?.nom ?? "", produit?.categorie ?? "", m.reference ?? "", m.motif ?? ""];
+      if (!correspond(champs, rechercheMvt)) return false;
       if (filtreType && m.type !== filtreType) return false;
       return true;
     })
@@ -245,8 +265,8 @@ export default function StockPage({
   ];
 
   const onglets = [
-    { id: "etat" as const, label: "État du stock", nombre: lignes.length },
-    { id: "mouvements" as const, label: "Mouvements", nombre: mouvements.length },
+    { id: "etat" as const, label: "État du stock", nombre: lignesDuProduit.length },
+    { id: "mouvements" as const, label: "Mouvements", nombre: mouvementsDuProduit.length },
   ];
 
   return (
@@ -293,6 +313,22 @@ export default function StockPage({
         <StatCard label="Stock faible" value={nbFaible} icon="alert" accent="gold" trend="sous le seuil d'alerte" />
         <StatCard label="Pièces en stock" value={totalPieces} icon="layers" accent="sky" trend="tous modèles confondus" />
       </div>
+
+      {/* ----- Bandeau du filtre « un seul produit » ----- */}
+      {produitFiltre && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-(--line) bg-(--sage) px-4 py-3 text-sm">
+          <p className="text-(--ink)">
+            Stock et historique de{" "}
+            <Link href={`/equipements/${produitFiltre.id}`} className="font-semibold text-(--forest) hover:underline">
+              {produitFiltre.nom}
+            </Link>{" "}
+            uniquement
+          </p>
+          <Button variant="secondary" size="sm" icon="x" onClick={voirToutLeStock}>
+            Voir tout le stock
+          </Button>
+        </div>
+      )}
 
       <Card className="overflow-hidden">
         {/* ----- Onglets ----- */}
@@ -374,7 +410,7 @@ export default function StockPage({
             {/* ----- Filtres : mouvements ----- */}
             <div className="grid gap-3 border-b border-(--line) p-4 md:grid-cols-2">
               <SearchInput
-                placeholder="Modèle, référence (BL, DP), fournisseur, client…"
+                placeholder="Modèle, produit, catégorie, référence, client…"
                 value={rechercheMvt}
                 onChange={(e) => setRechercheMvt(e.target.value)}
               />
