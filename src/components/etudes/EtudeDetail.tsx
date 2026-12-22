@@ -235,7 +235,8 @@ export default function EtudeDetail({ etude }: { etude: Etude }) {
             <CardBody>
               <DevisEditor
                 lignesInitiales={etude.devis}
-                numero={etude.reference.replace("ET", "DV")}
+                // « DV- » + référence de l'étude : DV-ET-2026-006 (jamais le même qu'un devis panier)
+                numero={`DV-${etude.reference}`}
                 client={{
                   nom: etude.nom,
                   adresse: etude.adresse,

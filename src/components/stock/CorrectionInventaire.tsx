@@ -59,6 +59,13 @@ export default function CorrectionInventaire({
   // Écart signé : +quantité pour ajouter, −quantité pour retirer
   const ecart = sens === "retirer" ? -quantite : quantite;
 
+  // On retire plus de pièces qu'il n'y en a : le stock deviendrait négatif
+  const tropRetire = sens === "retirer" && stockActuel !== undefined && quantite > stockActuel;
+  const messageTropRetire =
+    stockActuel === 0
+      ? "Impossible : il n'y a aucune pièce en stock."
+      : `Impossible : il n'y a que ${stockActuel} pièce${(stockActuel ?? 0) > 1 ? "s" : ""} en stock.`;
+
   // Efface le message d'erreur d'un champ dès qu'on le corrige
   function effacerErreur(champ: string) {
     setErreurs({ ...erreurs, [champ]: "" });
@@ -85,8 +92,7 @@ export default function CorrectionInventaire({
     if (!sens) nouvellesErreurs.sens = "Choisissez Ajouter ou Retirer.";
     if (quantite <= 0) nouvellesErreurs.quantite = "Indiquez le nombre de pièces.";
     // Le stock ne peut pas devenir négatif
-    else if (sens === "retirer" && stockActuel !== undefined && quantite > stockActuel)
-      nouvellesErreurs.quantite = `Impossible : il n'y a que ${stockActuel} pièce${stockActuel > 1 ? "s" : ""} en stock.`;
+    else if (tropRetire) nouvellesErreurs.quantite = messageTropRetire;
     if (!motif) nouvellesErreurs.motif = "Choisissez un motif.";
     setErreurs(nouvellesErreurs);
     if (Object.keys(nouvellesErreurs).length > 0 || stockActuel === undefined) return;
@@ -158,7 +164,13 @@ export default function CorrectionInventaire({
         </Field>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Quantité (pièces)" htmlFor="correction-quantite" required error={erreurs.quantite}>
+          {/* Le message « trop retiré » s'affiche dès la saisie, sans attendre Valider */}
+          <Field
+            label="Quantité (pièces)"
+            htmlFor="correction-quantite"
+            required
+            error={tropRetire ? messageTropRetire : erreurs.quantite}
+          >
             <NumberInput
               id="correction-quantite"
               value={quantite}
@@ -186,7 +198,8 @@ export default function CorrectionInventaire({
         </div>
 
         {/* Aperçu : stock avant → après (rouge si on retire, vert si on ajoute) */}
-        {sens && quantite > 0 && stockActuel !== undefined && !erreurs.quantite && (
+        {/* Pas d'aperçu si le stock deviendrait négatif (le message rouge s'affiche à la place) */}
+        {sens && quantite > 0 && stockActuel !== undefined && !tropRetire && !erreurs.quantite && (
           <p className="-mt-2 text-xs text-(--slate)">
             Stock : {stockActuel} → {stockActuel + ecart} pièce{stockActuel + ecart > 1 ? "s" : ""}{" "}
             <span className={cn("font-bold", ecart > 0 ? "text-(--success)" : "text-(--terracotta)")}>

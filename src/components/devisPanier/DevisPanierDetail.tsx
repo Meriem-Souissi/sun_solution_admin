@@ -144,7 +144,8 @@ export default function DevisPanierDetail({ demande }: { demande: DevisPanier })
             <CardBody>
               <DevisEditor
                 lignesInitiales={lignesDevis}
-                numero={demande.reference.replace("DP", "DV")}
+                // « DV- » + référence de la demande : DV-DP-2026-006 (jamais le même qu'une étude)
+                numero={`DV-${demande.reference}`}
                 client={{ nom: demande.nom, adresse: demande.adresse, telephone: demande.telephone, email: demande.email }}
               />
             </CardBody>
