@@ -157,6 +157,7 @@ export default function DevisEditor({
                       <td className="py-2 pr-2">
                         <input
                           list="suggestions-devis"
+                          aria-label="Désignation"
                           value={l.designation}
                           onChange={(e) =>
                             modifierLigne(l.id, "designation", e.target.value)

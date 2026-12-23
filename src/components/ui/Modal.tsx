@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import Button from "./Button";
 import Icon from "./Icon";
@@ -22,10 +22,44 @@ export default function Modal({
   footer?: ReactNode;
   size?: "sm" | "md" | "lg";
 }) {
-  // Fermeture avec la touche Échap + blocage du défilement de la page
+  const panneauRef = useRef<HTMLDivElement>(null);
+
+  // Accessibilité clavier : à l'ouverture, le curseur va dans la fenêtre
+  // (1er champ s'il y en a un, sinon la fenêtre elle-même) ; à la fermeture,
+  // il revient sur le bouton qui l'avait ouverte.
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const avant = document.activeElement as HTMLElement | null;
+    const premierChamp = panneauRef.current?.querySelector<HTMLElement>("input, select, textarea");
+    (premierChamp ?? panneauRef.current)?.focus();
+    return () => avant?.focus();
+  }, [open]);
+
+  // Fermeture avec la touche Échap + Tab qui reste dans la fenêtre + blocage du défilement de la page
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      if (e.key !== "Tab" || !panneauRef.current) return;
+      // Liste des éléments atteignables au clavier dans la fenêtre
+      const elements = [
+        ...panneauRef.current.querySelectorAll<HTMLElement>(
+          "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])",
+        ),
+      ];
+      if (elements.length === 0) return;
+      const premier = elements[0];
+      const dernier = elements[elements.length - 1];
+      const actif = document.activeElement;
+      // Au bout de la liste, on repart de l'autre côté (au lieu de sortir de la fenêtre)
+      if (e.shiftKey && (actif === premier || actif === panneauRef.current)) {
+        e.preventDefault();
+        dernier.focus();
+      } else if (!e.shiftKey && actif === dernier) {
+        e.preventDefault();
+        premier.focus();
+      }
+    };
     document.addEventListener("keydown", onKey);
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -46,11 +80,13 @@ export default function Modal({
         onClick={onClose}
       />
       <div
+        ref={panneauRef}
+        tabIndex={-1} // pour pouvoir recevoir le focus à l'ouverture
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"
         className={cn(
-          "animate-step-in relative w-full rounded-2xl bg-white shadow-2xl",
+          "animate-step-in relative w-full rounded-2xl bg-white shadow-2xl outline-none",
           widths[size],
         )}
       >

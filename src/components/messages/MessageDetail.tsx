@@ -143,6 +143,7 @@ export default function MessageDetail({ message }: { message: Message }) {
 
               <Textarea
                 rows={8}
+                aria-label="Votre réponse"
                 placeholder="Écrivez votre réponse ou choisissez un modèle…"
                 value={texte}
                 onChange={(e) => setTexte(e.target.value)}

@@ -134,7 +134,14 @@ export function SearchInput({
         size={16}
         className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-(--slate)"
       />
-      <input type="search" className="input-class pl-10" {...props} />
+      {/* Nom lu par les lecteurs d'écran (le placeholder seul ne suffit pas) :
+          « Rechercher : Nom, téléphone, e-mail… », sauf si un aria-label est donné */}
+      <input
+        type="search"
+        aria-label={props.placeholder ? `Rechercher : ${props.placeholder}` : "Rechercher"}
+        className="input-class pl-10"
+        {...props}
+      />
     </div>
   );
 }

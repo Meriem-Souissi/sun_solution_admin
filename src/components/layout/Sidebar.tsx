@@ -34,9 +34,11 @@ export default function Sidebar({
 
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-68 print:hidden flex-col bg-(--forest-deep) text-(--cream) transition-transform duration-300",
-          "lg:translate-x-0",
-          open ? "translate-x-0" : "-translate-x-full",
+          "fixed inset-y-0 left-0 z-50 flex w-68 print:hidden flex-col bg-(--forest-deep) text-(--cream) transition-[transform,visibility] duration-300",
+          "lg:visible lg:translate-x-0",
+          // Tiroir fermé (petit écran) : invisible, donc hors d'atteinte de la touche Tab
+          // (« visibility » change à la fin de l'animation, le tiroir glisse donc toujours)
+          open ? "visible translate-x-0" : "invisible -translate-x-full",
         )}
       >
         {/* Logo */}

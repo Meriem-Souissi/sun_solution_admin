@@ -354,6 +354,7 @@ export default function EtudeDetail({ etude }: { etude: Etude }) {
               <div className="space-y-2 print:hidden">
                 <Textarea
                   rows={3}
+                  aria-label="Nouvelle note"
                   placeholder="Ex. : client rappelé, visite confirmée…"
                   value={nouvelleNote}
                   onChange={(e) => setNouvelleNote(e.target.value)}

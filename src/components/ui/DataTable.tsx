@@ -64,6 +64,13 @@ export default function DataTable<T>({
     });
   }
 
+  // Ouvre une ligne (clic ou clavier) : on affiche aussi la barre de progression
+  function ouvrirLigne(row: T) {
+    if (!onRowClick) return;
+    demarrerChargement();
+    onRowClick(row);
+  }
+
   // 2. Découpage en pages
   const pageCount = Math.max(1, Math.ceil(sortedRows.length / pageSize));
   const currentPage = Math.min(page, pageCount); // évite une page vide après un filtre
@@ -122,18 +129,23 @@ export default function DataTable<T>({
             {visibleRows.map((row) => (
               <tr
                 key={rowKey(row)}
-                onClick={
+                onClick={onRowClick ? () => ouvrirLigne(row) : undefined}
+                // Clavier : la ligne est atteignable avec Tab et s'ouvre avec Entrée ou Espace
+                tabIndex={onRowClick ? 0 : undefined}
+                onKeyDown={
                   onRowClick
-                    ? () => {
-                        // Le clic sur une ligne ouvre une autre page : on affiche la barre de progression
-                        demarrerChargement();
-                        onRowClick(row);
+                    ? (e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault(); // Espace ne doit pas faire défiler la page
+                          ouvrirLigne(row);
+                        }
                       }
                     : undefined
                 }
                 className={cn(
                   "border-b border-(--line) last:border-b-0",
-                  onRowClick && "cursor-pointer hover:bg-(--sage)/60",
+                  onRowClick &&
+                    "cursor-pointer hover:bg-(--sage)/60 focus-visible:bg-(--sage)/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--forest)",
                 )}
               >
                 {columns.map((col) => (
