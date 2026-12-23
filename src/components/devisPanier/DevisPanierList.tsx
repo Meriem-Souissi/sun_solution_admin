@@ -15,6 +15,7 @@ import { telechargerCSV } from "@/lib/csv";
 import { formatDate } from "@/lib/format";
 import { correspond } from "@/lib/recherche";
 import { DEVIS_PANIER_STATUTS } from "@/lib/statuts";
+import { mouvementsStock } from "@/mocks/mouvementsStock";
 import type { DevisPanier, DevisPanierStatut } from "@/types";
 
 /* Liste des demandes de devis envoyées depuis le panier du site. */
@@ -39,6 +40,24 @@ function resumeProduits(d: DevisPanier) {
   return d.lignes.map((l) => `${l.quantite} × ${l.produit}`).join(", ");
 }
 
+// N° du bon de livraison d'une commande livrée (enregistré sur ses sorties de stock), ou "" s'il n'y en a pas
+function bonLivraison(d: DevisPanier) {
+  if (d.statut !== "livree") return "";
+  const sortie = mouvementsStock.find((m) => m.type === "sortie" && m.reference === d.reference && m.bonLivraison);
+  return sortie?.bonLivraison ?? "";
+}
+
+// Statut + (pour une commande livrée) n° du bon de livraison juste en dessous
+function StatutEtBon({ d }: { d: DevisPanier }) {
+  const bon = bonLivraison(d);
+  return (
+    <div className="flex flex-col items-end gap-1 md:items-start">
+      <StatusBadge statut={DEVIS_PANIER_STATUTS[d.statut]} />
+      {bon && <span className="font-mono text-[11px] text-(--slate)">BL : {bon}</span>}
+    </div>
+  );
+}
+
 export default function DevisPanierList({
   demandes,
 }: {
@@ -53,8 +72,8 @@ export default function DevisPanierList({
   /* ---------- Filtrage : onglet + recherche ---------- */
   const resultats = demandes.filter((d) => {
     if (onglet !== "toutes" && d.statut !== onglet) return false;
-    // Recherche : nom, téléphone, e-mail (sans tenir compte des accents)
-    return correspond([d.nom, d.telephone, d.email], recherche);
+    // Recherche : nom, téléphone, e-mail, n° du bon de livraison (sans tenir compte des accents)
+    return correspond([d.nom, d.telephone, d.email, bonLivraison(d)], recherche);
   });
 
   function exporter() {
@@ -69,6 +88,7 @@ export default function DevisPanierList({
         "Adresse",
         "Produits",
         "Statut",
+        "Bon de livraison",
       ],
       resultats.map((d) => [
         d.reference,
@@ -79,6 +99,7 @@ export default function DevisPanierList({
         d.adresse,
         resumeProduits(d),
         DEVIS_PANIER_STATUTS[d.statut].label,
+        bonLivraison(d),
       ]),
     );
   }
@@ -134,7 +155,7 @@ export default function DevisPanierList({
       // Tri dans l'ordre du suivi (Nouvelle → Devis envoyé → Confirmée → Livrée → Annulée),
       // grâce à la position du statut dans DEVIS_PANIER_STATUTS
       sortValue: (d) => Object.keys(DEVIS_PANIER_STATUTS).indexOf(d.statut),
-      render: (d) => <StatusBadge statut={DEVIS_PANIER_STATUTS[d.statut]} />,
+      render: (d) => <StatutEtBon d={d} />,
     },
   ];
 
@@ -197,7 +218,7 @@ export default function DevisPanierList({
           </div>
           <SearchInput
             className="xl:w-72"
-            placeholder="Nom, téléphone, e-mail…"
+            placeholder="Nom, téléphone, e-mail, bon de livraison…"
             value={recherche}
             onChange={(e) => setRecherche(e.target.value)}
           />
@@ -225,7 +246,7 @@ export default function DevisPanierList({
                         <span className="font-mono font-semibold text-(--forest)">{d.reference}</span>
                         <span className="text-(--slate)"> · {formatDate(d.dateCreation)}</span>
                       </p>
-                      <StatusBadge statut={DEVIS_PANIER_STATUTS[d.statut]} />
+                      <StatutEtBon d={d} />
                     </div>
                     <p className="font-semibold text-(--ink)">
                       {d.nom} <span className="text-xs font-normal text-(--slate)">· {d.adresse}</span>

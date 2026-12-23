@@ -184,7 +184,7 @@ export default function StockPage({
       // Le produit du mouvement (pour chercher aussi par nom de produit et catégorie)
       const produit = produits.find((p) => p.id === m.produitId);
       // Recherche : modèle, produit, catégorie, référence (BL-…, DP-…), motif (fournisseur, client…)
-      const champs = [m.modele, produit?.nom ?? "", produit?.categorie ?? "", m.reference ?? "", m.motif ?? ""];
+      const champs = [m.modele, produit?.nom ?? "", produit?.categorie ?? "", m.reference ?? "", m.motif ?? "", m.bonLivraison ?? ""];
       if (!correspond(champs, rechercheMvt)) return false;
       if (filtreType && m.type !== filtreType) return false;
       return true;
@@ -528,6 +528,8 @@ function ReferenceMotif({ mouvement, devis }: { mouvement: MouvementStock; devis
         ) : (
           <span className="font-semibold text-(--ink)">{mouvement.reference}</span>
         ))}
+      {/* Sortie : n° du bon de livraison remis au client */}
+      {mouvement.bonLivraison && <p className="text-xs text-(--ink)">Bon de livraison : {mouvement.bonLivraison}</p>}
       {mouvement.motif && <p className="text-xs text-(--slate)">{mouvement.motif}</p>}
     </div>
   );

@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import Button from "@/components/ui/Button";
+import { Field, Input } from "@/components/ui/Field";
 import Icon from "@/components/ui/Icon";
 import Modal from "@/components/ui/Modal";
 import { cn } from "@/lib/cn";
@@ -13,7 +15,8 @@ import type { DevisPanier, MouvementStock, Produit } from "@/types";
   Fenêtre affichée avant de marquer une commande comme « Livrée ».
   - Pour chaque produit du panier : quantité livrée et stock avant → après.
   - Si un modèle n'a pas assez de pièces, on ne peut pas confirmer (le stock ne peut pas devenir négatif).
-  - « Confirmer » renvoie les sorties de stock (un mouvement par modèle) à la page du devis.
+  - Le n° du bon de livraison remis au client est obligatoire.
+  - « Confirmer » renvoie les sorties de stock (un mouvement par modèle) et le bon de livraison à la page du devis.
 */
 
 export default function LivraisonStock({
@@ -25,8 +28,11 @@ export default function LivraisonStock({
   demande: DevisPanier;
   produits: Produit[];
   onClose: () => void;
-  onConfirmer: (sorties: MouvementStock[]) => void;
+  onConfirmer: (sorties: MouvementStock[], bonLivraison: string) => void;
 }) {
+  const [bonLivraison, setBonLivraison] = useState("");
+  const [erreurBon, setErreurBon] = useState("");
+
   // Une ligne par produit du panier, avec son stock actuel (null si le produit n'est pas dans le catalogue)
   const lignes = demande.lignes.map((l) => {
     const info = infoStockDesignation(produits, l.produit);
@@ -51,6 +57,13 @@ export default function LivraisonStock({
   const bloque = stockInsuffisant || modeleManquant;
 
   function confirmer() {
+    // Chaque livraison doit avoir son bon de livraison
+    const bon = bonLivraison.trim();
+    if (!bon) {
+      setErreurBon("Saisissez le n° du bon de livraison.");
+      return;
+    }
+
     // Un mouvement « sortie » (quantité négative) par modèle connu du stock
     const sorties: MouvementStock[] = lignes
       .filter((l) => l.stock !== null)
@@ -63,8 +76,9 @@ export default function LivraisonStock({
         quantite: -l.quantite,
         reference: demande.reference,
         motif: demande.nom,
+        bonLivraison: bon,
       }));
-    onConfirmer(sorties);
+    onConfirmer(sorties, bon);
   }
 
   return (
@@ -128,6 +142,29 @@ export default function LivraisonStock({
           ))}
         </tbody>
       </table>
+
+      {/* N° du bon de livraison remis au client (obligatoire) */}
+      {!bloque && (
+        <Field
+          label="N° du bon de livraison"
+          htmlFor="bon-livraison"
+          required
+          error={erreurBon}
+          hint="Le numéro inscrit sur le bon remis au client. Il apparaîtra dans l'historique du stock."
+          className="mt-4"
+        >
+          <Input
+            id="bon-livraison"
+            value={bonLivraison}
+            onChange={(e) => {
+              setBonLivraison(e.target.value);
+              setErreurBon("");
+            }}
+            invalid={!!erreurBon}
+            placeholder="Ex. : BL-2026-0005"
+          />
+        </Field>
+      )}
 
       {/* Modèle à préciser : on explique quoi faire */}
       {modeleManquant && (

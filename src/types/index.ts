@@ -217,6 +217,7 @@ export type MouvementStock = {
   quantite: number; // positive pour une entrée (+20), négative pour une sortie (−20)
   reference?: string; // bon de livraison fournisseur (BL-…) ou devis client (DP-…)
   motif?: string; // fournisseur, client, raison d'une correction…
+  bonLivraison?: string; // sortie : n° du bon de livraison remis au client
 };
 
 /* ---------------- Paramètres ---------------- */

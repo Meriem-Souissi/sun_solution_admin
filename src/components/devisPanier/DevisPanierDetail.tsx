@@ -57,10 +57,14 @@ export default function DevisPanierDetail({ demande }: { demande: DevisPanier })
     toast(`Statut mis à jour : ${DEVIS_PANIER_STATUTS[suivante.statut].label} (démo)`);
   }
 
-  // Livraison confirmée : statut « Livrée » + sorties de stock
-  function confirmerLivraison(nouvellesSorties: MouvementStock[]) {
+  // N° du bon de livraison (déjà connu pour une commande livrée de la démo)
+  const [bonLivraison, setBonLivraison] = useState(sorties[0]?.bonLivraison ?? "");
+
+  // Livraison confirmée : statut « Livrée » + sorties de stock + bon de livraison
+  function confirmerLivraison(nouvellesSorties: MouvementStock[], bon: string) {
     setStatut("livree");
     setSorties(nouvellesSorties);
+    setBonLivraison(bon);
     setLivraisonOuverte(false);
     const n = nouvellesSorties.length;
     toast(`Commande livrée : ${n} sortie${n > 1 ? "s" : ""} de stock enregistrée${n > 1 ? "s" : ""} (démo)`);
@@ -191,10 +195,13 @@ export default function DevisPanierDetail({ demande }: { demande: DevisPanier })
             </CardBody>
           </Card>
 
-          {/* Sorties de stock : seulement pour une commande livrée */}
-          {statut === "livree" && sorties.length > 0 && (
+          {/* Livraison : bon de livraison + sorties de stock (seulement pour une commande livrée) */}
+          {statut === "livree" && (
             <Card>
-              <CardHeader title="Sorties de stock" description="Produits sortis du stock à la livraison" />
+              <CardHeader
+                title="Livraison"
+                description={bonLivraison ? `Bon de livraison n° ${bonLivraison}` : "Bon de livraison non renseigné"}
+              />
               <ul>
                 {sorties.map((s) => (
                   <li key={s.id} className="flex items-center justify-between gap-3 border-b border-(--line) px-5 py-3 text-sm">

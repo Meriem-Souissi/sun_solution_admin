@@ -3,7 +3,7 @@ import type { MouvementStock } from "@/types";
 /*
   Mouvements de stock fictifs (page Stock).
   - réception : livraison d'un fournisseur (+), avec le n° du bon de livraison (BL-…) ;
-  - sortie    : commande client livrée (−), avec la référence du devis (DP-…) ;
+  - sortie    : commande client livrée (−), avec la référence du devis (DP-…) et le n° du bon de livraison ;
   - correction : écart constaté à l'inventaire (+ ou −), avec le motif.
     Format du motif, comme dans la fenêtre « Correction d'inventaire » : « Motif : précision ».
 */
@@ -48,6 +48,7 @@ export const mouvementsStock: MouvementStock[] = [
     quantite: -20,
     reference: "DP-2026-002",
     motif: "Électricité Générale Mrad",
+    bonLivraison: "BL-2026-0002",
   },
   {
     id: "m-5",
@@ -58,6 +59,7 @@ export const mouvementsStock: MouvementStock[] = [
     quantite: -1,
     reference: "DP-2026-002",
     motif: "Électricité Générale Mrad",
+    bonLivraison: "BL-2026-0002",
   },
   {
     id: "m-6",
