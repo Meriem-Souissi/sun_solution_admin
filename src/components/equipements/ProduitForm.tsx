@@ -58,6 +58,7 @@ type ModeleForm = {
   nom: string;
   puissance: number;
   stock: number;
+  ajoute?: boolean; // true = modèle ajouté dans ce formulaire (pas encore enregistré)
 };
 let prochaineCle = 1;
 
@@ -113,7 +114,7 @@ export default function ProduitForm({
     const stockReporte = modeles.length === 0 ? produit.stock : 0;
     setModeles([
       ...modeles,
-      { cle: prochaineCle++, nom: "", puissance: 0, stock: stockReporte },
+      { cle: prochaineCle++, nom: "", puissance: 0, stock: stockReporte, ajoute: true },
     ]);
     if (stockReporte > 0) {
       modifier("stock", 0);
@@ -425,53 +426,60 @@ export default function ProduitForm({
                   </div>
 
                   {modeles.map((m) => (
-                    <div
-                      key={m.cle}
-                      className="flex flex-wrap items-center gap-2 border-b border-(--line) pb-2 sm:flex-nowrap sm:border-0 sm:pb-0"
-                    >
-                      <div className="w-full sm:w-auto sm:flex-1">
-                        <Input
-                          aria-label="Nom du modèle"
-                          value={m.nom}
-                          onChange={(e) =>
-                            modifierModele(m.cle, "nom", e.target.value)
-                          }
-                          placeholder="Nom du modèle"
+                    <div key={m.cle} className="border-b border-(--line) pb-2 sm:border-0 sm:pb-0">
+                      <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+                        <div className="w-full sm:w-auto sm:flex-1">
+                          <Input
+                            aria-label="Nom du modèle"
+                            value={m.nom}
+                            onChange={(e) =>
+                              modifierModele(m.cle, "nom", e.target.value)
+                            }
+                            placeholder="Nom du modèle"
+                          />
+                        </div>
+                        <div className="flex w-32 shrink-0 items-center gap-1.5">
+                          <NumberInput
+                            aria-label="Puissance"
+                            value={m.puissance}
+                            onChange={(n) =>
+                              modifierModele(m.cle, "puissance", n)
+                            }
+                            decimales={1}
+                            className="input-class"
+                          />
+                          <span className="text-sm text-(--slate)">
+                            {produit.unitePuissance}
+                          </span>
+                        </div>
+                        <div className="flex w-48 shrink-0 items-center gap-2">
+                          <NumberInput
+                            aria-label="Stock"
+                            value={m.stock}
+                            onChange={(n) => modifierModele(m.cle, "stock", n)}
+                            disabled={!estNouveau} // modifiable seulement à la création
+                            className="input-class w-20 disabled:bg-(--cream-2) disabled:text-(--slate)"
+                          />
+                          <PastilleStock
+                            quantite={m.stock}
+                            seuil={produit.seuilAlerte}
+                          />
+                        </div>
+                        <IconButton
+                          icon="trash"
+                          label="Retirer le modèle"
+                          danger
+                          onClick={() => demanderRetraitModele(m)}
                         />
                       </div>
-                      <div className="flex w-32 shrink-0 items-center gap-1.5">
-                        <NumberInput
-                          aria-label="Puissance"
-                          value={m.puissance}
-                          onChange={(n) =>
-                            modifierModele(m.cle, "puissance", n)
-                          }
-                          decimales={1}
-                          className="input-class"
-                        />
-                        <span className="text-sm text-(--slate)">
-                          {produit.unitePuissance}
-                        </span>
-                      </div>
-                      <div className="flex w-48 shrink-0 items-center gap-2">
-                        <NumberInput
-                          aria-label="Stock"
-                          value={m.stock}
-                          onChange={(n) => modifierModele(m.cle, "stock", n)}
-                          disabled={!estNouveau} // modifiable seulement à la création
-                          className="input-class w-20 disabled:bg-(--cream-2) disabled:text-(--slate)"
-                        />
-                        <PastilleStock
-                          quantite={m.stock}
-                          seuil={produit.seuilAlerte}
-                        />
-                      </div>
-                      <IconButton
-                        icon="trash"
-                        label="Retirer le modèle"
-                        danger
-                        onClick={() => demanderRetraitModele(m)}
-                      />
+                      {/* Nouveau modèle d'un produit existant : on explique pourquoi le stock est bloqué à 0 */}
+                      {!estNouveau && m.ajoute && m.stock === 0 && (
+                        <p className="mt-1 flex items-start gap-1.5 text-xs text-(--slate)">
+                          <Icon name="info" size={13} className="mt-0.5 shrink-0" />
+                          Stock à 0 : ajoutez les pièces avec une réception fournisseur (page Stock) après
+                          l&apos;enregistrement.
+                        </p>
+                      )}
                     </div>
                   ))}
                 </div>
