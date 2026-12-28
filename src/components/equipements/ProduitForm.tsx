@@ -14,8 +14,9 @@ import Modal, { ConfirmDialog } from "@/components/ui/Modal";
 import NumberInput from "@/components/ui/NumberInput";
 import PageHeader from "@/components/ui/PageHeader";
 import { useToast } from "@/components/ui/Toast";
-import { supprimerProduit, type ResultatAction } from "@/actions/equipements";
+import { modifierProduit, supprimerProduit, type ResultatAction } from "@/actions/equipements";
 import { ETAT_STOCK, etatStock } from "@/lib/stock";
+import { type DonneesProduit, verifierProduit } from "@/lib/validationProduit";
 import { parametres } from "@/mocks/parametres";
 import { BADGES, CALCULATEUR_LABELS } from "@/mocks/equipements"; // constantes fixes (pas dans la base)
 import type { Calculateur, Produit } from "@/types";
@@ -24,7 +25,8 @@ import type { Calculateur, Produit } from "@/types";
   Formulaire d'un produit, utilisé pour :
   - l'ajout       (/equipements/nouveau)  → pas de `produitInitial`
   - la modification (/equipements/[id])   → `produitInitial` = le produit
-  « Enregistrer » est encore simulé (étape suivante) ; « Supprimer » est enregistré dans la base.
+  Modification et suppression : enregistrées dans la base (Server Actions).
+  Ajout : encore simulé (il sera branché après Cloudinary).
 */
 
 // Valeurs d'un nouveau produit vide
@@ -87,6 +89,7 @@ export default function ProduitForm({
   const [erreurs, setErreurs] = useState<Record<string, string>>({});
   const [confirmerSuppression, setConfirmerSuppression] = useState(false);
   const [suppressionEnCours, setSuppressionEnCours] = useState(false);
+  const [enregistrementEnCours, setEnregistrementEnCours] = useState(false);
   // Modèle qu'on ne peut pas retirer car il a encore du stock (null = aucune fenêtre)
   const [modeleBloque, setModeleBloque] = useState<ModeleForm | null>(null);
 
@@ -184,35 +187,27 @@ export default function ProduitForm({
   }
 
   /* ---------- Enregistrement ---------- */
-  function enregistrer() {
-    // Vérification des champs obligatoires
-    const nouvellesErreurs: Record<string, string> = {};
-    if (!produit.nom.trim())
-      nouvellesErreurs.nom = "Le nom du produit est obligatoire.";
-    if (!produit.categorie)
-      nouvellesErreurs.categorie = "Choisissez une catégorie.";
-    if (!produit.marque) nouvellesErreurs.marque = "Choisissez une marque.";
+  async function enregistrer() {
+    // 1. Données à envoyer au serveur (sans le stock : il ne change que par la page Stock)
+    const donnees: DonneesProduit = {
+      nom: produit.nom,
+      categorie: produit.categorie,
+      marque: produit.marque,
+      unitePuissance: produit.unitePuissance,
+      description: produit.description,
+      caracteristiques: produit.caracteristiques,
+      badge: produit.badge,
+      calculateur: produit.calculateur,
+      seuilAlerte: produit.seuilAlerte,
+      visibilite: produit.visibilite,
+      ordre: produit.ordre,
+      modeles: modeles.map((m) => ({ id: m.id, nom: m.nom, puissance: m.puissance })),
+    };
+
+    // 2. Vérification (les MÊMES règles que sur le serveur) + image obligatoire
+    const nouvellesErreurs = verifierProduit(donnees);
     if (!produit.image && nouvelleImage.length === 0)
       nouvellesErreurs.image = "Ajoutez une image du produit.";
-
-    // Vérification des modèles : nom rempli, puissance > 0, pas de doublon
-    const nomsVus: string[] = [];
-    for (const m of modeles) {
-      const nom = m.nom.trim().toLowerCase();
-      if (!nom) {
-        nouvellesErreurs.modeles = "Chaque modèle doit avoir un nom.";
-        break;
-      }
-      if (m.puissance <= 0) {
-        nouvellesErreurs.modeles = `Indiquez la puissance du modèle « ${m.nom.trim()} ».`;
-        break;
-      }
-      if (nomsVus.includes(nom)) {
-        nouvellesErreurs.modeles = `Le modèle « ${m.nom.trim()} » est en double.`;
-        break;
-      }
-      nomsVus.push(nom);
-    }
     setErreurs(nouvellesErreurs);
 
     if (Object.keys(nouvellesErreurs).length > 0) {
@@ -220,12 +215,37 @@ export default function ProduitForm({
       return;
     }
 
-    // Ici, plus tard : envoi au back-end. Pour l'instant : simulation.
-    toast(
-      estNouveau
-        ? `« ${produit.nom} » ajouté au catalogue (démo)`
-        : "Modifications enregistrées (démo)",
-    );
+    // 3. Ajout d'un produit : encore simulé (il sera branché après Cloudinary)
+    if (estNouveau) {
+      toast(`« ${produit.nom} » ajouté au catalogue (démo)`);
+      demarrerChargement();
+      router.push("/equipements");
+      return;
+    }
+
+    // 4. Modification : envoi au serveur (Server Action)
+    setEnregistrementEnCours(true); // grise le bouton (évite un double clic)
+
+    let resultat: ResultatAction;
+    try {
+      resultat = await modifierProduit(produit.id, donnees);
+    } catch {
+      resultat = { ok: false, erreur: "Le serveur ne répond pas. Vérifiez votre connexion." };
+    }
+
+    // Refus ou erreur : on reste sur le formulaire, rien n'est perdu
+    if (!resultat.ok) {
+      setEnregistrementEnCours(false);
+      toast(resultat.erreur, "error");
+      return;
+    }
+
+    // Succès : retour à la liste
+    toast("Modifications enregistrées");
+    if (nouvelleImage.length > 0 || nouvelleFiche.length > 0) {
+      // Les fichiers seront envoyés quand Cloudinary sera en place
+      toast("La nouvelle image ou fiche n'est pas encore enregistrée (envoi des fichiers bientôt disponible).", "info");
+    }
     demarrerChargement(); // affiche la barre de progression en haut
     router.push("/equipements");
   }
@@ -681,6 +701,7 @@ export default function ProduitForm({
                 icon="check"
                 className="w-full"
                 onClick={enregistrer}
+                disabled={enregistrementEnCours}
               >
                 {estNouveau
                   ? "Ajouter le produit"

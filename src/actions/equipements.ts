@@ -17,6 +17,7 @@
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { type DonneesProduit, verifierProduit } from "@/lib/validationProduit";
 
 /** Réponse renvoyée par chaque action au composant qui l'appelle. */
 export type ResultatAction = { ok: true } | { ok: false; erreur: string };
@@ -93,6 +94,139 @@ export async function supprimerProduit(id: string): Promise<ResultatAction> {
     }
     console.error("supprimerProduit :", erreur);
     return { ok: false, erreur: "Suppression impossible. Réessayez dans un instant." };
+  }
+
+  // 4. Les pages Équipements seront relues dans la base
+  revalidatePath("/equipements");
+
+  // 5. Tout s'est bien passé
+  return { ok: true };
+}
+
+/**
+ * Enregistre les modifications d'un produit existant (formulaire /equipements/[id]).
+ * - Le stock n'est JAMAIS pris du navigateur : il ne change que par la page Stock.
+ * - Tout est écrit dans une transaction : soit tout est enregistré, soit rien.
+ * - L'image et la fiche technique ne changent pas ici (envoi des fichiers = étape Cloudinary).
+ */
+export async function modifierProduit(id: string, donnees: DonneesProduit): Promise<ResultatAction> {
+  // 1. TODO (connexion admin) : vérifier ici que l'admin est connecté
+
+  // 2. Vérifier les données reçues (mêmes règles que le formulaire)
+  if (typeof id !== "string" || id === "" || typeof donnees !== "object" || donnees === null) {
+    return { ok: false, erreur: "Données invalides." };
+  }
+  const erreurs = verifierProduit(donnees);
+  const premiereErreur = Object.values(erreurs)[0];
+  if (premiereErreur) {
+    return { ok: false, erreur: premiereErreur };
+  }
+
+  try {
+    // 3. Transaction : la fonction renvoie un message d'erreur, ou null si tout est enregistré.
+    //    Toutes les vérifications sont faites AVANT la première écriture.
+    const erreurTransaction = await prisma.$transaction(async (tx) => {
+      // a. Le produit tel qu'il est dans la base (stock + modèles actuels)
+      const actuel = await tx.produit.findUnique({
+        where: { id },
+        select: { stock: true, modeles: { select: { id: true, stock: true } } },
+      });
+      if (!actuel) return "Ce produit n'existe plus. Actualisez la page.";
+
+      // b. Les noms choisis dans les listes → leurs identifiants dans la base
+      const categorie = await tx.categorie.findUnique({ where: { nom: donnees.categorie }, select: { id: true } });
+      if (!categorie) return `La catégorie « ${donnees.categorie} » n'existe plus. Actualisez la page.`;
+      const marque = await tx.marque.findUnique({ where: { nom: donnees.marque }, select: { id: true } });
+      if (!marque) return `La marque « ${donnees.marque} » n'existe plus. Actualisez la page.`;
+      const unite = await tx.unite.findUnique({ where: { nom: donnees.unitePuissance }, select: { id: true } });
+      if (!unite) return `L'unité « ${donnees.unitePuissance} » n'existe plus. Actualisez la page.`;
+
+      // c. Classer les modèles : gardés (avec id), nouveaux (sans id), retirés (absents de la liste)
+      const idsActuels = actuel.modeles.map((m) => m.id);
+      const gardes = donnees.modeles.filter((m) => m.id !== undefined);
+      const nouveaux = donnees.modeles.filter((m) => m.id === undefined);
+      const idsGardes = gardes.map((m) => m.id);
+      const retires = actuel.modeles.filter((m) => !idsGardes.includes(m.id));
+
+      // Sécurité : un modèle gardé doit bien appartenir à CE produit
+      if (gardes.some((m) => !idsActuels.includes(m.id as string))) {
+        return "Un modèle ne correspond pas à ce produit. Actualisez la page.";
+      }
+
+      // d. Règle du stock (aucune pièce ne doit disparaître)
+      let stockProduit = actuel.stock;
+      const stockDesRetires = retires.reduce((total, m) => total + m.stock, 0);
+      if (stockDesRetires > 0) {
+        // Retirer un modèle qui a du stock est refusé… sauf s'il ne reste plus aucun modèle :
+        // dans ce cas, son stock revient au produit
+        if (gardes.length > 0) {
+          return "Un modèle retiré a encore du stock : retirez d'abord ses pièces depuis la page Stock.";
+        }
+        stockProduit += stockDesRetires;
+      }
+      // Premier modèle d'un produit qui n'en a plus : il reçoit le stock du produit
+      let stockPremierNouveau = 0;
+      if (gardes.length === 0 && nouveaux.length > 0) {
+        stockPremierNouveau = stockProduit;
+        stockProduit = 0;
+      }
+
+      // e. Écritures
+      await tx.modele.deleteMany({ where: { id: { in: retires.map((m) => m.id) } } });
+
+      await tx.produit.update({
+        where: { id },
+        data: {
+          nom: donnees.nom.trim(),
+          description: donnees.description.trim(),
+          caracteristiques: donnees.caracteristiques.map((c) => c.trim()).filter((c) => c !== ""),
+          badge: donnees.badge?.trim() || null, // texte vide → null (pas de badge)
+          calculateur: donnees.calculateur ?? null,
+          seuilAlerte: donnees.seuilAlerte,
+          visibilite: donnees.visibilite,
+          ordre: donnees.ordre,
+          stock: stockProduit, // calculé ici, jamais reçu du navigateur
+          categorieId: categorie.id,
+          marqueId: marque.id,
+          uniteId: unite.id,
+        },
+      });
+
+      // Modèles dans l'ordre du formulaire (ordre = 1, 2, 3…)
+      for (const [index, m] of donnees.modeles.entries()) {
+        if (m.id !== undefined) {
+          // Modèle gardé : nom, puissance et ordre (son stock ne change pas)
+          await tx.modele.update({
+            where: { id: m.id },
+            data: { nom: m.nom.trim(), puissance: m.puissance, ordre: index + 1 },
+          });
+        } else {
+          // Nouveau modèle : stock à 0 (sauf le premier d'un produit sans modèle, voir d.)
+          await tx.modele.create({
+            data: {
+              produitId: id,
+              nom: m.nom.trim(),
+              puissance: m.puissance,
+              ordre: index + 1,
+              stock: m === nouveaux[0] ? stockPremierNouveau : 0,
+            },
+          });
+        }
+      }
+
+      return null; // aucune erreur : la transaction est validée
+    });
+
+    if (erreurTransaction) {
+      return { ok: false, erreur: erreurTransaction };
+    }
+  } catch (erreur) {
+    // P2002 = valeur en double interdite par @@unique (deux modèles du même nom)
+    if (erreur instanceof Prisma.PrismaClientKnownRequestError && erreur.code === "P2002") {
+      return { ok: false, erreur: "Deux modèles portent le même nom. Modifiez l'un des deux." };
+    }
+    console.error("modifierProduit :", erreur);
+    return { ok: false, erreur: "Enregistrement impossible. Réessayez dans un instant." };
   }
 
   // 4. Les pages Équipements seront relues dans la base
