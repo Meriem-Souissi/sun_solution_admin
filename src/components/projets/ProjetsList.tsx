@@ -3,6 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
+import type { ResultatAction } from "@/actions/equipements";
+import { changerStatut, supprimerProjet } from "@/actions/projets";
 import { StatusBadge } from "@/components/ui/Badge";
 import Button, { IconButton } from "@/components/ui/Button";
 import { Card, StatCard } from "@/components/ui/Card";
@@ -36,6 +38,8 @@ export default function ProjetsList({
   const [categorie, setCategorie] = useState<"toutes" | CategorieProjet>("toutes");
   const [recherche, setRecherche] = useState("");
   const [aSupprimer, setASupprimer] = useState<Projet | null>(null);
+  // Projet en cours d'enregistrement : ses boutons sont désactivés (pas de double clic)
+  const [idEnCours, setIdEnCours] = useState<string | null>(null);
 
   /* ---------- Chiffres clés (projets publiés uniquement) ---------- */
   const publies = projets.filter((p) => p.statut === "publie");
@@ -51,15 +55,51 @@ export default function ProjetsList({
   });
 
   /* ---------- Actions ---------- */
-  function basculerStatut(projet: Projet) {
+  // Publier / repasser en brouillon, enregistré dans la base par une Server Action
+  async function basculerStatut(projet: Projet) {
     const nouveauStatut = projet.statut === "publie" ? "brouillon" : "publie";
-    setProjets(projets.map((p) => (p.id === projet.id ? { ...p, statut: nouveauStatut } : p)));
-    toast(nouveauStatut === "publie" ? "Projet publié sur le site (démo)" : "Projet repassé en brouillon (démo)");
+    setIdEnCours(projet.id); // désactive les boutons de ce projet pendant l'envoi
+
+    let resultat: ResultatAction;
+    try {
+      resultat = await changerStatut(projet.id, nouveauStatut); // on envoie le statut VOULU
+    } catch {
+      resultat = { ok: false, erreur: "Le serveur ne répond pas. Vérifiez votre connexion." };
+    }
+
+    setIdEnCours(null);
+
+    // Échec : on ne change rien à l'écran
+    if (!resultat.ok) {
+      toast(resultat.erreur, "error");
+      return;
+    }
+
+    // Succès : on met à jour la liste affichée (en partant de la liste la plus récente)
+    setProjets((liste) => liste.map((p) => (p.id === projet.id ? { ...p, statut: nouveauStatut } : p)));
+    toast(nouveauStatut === "publie" ? `« ${projet.titre} » est publié sur le site` : `« ${projet.titre} » est repassé en brouillon`);
   }
 
-  function supprimer(projet: Projet) {
-    setProjets(projets.filter((p) => p.id !== projet.id));
-    toast("Projet supprimé (démo)");
+  // Suppression (après confirmation), enregistrée dans la base par une Server Action
+  async function supprimer(projet: Projet) {
+    setIdEnCours(projet.id);
+
+    let resultat: ResultatAction;
+    try {
+      resultat = await supprimerProjet(projet.id);
+    } catch {
+      resultat = { ok: false, erreur: "Le serveur ne répond pas. Vérifiez votre connexion." };
+    }
+
+    setIdEnCours(null);
+
+    if (!resultat.ok) {
+      toast(resultat.erreur, "error");
+      return;
+    }
+
+    setProjets((liste) => liste.filter((p) => p.id !== projet.id));
+    toast(`« ${projet.titre} » supprimé`);
   }
 
   return (
@@ -178,6 +218,7 @@ export default function ProjetsList({
                       icon={p.statut === "publie" ? "eye-off" : "eye"}
                       label={p.statut === "publie" ? "Repasser en brouillon" : "Publier"}
                       onClick={() => basculerStatut(p)}
+                      disabled={idEnCours === p.id}
                     />
                     <Link
                       href={`/projets/${p.id}`}
@@ -187,7 +228,13 @@ export default function ProjetsList({
                     >
                       <Icon name="edit" size={16} />
                     </Link>
-                    <IconButton icon="trash" label="Supprimer" danger onClick={() => setASupprimer(p)} />
+                    <IconButton
+                      icon="trash"
+                      label="Supprimer"
+                      danger
+                      onClick={() => setASupprimer(p)}
+                      disabled={idEnCours === p.id}
+                    />
                   </div>
                 </div>
               </article>

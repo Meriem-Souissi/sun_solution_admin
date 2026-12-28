@@ -4,6 +4,8 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { demarrerChargement } from "@/components/layout/BarreProgression";
 import { useState } from "react";
+import type { ResultatAction } from "@/actions/equipements";
+import { supprimerProjet } from "@/actions/projets";
 import Button from "@/components/ui/Button";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
 import { Field, Input, RadioCards, Select, Textarea } from "@/components/ui/Field";
@@ -51,6 +53,7 @@ export default function ProjetForm({
   const [nouvelleImage, setNouvelleImage] = useState<LocalFile[]>([]);
   const [erreurs, setErreurs] = useState<Record<string, string>>({});
   const [confirmerSuppression, setConfirmerSuppression] = useState(false);
+  const [suppressionEnCours, setSuppressionEnCours] = useState(false); // true pendant la suppression
   const [recadrer, setRecadrer] = useState(false); // fenêtre de recadrage ouverte ?
   // Photo d'origine (avant tout recadrage) : on recadre toujours à partir d'elle,
   // pour pouvoir revenir en arrière et ne pas perdre en qualité. "" = photo du projet.
@@ -70,6 +73,30 @@ export default function ProjetForm({
 
   // Image affichée : la nouvelle (si déposée), sinon l'image actuelle
   const image = nouvelleImage[0]?.url ?? projet.image;
+
+  // Suppression (après confirmation), enregistrée dans la base par une Server Action
+  async function supprimer() {
+    setSuppressionEnCours(true); // grise le bouton pendant la suppression
+
+    let resultat: ResultatAction;
+    try {
+      resultat = await supprimerProjet(projet.id);
+    } catch {
+      resultat = { ok: false, erreur: "Le serveur ne répond pas. Vérifiez votre connexion." };
+    }
+
+    // Erreur : on reste sur le formulaire
+    if (!resultat.ok) {
+      setSuppressionEnCours(false);
+      toast(resultat.erreur, "error");
+      return;
+    }
+
+    // Succès : retour à la liste
+    toast(`« ${projet.titre} » supprimé`);
+    demarrerChargement(); // affiche la barre de progression en haut
+    router.push("/projets");
+  }
 
   function enregistrer() {
     const nouvellesErreurs: Record<string, string> = {};
@@ -219,7 +246,13 @@ export default function ProjetForm({
                 Annuler
               </Button>
               {!estNouveau && (
-                <Button variant="ghost" icon="trash" className="w-full" onClick={() => setConfirmerSuppression(true)}>
+                <Button
+                  variant="ghost"
+                  icon="trash"
+                  className="w-full"
+                  onClick={() => setConfirmerSuppression(true)}
+                  disabled={suppressionEnCours}
+                >
                   Supprimer le projet
                 </Button>
               )}
@@ -285,11 +318,7 @@ export default function ProjetForm({
       <ConfirmDialog
         open={confirmerSuppression}
         onClose={() => setConfirmerSuppression(false)}
-        onConfirm={() => {
-          toast("Projet supprimé (démo)");
-          demarrerChargement(); // affiche la barre de progression en haut
-          router.push("/projets");
-        }}
+        onConfirm={supprimer}
         title="Supprimer ce projet ?"
         message={`« ${projet.titre} » sera retiré de la page Projets du site.`}
         confirmLabel="Supprimer"
