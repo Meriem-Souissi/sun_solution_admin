@@ -26,7 +26,7 @@ export const BADGES = [
 ];
 
 export const CALCULATEUR_LABELS: Record<Calculateur, string> = {
-  panneaux: "Calculateur de modules",
+  module: "Calculateur de modules",
   onduleur: "Calculateur d'onduleur",
   batterie: "Calculateur de batterie",
   variateur: "Calculateur de variateur",
@@ -47,7 +47,7 @@ export const produits: Produit[] = [
     image: "/images/equipements/jonsol.jpg",
     ficheTechnique: "/fiches-techniques/fiche technique Jonsol.pdf",
     badge: "Top Vente",
-    calculateur: "panneaux",
+    calculateur: "module",
     unitePuissance: "Wc",
     modeles: [{ nom: "JONSOL 550 Wc", puissance: 550, stock: 6 }],
     stock: 0,

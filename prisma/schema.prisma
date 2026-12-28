@@ -1,13 +1,177 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Get a free hosted Postgres database in seconds: `npx create-db`
+// =====================================================================
+//  Schéma de la base de données Sun Solution (PostgreSQL + Prisma 7)
+//
+//  - Chaque « model » devient une TABLE dans PostgreSQL.
+//  - Chaque ligne d'un model devient une COLONNE.
+//  - Après chaque modification de ce fichier :
+//      npx prisma migrate dev --name <nom_du_changement>   (modifie la base)
+//      npx prisma generate                                  (met à jour le code TypeScript)
+//
+//  Partie 1 : équipements (catégories, marques, unités, produits, modèles) et stock.
+//  Les autres tables (études, devis panier, messages…) viendront ensuite.
+// =====================================================================
 
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
 }
 
+// L'adresse de la base n'est pas ici : elle est dans .env (lue par prisma7.config.ts)
 datasource db {
   provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------
+//  Listes de valeurs autorisées (enum)
+//  PostgreSQL refusera toute autre valeur.
+// ---------------------------------------------------------------------
+
+// Produit visible ou non sur le site public
+enum Visibilite {
+  en_ligne
+  masque
+}
+
+// Calculateur du site qu'un produit peut ouvrir
+// ⚠️ Chaque valeur = nom de la page du site : /calculateurs/<valeur> (ex. /calculateurs/module)
+enum Calculateur {
+  module
+  onduleur
+  batterie
+  variateur
+}
+
+// Type d'un mouvement de stock
+enum TypeMouvement {
+  reception // entrée : livraison d'un fournisseur (+)
+  sortie // sortie : commande client livrée (−)
+  correction // écart constaté à l'inventaire (+ ou −)
+}
+
+// ---------------------------------------------------------------------
+//  Listes gérées dans l'admin (page « Catégories, marques & unités »)
+//  On peut en ajouter ou en supprimer. Un élément encore utilisé
+//  par un produit ne peut pas être supprimé (onDelete: Restrict).
+// ---------------------------------------------------------------------
+
+// Catégorie de produit (ex. « Modules solaires »)
+model Categorie {
+  id       String    @id @default(cuid())
+  nom      String    @unique // pas deux catégories avec le même nom
+  produits Produit[] // les produits de cette catégorie
+
+  @@map("categories")
+}
+
+// Marque (ex. « Jonsol »)
+model Marque {
+  id       String    @id @default(cuid())
+  nom      String    @unique
+  produits Produit[]
+
+  @@map("marques")
+}
+
+// Unité de puissance (ex. « kW », « Wc », « HP »)
+model Unite {
+  id       String    @id @default(cuid())
+  nom      String    @unique
+  produits Produit[]
+
+  @@map("unites")
+}
+
+// ---------------------------------------------------------------------
+//  Produit du catalogue (page /equipements du site)
+//  Pas de prix : les prix sont saisis sur les devis.
+// ---------------------------------------------------------------------
+model Produit {
+  id                     String       @id @default(cuid()) // identifiant unique, créé automatiquement
+  nom                    String
+  description            String
+  caracteristiques       String[] // points forts, affichés en liste
+  image                  String // adresse de l'image
+  imagePublicId          String? // identifiant Cloudinary de l'image (pour la remplacer ou la supprimer)
+  ficheTechnique         String? // adresse du PDF (facultatif)
+  ficheTechniquePublicId String? // identifiant Cloudinary du PDF
+  badge                  String? // ex. « Top Vente » (facultatif)
+  calculateur            Calculateur? // facultatif
+  stock                  Int          @default(0) // utilisé SEULEMENT si le produit n'a aucun modèle
+  seuilAlerte            Int          @default(10) // « stock faible » à partir de ce nombre de pièces
+  visibilite             Visibilite   @default(en_ligne)
+  ordre                  Int // position sur la page /equipements (1 = en premier)
+  dateCreation           DateTime     @default(now()) // rempli automatiquement à la création
+  dateModification       DateTime     @updatedAt // mis à jour automatiquement à chaque modification
+
+  // Liens vers les listes : le produit garde seulement l'id de chaque élément
+  // onDelete: Restrict → impossible de supprimer une catégorie, une marque
+  // ou une unité encore utilisée par un produit
+  categorieId String
+  categorie   Categorie @relation(fields: [categorieId], references: [id], onDelete: Restrict)
+  marqueId    String
+  marque      Marque    @relation(fields: [marqueId], references: [id], onDelete: Restrict)
+  uniteId     String // unité de puissance des modèles
+  unite       Unite     @relation(fields: [uniteId], references: [id], onDelete: Restrict)
+
+  // Relations (pas de colonne en base : c'est le lien vu depuis le produit)
+  modeles    Modele[] // un produit a plusieurs modèles
+  mouvements MouvementStock[] // et plusieurs mouvements de stock
+
+  @@index([categorieId]) // filtres de la page Équipements et de la page Stock
+  @@index([marqueId])
+  @@index([uniteId])
+  @@map("produits") // nom de la table dans PostgreSQL
+}
+
+// ---------------------------------------------------------------------
+//  Modèle d'un produit (ex. « Huawei SUN2000 (4 kW) »)
+//  Chaque modèle a son propre stock.
+// ---------------------------------------------------------------------
+model Modele {
+  id        String @id @default(cuid())
+  nom       String
+  puissance Float // nombre à virgule (ex. 4.6 kW)
+  stock     Int    @default(0) // nombre de pièces en stock
+  ordre     Int    @default(0) // position dans la liste des modèles du produit
+
+  // Lien vers le produit : « ce modèle appartient au produit n° produitId »
+  produitId String
+  produit   Produit @relation(fields: [produitId], references: [id], onDelete: Cascade)
+  // onDelete: Cascade → si on supprime le produit, ses modèles sont supprimés avec lui
+
+  mouvements MouvementStock[] // les mouvements de stock de ce modèle
+
+  @@unique([produitId, nom]) // un produit ne peut pas avoir deux modèles du même nom
+  @@index([produitId]) // accélère la recherche des modèles d'un produit
+  @@map("modeles")
+}
+
+// ---------------------------------------------------------------------
+//  Mouvement de stock (page Stock)
+//  Chaque entrée ou sortie de pièces est enregistrée ici : c'est l'historique.
+// ---------------------------------------------------------------------
+model MouvementStock {
+  id           String        @id @default(cuid())
+  date         DateTime      @default(now())
+  type         TypeMouvement
+  quantite     Int // positive pour une entrée (+20), négative pour une sortie (−20)
+  libelle      String // nom du modèle (ou du produit) AU MOMENT du mouvement
+  reference    String? // bon fournisseur (BL-…) ou devis client (DP-…)
+  motif        String? // fournisseur, client, raison d'une correction…
+  bonLivraison String? // sortie : n° du bon de livraison remis au client
+
+  // Produit concerné (obligatoire)
+  produitId String
+  produit   Produit @relation(fields: [produitId], references: [id], onDelete: Restrict)
+  // onDelete: Restrict → impossible de supprimer un produit qui a un historique de stock
+
+  // Modèle concerné (vide si le produit n'a pas de modèle)
+  modeleId String?
+  modele   Modele? @relation(fields: [modeleId], references: [id], onDelete: SetNull)
+  // onDelete: SetNull → si le modèle est supprimé, le mouvement reste (avec son libellé)
+
+  @@index([produitId])
+  @@index([modeleId])
+  @@index([date]) // la page Stock trie les mouvements par date
+  @@map("mouvements_stock")
 }

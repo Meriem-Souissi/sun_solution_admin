@@ -122,7 +122,7 @@ export type DevisPanier = {
 /* ---------------- Contenu du site ---------------- */
 
 /** Calculateurs du site (/calculateurs/...) qu'un produit peut ouvrir. */
-export type Calculateur = "panneaux" | "onduleur" | "batterie" | "variateur";
+export type Calculateur = "module" | "onduleur" | "batterie" | "variateur";
 
 /** Produit du catalogue (page /equipements du site). Pas de prix : les prix sont sur le devis. */
 export type Produit = {
