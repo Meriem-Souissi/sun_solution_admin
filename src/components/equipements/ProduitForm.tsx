@@ -14,6 +14,7 @@ import Modal, { ConfirmDialog } from "@/components/ui/Modal";
 import NumberInput from "@/components/ui/NumberInput";
 import PageHeader from "@/components/ui/PageHeader";
 import { useToast } from "@/components/ui/Toast";
+import { supprimerProduit, type ResultatAction } from "@/actions/equipements";
 import { ETAT_STOCK, etatStock } from "@/lib/stock";
 import { parametres } from "@/mocks/parametres";
 import { BADGES, CALCULATEUR_LABELS } from "@/mocks/equipements"; // constantes fixes (pas dans la base)
@@ -23,7 +24,7 @@ import type { Calculateur, Produit } from "@/types";
   Formulaire d'un produit, utilisé pour :
   - l'ajout       (/equipements/nouveau)  → pas de `produitInitial`
   - la modification (/equipements/[id])   → `produitInitial` = le produit
-  « Enregistrer » est simulé : notification puis retour à la liste.
+  « Enregistrer » est encore simulé (étape suivante) ; « Supprimer » est enregistré dans la base.
 */
 
 // Valeurs d'un nouveau produit vide
@@ -85,6 +86,7 @@ export default function ProduitForm({
   const [nouvelleFiche, setNouvelleFiche] = useState<LocalFile[]>([]);
   const [erreurs, setErreurs] = useState<Record<string, string>>({});
   const [confirmerSuppression, setConfirmerSuppression] = useState(false);
+  const [suppressionEnCours, setSuppressionEnCours] = useState(false);
   // Modèle qu'on ne peut pas retirer car il a encore du stock (null = aucune fenêtre)
   const [modeleBloque, setModeleBloque] = useState<ModeleForm | null>(null);
 
@@ -155,6 +157,30 @@ export default function ProduitForm({
     }
     // 3. Sinon (stock à 0, ou produit en création) : retrait direct
     retirerModele(m.cle);
+  }
+
+  /* ---------- Suppression (après confirmation) ---------- */
+  async function supprimer() {
+    setSuppressionEnCours(true); // grise le bouton pendant la suppression
+
+    let resultat: ResultatAction;
+    try {
+      resultat = await supprimerProduit(produit.id);
+    } catch {
+      resultat = { ok: false, erreur: "Le serveur ne répond pas. Vérifiez votre connexion." };
+    }
+
+    // Refus (historique de stock…) ou erreur : on reste sur le formulaire
+    if (!resultat.ok) {
+      setSuppressionEnCours(false);
+      toast(resultat.erreur, "error");
+      return;
+    }
+
+    // Succès : retour à la liste
+    toast(`« ${produit.nom} » supprimé`);
+    demarrerChargement(); // affiche la barre de progression en haut
+    router.push("/equipements");
   }
 
   /* ---------- Enregistrement ---------- */
@@ -673,6 +699,7 @@ export default function ProduitForm({
                   icon="trash"
                   className="w-full"
                   onClick={() => setConfirmerSuppression(true)}
+                  disabled={suppressionEnCours}
                 >
                   Supprimer le produit
                 </Button>
@@ -685,11 +712,7 @@ export default function ProduitForm({
       <ConfirmDialog
         open={confirmerSuppression}
         onClose={() => setConfirmerSuppression(false)}
-        onConfirm={() => {
-          toast(`« ${produit.nom} » supprimé (démo)`);
-          demarrerChargement(); // affiche la barre de progression en haut
-          router.push("/equipements");
-        }}
+        onConfirm={supprimer}
         title="Supprimer ce produit ?"
         message={`« ${produit.nom} » sera retiré du catalogue et de la page Équipements du site.`}
         confirmLabel="Supprimer"

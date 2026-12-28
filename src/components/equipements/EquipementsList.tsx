@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
-import { changerVisibilite, type ResultatAction } from "@/actions/equipements";
+import { changerVisibilite, supprimerProduit, type ResultatAction } from "@/actions/equipements";
 import Badge, { HighlightBadge } from "@/components/ui/Badge";
 import Button, { IconButton } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -22,7 +22,8 @@ import type { Produit } from "@/types";
   Catalogue des équipements (page /equipements du site).
   La liste est lue dans la base (par la page).
   - Interrupteur « En ligne » : enregistré dans la base (Server Action).
-  - Suppression avec confirmation : encore simulée (prochaine étape).
+  - Suppression avec confirmation : enregistrée dans la base (Server Action),
+    refusée si le produit a un historique de stock.
 */
 
 // Les données viennent de la page (lues dans la base) : produits + listes des filtres
@@ -38,7 +39,7 @@ export default function EquipementsList({
   const toast = useToast();
   const [produits, setProduits] = useState(produitsInitiaux);
   const [aSupprimer, setASupprimer] = useState<Produit | null>(null);
-  // Produit dont la visibilité est en cours d'enregistrement (null = aucun)
+  // Produit en cours d'enregistrement (visibilité ou suppression), null = aucun
   const [idEnCours, setIdEnCours] = useState<string | null>(null);
 
   // Filtres ("" = pas de filtre)
@@ -92,9 +93,28 @@ export default function EquipementsList({
     toast(enLigne ? `« ${produit.nom} » est visible sur le site` : `« ${produit.nom} » est masqué sur le site`);
   }
 
-  function supprimer(produit: Produit) {
-    setProduits(produits.filter((p) => p.id !== produit.id));
-    toast(`« ${produit.nom} » supprimé (démo)`);
+  // Suppression (après confirmation), enregistrée dans la base par une Server Action
+  async function supprimer(produit: Produit) {
+    setIdEnCours(produit.id); // désactive les boutons de ce produit pendant la suppression
+
+    let resultat: ResultatAction;
+    try {
+      resultat = await supprimerProduit(produit.id);
+    } catch {
+      resultat = { ok: false, erreur: "Le serveur ne répond pas. Vérifiez votre connexion." };
+    }
+
+    setIdEnCours(null);
+
+    // Refus (historique de stock…) ou erreur : le produit reste dans la liste
+    if (!resultat.ok) {
+      toast(resultat.erreur, "error");
+      return;
+    }
+
+    // Succès : on retire le produit de la liste affichée
+    setProduits((liste) => liste.filter((p) => p.id !== produit.id));
+    toast(`« ${produit.nom} » supprimé`);
   }
 
   /* ---------- Colonnes du tableau ---------- */
@@ -174,7 +194,13 @@ export default function EquipementsList({
             {/* Même apparence qu'un IconButton, mais c'est un lien */}
             <Icon name="edit" size={16} />
           </Link>
-          <IconButton icon="trash" label={`Supprimer ${p.nom}`} danger onClick={() => setASupprimer(p)} />
+          <IconButton
+            icon="trash"
+            label={`Supprimer ${p.nom}`}
+            danger
+            onClick={() => setASupprimer(p)}
+            disabled={idEnCours === p.id}
+          />
         </div>
       ),
     },
@@ -296,7 +322,13 @@ export default function EquipementsList({
                       >
                         <Icon name="edit" size={16} />
                       </Link>
-                      <IconButton icon="trash" label={`Supprimer ${p.nom}`} danger onClick={() => setASupprimer(p)} />
+                      <IconButton
+                        icon="trash"
+                        label={`Supprimer ${p.nom}`}
+                        danger
+                        onClick={() => setASupprimer(p)}
+                        disabled={idEnCours === p.id}
+                      />
                     </div>
                   </div>
                 </li>
