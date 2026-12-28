@@ -16,6 +16,7 @@ import PageHeader from "@/components/ui/PageHeader";
 import { useToast } from "@/components/ui/Toast";
 import { modifierProduit, supprimerProduit, type ResultatAction } from "@/actions/equipements";
 import { ETAT_STOCK, etatStock } from "@/lib/stock";
+import { envoyerVersCloudinary, type FichierEnvoye } from "@/lib/envoiCloudinary";
 import { type DonneesProduit, verifierProduit } from "@/lib/validationProduit";
 import { parametres } from "@/mocks/parametres";
 import { BADGES, CALCULATEUR_LABELS } from "@/mocks/equipements"; // constantes fixes (pas dans la base)
@@ -90,6 +91,8 @@ export default function ProduitForm({
   const [confirmerSuppression, setConfirmerSuppression] = useState(false);
   const [suppressionEnCours, setSuppressionEnCours] = useState(false);
   const [enregistrementEnCours, setEnregistrementEnCours] = useState(false);
+  // Texte du bouton pendant l'enregistrement (« Envoi de l'image… »), null = texte normal
+  const [etapeEnvoi, setEtapeEnvoi] = useState<string | null>(null);
   // Modèle qu'on ne peut pas retirer car il a encore du stock (null = aucune fenêtre)
   const [modeleBloque, setModeleBloque] = useState<ModeleForm | null>(null);
 
@@ -223,18 +226,49 @@ export default function ProduitForm({
       return;
     }
 
-    // 4. Modification : envoi au serveur (Server Action)
+    // 4. Modification
     setEnregistrementEnCours(true); // grise le bouton (évite un double clic)
 
+    // 4a. D'abord, envoyer la nouvelle image et/ou la nouvelle fiche sur Cloudinary
+    let imageEnvoyee: FichierEnvoye | undefined;
+    let ficheEnvoyee: FichierEnvoye | undefined;
+    try {
+      if (nouvelleImage.length > 0) {
+        setEtapeEnvoi("Envoi de l'image…");
+        imageEnvoyee = await envoyerVersCloudinary(nouvelleImage[0].fichier, "image");
+      }
+      if (nouvelleFiche.length > 0) {
+        setEtapeEnvoi("Envoi de la fiche technique…");
+        ficheEnvoyee = await envoyerVersCloudinary(nouvelleFiche[0].fichier, "fiche");
+      }
+    } catch (erreur) {
+      // Fichier trop lourd, format refusé, pas de connexion… : on reste sur le formulaire
+      setEtapeEnvoi(null);
+      setEnregistrementEnCours(false);
+      toast(
+        erreur instanceof TypeError // TypeError = le réseau ne répond pas (message en anglais)
+          ? "Connexion impossible. Vérifiez votre connexion Internet."
+          : erreur instanceof Error
+            ? erreur.message
+            : "L'envoi du fichier a échoué.",
+        "error",
+      );
+      return;
+    }
+
+    // 4b. Ensuite, enregistrer le produit (Server Action)
+    setEtapeEnvoi("Enregistrement…");
     let resultat: ResultatAction;
     try {
-      resultat = await modifierProduit(produit.id, donnees);
+      // Les nouveaux fichiers (déjà sur Cloudinary) sont envoyés avec le produit
+      resultat = await modifierProduit(produit.id, donnees, { image: imageEnvoyee, fiche: ficheEnvoyee });
     } catch {
       resultat = { ok: false, erreur: "Le serveur ne répond pas. Vérifiez votre connexion." };
     }
 
     // Refus ou erreur : on reste sur le formulaire, rien n'est perdu
     if (!resultat.ok) {
+      setEtapeEnvoi(null);
       setEnregistrementEnCours(false);
       toast(resultat.erreur, "error");
       return;
@@ -242,10 +276,6 @@ export default function ProduitForm({
 
     // Succès : retour à la liste
     toast("Modifications enregistrées");
-    if (nouvelleImage.length > 0 || nouvelleFiche.length > 0) {
-      // Les fichiers seront envoyés quand Cloudinary sera en place
-      toast("La nouvelle image ou fiche n'est pas encore enregistrée (envoi des fichiers bientôt disponible).", "info");
-    }
     demarrerChargement(); // affiche la barre de progression en haut
     router.push("/equipements");
   }
@@ -590,13 +620,13 @@ export default function ProduitForm({
                   </div>
                 )}
                 <FileDropzone
-                  accept="image/*"
+                  accept="image/jpeg,image/png,image/webp" // mêmes formats que ceux acceptés par Cloudinary (src/lib/cloudinary.ts)
                   value={nouvelleImage}
                   onChange={setNouvelleImage}
                   label={
                     produit.image ? "Remplacer l'image" : "Déposer une image"
                   }
-                  hint="JPG ou PNG, format paysage conseillé"
+                  hint="JPG, PNG ou WebP, 5 Mo maximum, format paysage conseillé"
                 />
               </Field>
 
@@ -631,6 +661,7 @@ export default function ProduitForm({
                       ? "Remplacer la fiche"
                       : "Déposer la fiche PDF"
                   }
+                  hint="PDF, 10 Mo maximum"
                 />
               </Field>
             </CardBody>
@@ -703,9 +734,9 @@ export default function ProduitForm({
                 onClick={enregistrer}
                 disabled={enregistrementEnCours}
               >
-                {estNouveau
-                  ? "Ajouter le produit"
-                  : "Enregistrer les modifications"}
+                {/* Pendant l'envoi : « Envoi de l'image… », puis « Enregistrement… » */}
+                {etapeEnvoi ??
+                  (estNouveau ? "Ajouter le produit" : "Enregistrer les modifications")}
               </Button>
               <Button
                 href="/equipements"

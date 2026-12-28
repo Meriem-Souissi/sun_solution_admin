@@ -16,6 +16,8 @@
 
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@/generated/prisma/client";
+import { DOSSIERS, supprimerFichiersCloudinary, type TypeFichier } from "@/lib/cloudinary";
+import type { FichierEnvoye } from "@/lib/envoiCloudinary";
 import { prisma } from "@/lib/prisma";
 import { type DonneesProduit, verifierProduit } from "@/lib/validationProduit";
 
@@ -66,8 +68,21 @@ export async function supprimerProduit(id: string): Promise<ResultatAction> {
     return { ok: false, erreur: "Données invalides." };
   }
 
+  // Fichiers du produit sur Cloudinary (à supprimer après le produit)
+  let fichiersDuProduit: (string | null)[] = [];
+
   try {
-    // 3a. Le produit a-t-il des mouvements de stock (réceptions, sorties, corrections) ?
+    // 3a. Le produit existe-t-il ? On garde au passage les identifiants de ses fichiers
+    const produit = await prisma.produit.findUnique({
+      where: { id },
+      select: { imagePublicId: true, ficheTechniquePublicId: true },
+    });
+    if (!produit) {
+      return { ok: false, erreur: "Ce produit n'existe plus. Actualisez la page." };
+    }
+    fichiersDuProduit = [produit.imagePublicId, produit.ficheTechniquePublicId];
+
+    // 3b. Le produit a-t-il des mouvements de stock (réceptions, sorties, corrections) ?
     const nbMouvements = await prisma.mouvementStock.count({ where: { produitId: id } });
     if (nbMouvements > 0) {
       return {
@@ -76,7 +91,7 @@ export async function supprimerProduit(id: string): Promise<ResultatAction> {
       };
     }
 
-    // 3b. Pas d'historique : suppression (les modèles partent avec lui)
+    // 3c. Pas d'historique : suppression (les modèles partent avec lui)
     await prisma.produit.delete({ where: { id } });
   } catch (erreur) {
     if (erreur instanceof Prisma.PrismaClientKnownRequestError) {
@@ -96,6 +111,77 @@ export async function supprimerProduit(id: string): Promise<ResultatAction> {
     return { ok: false, erreur: "Suppression impossible. Réessayez dans un instant." };
   }
 
+  // 3d. Le produit est supprimé : son image et sa fiche ne servent plus → suppression sur Cloudinary
+  await supprimerFichiersCloudinary(fichiersDuProduit);
+
+  // 4. Les pages Équipements seront relues dans la base
+  revalidatePath("/equipements");
+
+  // 5. Tout s'est bien passé
+  return { ok: true };
+}
+
+/** Fichiers envoyés sur Cloudinary par le formulaire (seulement s'ils ont été changés). */
+export type FichiersProduit = { image?: FichierEnvoye; fiche?: FichierEnvoye };
+
+/**
+ * Vérifie qu'un fichier envoyé vient bien de NOTRE compte Cloudinary et du bon dossier.
+ * Sans cette vérification, on pourrait enregistrer n'importe quelle image d'Internet.
+ * Renvoie un message d'erreur, ou null si tout va bien.
+ */
+function verifierFichierEnvoye(fichier: unknown, type: TypeFichier): string | null {
+  if (fichier === undefined) return null; // pas de nouveau fichier : rien à vérifier
+
+  const { url, publicId } = (fichier ?? {}) as { url?: unknown; publicId?: unknown };
+  const debutAdresse = `https://res.cloudinary.com/${process.env.CLOUDINARY_CLOUD_NAME}/image/upload/`;
+  const dossier = `${DOSSIERS[type].dossier}/`;
+
+  if (
+    typeof url !== "string" ||
+    typeof publicId !== "string" ||
+    !url.startsWith(debutAdresse) || // vient bien de notre compte
+    !publicId.startsWith(dossier) || // est bien rangé dans le bon dossier
+    !url.includes(publicId) // l'adresse correspond bien à cet identifiant
+  ) {
+    return type === "image" ? "Image invalide. Déposez-la à nouveau." : "Fiche technique invalide. Déposez-la à nouveau.";
+  }
+  return null;
+}
+
+/**
+ * Enregistre les modifications d'un produit existant (formulaire /equipements/[id]).
+ * - Le stock n'est JAMAIS pris du navigateur : il ne change que par la page Stock.
+ * - `fichiers` : nouvelle image et/ou nouvelle fiche, déjà envoyées sur Cloudinary par le navigateur.
+ * - Après l'enregistrement, les fichiers devenus inutiles sont supprimés de Cloudinary.
+ */
+export async function modifierProduit(
+  id: string,
+  donnees: DonneesProduit,
+  fichiers: FichiersProduit = {},
+): Promise<ResultatAction> {
+  // 1. TODO (connexion admin) : vérifier ici que l'admin est connecté
+
+  // 2. Les nouveaux fichiers viennent-ils bien de notre Cloudinary ?
+  if (typeof fichiers !== "object" || fichiers === null) {
+    return { ok: false, erreur: "Données invalides." };
+  }
+  const erreurFichier = verifierFichierEnvoye(fichiers.image, "image") ?? verifierFichierEnvoye(fichiers.fiche, "fiche");
+  if (erreurFichier) {
+    return { ok: false, erreur: erreurFichier };
+  }
+
+  // 3. Vérifications du produit + écriture dans la base (fonction ci-dessous)
+  const resultat = await enregistrerModifications(id, donnees, fichiers);
+
+  if (!resultat.ok) {
+    // Échec : les fichiers qui viennent d'être envoyés ne serviront à rien → on les supprime
+    await supprimerFichiersCloudinary([fichiers.image?.publicId, fichiers.fiche?.publicId]);
+    return { ok: false, erreur: resultat.erreur };
+  }
+
+  // Succès : les ANCIENS fichiers ne sont plus utilisés → on les supprime
+  await supprimerFichiersCloudinary(resultat.anciensPublicIds);
+
   // 4. Les pages Équipements seront relues dans la base
   revalidatePath("/equipements");
 
@@ -104,15 +190,19 @@ export async function supprimerProduit(id: string): Promise<ResultatAction> {
 }
 
 /**
- * Enregistre les modifications d'un produit existant (formulaire /equipements/[id]).
- * - Le stock n'est JAMAIS pris du navigateur : il ne change que par la page Stock.
- * - Tout est écrit dans une transaction : soit tout est enregistré, soit rien.
- * - L'image et la fiche technique ne changent pas ici (envoi des fichiers = étape Cloudinary).
+ * Partie « base de données » de modifierProduit (non exportée : appelée seulement par elle).
+ * Tout est écrit dans une transaction : soit tout est enregistré, soit rien.
+ * Renvoie aussi les identifiants Cloudinary des anciens fichiers remplacés.
  */
-export async function modifierProduit(id: string, donnees: DonneesProduit): Promise<ResultatAction> {
-  // 1. TODO (connexion admin) : vérifier ici que l'admin est connecté
+// Ce que renvoie la transaction : un message d'erreur, OU la liste des anciens fichiers
+type ResultatTransaction = { erreur: string } | { anciensPublicIds: string[] };
 
-  // 2. Vérifier les données reçues (mêmes règles que le formulaire)
+async function enregistrerModifications(
+  id: string,
+  donnees: DonneesProduit,
+  fichiers: FichiersProduit,
+): Promise<{ ok: true; anciensPublicIds: string[] } | { ok: false; erreur: string }> {
+  // Vérifier les données reçues (mêmes règles que le formulaire)
   if (typeof id !== "string" || id === "" || typeof donnees !== "object" || donnees === null) {
     return { ok: false, erreur: "Données invalides." };
   }
@@ -123,23 +213,28 @@ export async function modifierProduit(id: string, donnees: DonneesProduit): Prom
   }
 
   try {
-    // 3. Transaction : la fonction renvoie un message d'erreur, ou null si tout est enregistré.
-    //    Toutes les vérifications sont faites AVANT la première écriture.
-    const erreurTransaction = await prisma.$transaction(async (tx) => {
-      // a. Le produit tel qu'il est dans la base (stock + modèles actuels)
+    // Transaction : renvoie { erreur } si quelque chose ne va pas, sinon { anciensPublicIds }.
+    // Toutes les vérifications sont faites AVANT la première écriture.
+    const resultatTransaction = await prisma.$transaction(async (tx): Promise<ResultatTransaction> => {
+      // a. Le produit tel qu'il est dans la base (stock, modèles et fichiers actuels)
       const actuel = await tx.produit.findUnique({
         where: { id },
-        select: { stock: true, modeles: { select: { id: true, stock: true } } },
+        select: {
+          stock: true,
+          imagePublicId: true,
+          ficheTechniquePublicId: true,
+          modeles: { select: { id: true, stock: true } },
+        },
       });
-      if (!actuel) return "Ce produit n'existe plus. Actualisez la page.";
+      if (!actuel) return { erreur: "Ce produit n'existe plus. Actualisez la page." };
 
       // b. Les noms choisis dans les listes → leurs identifiants dans la base
       const categorie = await tx.categorie.findUnique({ where: { nom: donnees.categorie }, select: { id: true } });
-      if (!categorie) return `La catégorie « ${donnees.categorie} » n'existe plus. Actualisez la page.`;
+      if (!categorie) return { erreur: `La catégorie « ${donnees.categorie} » n'existe plus. Actualisez la page.` };
       const marque = await tx.marque.findUnique({ where: { nom: donnees.marque }, select: { id: true } });
-      if (!marque) return `La marque « ${donnees.marque} » n'existe plus. Actualisez la page.`;
+      if (!marque) return { erreur: `La marque « ${donnees.marque} » n'existe plus. Actualisez la page.` };
       const unite = await tx.unite.findUnique({ where: { nom: donnees.unitePuissance }, select: { id: true } });
-      if (!unite) return `L'unité « ${donnees.unitePuissance} » n'existe plus. Actualisez la page.`;
+      if (!unite) return { erreur: `L'unité « ${donnees.unitePuissance} » n'existe plus. Actualisez la page.` };
 
       // c. Classer les modèles : gardés (avec id), nouveaux (sans id), retirés (absents de la liste)
       const idsActuels = actuel.modeles.map((m) => m.id);
@@ -150,7 +245,7 @@ export async function modifierProduit(id: string, donnees: DonneesProduit): Prom
 
       // Sécurité : un modèle gardé doit bien appartenir à CE produit
       if (gardes.some((m) => !idsActuels.includes(m.id as string))) {
-        return "Un modèle ne correspond pas à ce produit. Actualisez la page.";
+        return { erreur: "Un modèle ne correspond pas à ce produit. Actualisez la page." };
       }
 
       // d. Règle du stock (aucune pièce ne doit disparaître)
@@ -160,7 +255,7 @@ export async function modifierProduit(id: string, donnees: DonneesProduit): Prom
         // Retirer un modèle qui a du stock est refusé… sauf s'il ne reste plus aucun modèle :
         // dans ce cas, son stock revient au produit
         if (gardes.length > 0) {
-          return "Un modèle retiré a encore du stock : retirez d'abord ses pièces depuis la page Stock.";
+          return { erreur: "Un modèle retiré a encore du stock : retirez d'abord ses pièces depuis la page Stock." };
         }
         stockProduit += stockDesRetires;
       }
@@ -189,6 +284,11 @@ export async function modifierProduit(id: string, donnees: DonneesProduit): Prom
           categorieId: categorie.id,
           marqueId: marque.id,
           uniteId: unite.id,
+          // Nouveaux fichiers. undefined (pas de nouveau fichier) = Prisma ne touche pas à la colonne
+          image: fichiers.image?.url,
+          imagePublicId: fichiers.image?.publicId,
+          ficheTechnique: fichiers.fiche?.url,
+          ficheTechniquePublicId: fichiers.fiche?.publicId,
         },
       });
 
@@ -214,12 +314,19 @@ export async function modifierProduit(id: string, donnees: DonneesProduit): Prom
         }
       }
 
-      return null; // aucune erreur : la transaction est validée
+      // f. Anciens fichiers remplacés (à supprimer de Cloudinary APRÈS la transaction)
+      //    null = ancienne image du dossier public/ (données de démo) : rien à supprimer
+      const anciensPublicIds: string[] = [];
+      if (fichiers.image && actuel.imagePublicId) anciensPublicIds.push(actuel.imagePublicId);
+      if (fichiers.fiche && actuel.ficheTechniquePublicId) anciensPublicIds.push(actuel.ficheTechniquePublicId);
+
+      return { anciensPublicIds }; // aucune erreur : la transaction est validée
     });
 
-    if (erreurTransaction) {
-      return { ok: false, erreur: erreurTransaction };
+    if ("erreur" in resultatTransaction) {
+      return { ok: false, erreur: resultatTransaction.erreur };
     }
+    return { ok: true, anciensPublicIds: resultatTransaction.anciensPublicIds };
   } catch (erreur) {
     // P2002 = valeur en double interdite par @@unique (deux modèles du même nom)
     if (erreur instanceof Prisma.PrismaClientKnownRequestError && erreur.code === "P2002") {
@@ -228,12 +335,6 @@ export async function modifierProduit(id: string, donnees: DonneesProduit): Prom
     console.error("modifierProduit :", erreur);
     return { ok: false, erreur: "Enregistrement impossible. Réessayez dans un instant." };
   }
-
-  // 4. Les pages Équipements seront relues dans la base
-  revalidatePath("/equipements");
-
-  // 5. Tout s'est bien passé
-  return { ok: true };
 }
 
 /* ---------------- Catégories, marques et unités ---------------- */

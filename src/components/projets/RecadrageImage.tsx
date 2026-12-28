@@ -71,6 +71,7 @@ export default function RecadrageImage({
         if (!blob) return;
         onApply({
           id: `recadree-${Date.now()}`,
+          fichier: new File([blob], "photo-recadree.jpg", { type: "image/jpeg" }),
           name: "photo-recadree.jpg",
           size: blob.size,
           url: URL.createObjectURL(blob),

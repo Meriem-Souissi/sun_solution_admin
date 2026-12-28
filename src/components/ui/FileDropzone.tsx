@@ -8,7 +8,9 @@ export interface LocalFile {
   id: string;
   name: string;
   size: number;
-  /** URL locale (aperçu) — rien n'est envoyé sur un serveur. */
+  /** Le fichier lui-même (pour l'envoyer, par exemple sur Cloudinary). */
+  fichier: File;
+  /** URL locale, pour l'aperçu dans la page. */
   url: string;
   isImage: boolean;
 }
@@ -18,6 +20,7 @@ let counter = 0;
 function toLocal(file: File): LocalFile {
   return {
     id: `f-${++counter}`,
+    fichier: file,
     name: file.name,
     size: file.size,
     url: URL.createObjectURL(file),
@@ -47,7 +50,7 @@ function formatSize(bytes: number) {
 
 /**
  * Zone de dépôt d'images ou de PDF avec aperçu.
- * Interface uniquement : les fichiers restent dans le navigateur.
+ * Les fichiers restent dans le navigateur ; le formulaire décide quand les envoyer.
  */
 export default function FileDropzone({
   accept = "image/*",
