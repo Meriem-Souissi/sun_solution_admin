@@ -14,7 +14,6 @@ import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/format";
 import { correspond } from "@/lib/recherche";
 import { ETAT_STOCK, etatStock, lignesStock, type EtatStock } from "@/lib/stock";
-import { CATEGORIES } from "@/mocks/equipements";
 import { MAINTENANT } from "@/mocks/maintenant";
 import type { DevisPanier, MouvementStock, Produit, Tone, TypeMouvement } from "@/types";
 import CorrectionInventaire, { type Correction } from "./CorrectionInventaire";
@@ -24,7 +23,8 @@ import ReceptionFournisseur, { type Reception } from "./ReceptionFournisseur";
   Page Stock (gestion interne, jamais affichée sur le site).
   - Onglet « État du stock » : une ligne par modèle, avec son état (mêmes règles que la page Équipements).
   - Onglet « Mouvements »    : l'historique des entrées et sorties, du plus récent au plus ancien.
-  Données fictives : rien n'est enregistré.
+  Produits, stock et historique : lus dans la base (par la page).
+  Réception et correction : encore simulées (prochaines étapes).
 */
 
 // Libellé et couleur de chaque type de mouvement
@@ -49,11 +49,13 @@ type LigneEtat = {
 export default function StockPage({
   produitsInitiaux,
   mouvementsInitiaux,
+  categories,
   devis,
   produitIdInitial,
 }: {
   produitsInitiaux: Produit[];
   mouvementsInitiaux: MouvementStock[];
+  categories: string[]; // liste du filtre « Catégorie » (lue dans la base par la page)
   devis: DevisPanier[];
   produitIdInitial?: string; // vient de l'adresse /stock?produit=… (lien de la fiche produit)
 }) {
@@ -375,7 +377,7 @@ export default function StockPage({
                 value={categorie}
                 onChange={(e) => setCategorie(e.target.value)}
                 placeholder="Toutes les catégories"
-                options={CATEGORIES.map((c) => ({ value: c, label: c }))}
+                options={categories.map((c) => ({ value: c, label: c }))}
               />
               <Select
                 aria-label="État du stock"
