@@ -11,13 +11,15 @@ import type { Produit } from "@/types";
 /*
   Fenêtre « Réception fournisseur » de la page Stock.
   On choisit le produit, le modèle et la quantité reçue (+ fournisseur et bon de livraison facultatifs).
-  « Valider » renvoie ces informations à la page Stock, qui met à jour le stock et l'historique.
+  « Valider » renvoie ces informations à la page Stock, qui les enregistre dans la base (Server Action).
+  La fenêtre reste ouverte (bouton grisé) jusqu'à la réponse du serveur.
 */
 
 // Ce que la fenêtre renvoie à la page Stock
 export type Reception = {
   produitId: string;
-  modele: string; // nom du modèle (ou du produit s'il n'a pas de modèle)
+  modeleId?: string; // identifiant du modèle dans la base (absent si le produit n'a pas de modèle)
+  modele: string; // nom du modèle (ou du produit s'il n'a pas de modèle), pour le message
   quantite: number;
   fournisseur: string;
   bonLivraison: string;
@@ -30,19 +32,21 @@ export default function ReceptionFournisseur({
 }: {
   produits: Produit[];
   onClose: () => void;
-  onValider: (reception: Reception) => void;
+  onValider: (reception: Reception) => Promise<void>; // enregistre, puis ferme la fenêtre si tout va bien
 }) {
   const [produitId, setProduitId] = useState("");
-  const [modele, setModele] = useState("");
+  const [modeleId, setModeleId] = useState(""); // "" = pas encore choisi
   const [quantite, setQuantite] = useState(0);
   const [fournisseur, setFournisseur] = useState("");
   const [bonLivraison, setBonLivraison] = useState("");
   const [erreurs, setErreurs] = useState<Record<string, string>>({});
+  const [envoiEnCours, setEnvoiEnCours] = useState(false); // true pendant l'enregistrement
 
   const produit = produits.find((p) => p.id === produitId);
   const aDesModeles = !!produit && produit.modeles.length > 0;
+  const modele = produit?.modeles.find((m) => m.id === modeleId);
   // Sans modèle, la ligne de stock porte le nom du produit
-  const nomLigne = aDesModeles ? modele : (produit?.nom ?? "");
+  const nomLigne = aDesModeles ? (modele?.nom ?? "") : (produit?.nom ?? "");
   // Stock actuel de la ligne choisie (pour afficher « 0 → 20 pièces »)
   const stockActuel = produit ? lignesStock(produit).find((l) => l.nom === nomLigne)?.stock : undefined;
 
@@ -54,25 +58,28 @@ export default function ReceptionFournisseur({
   // Changer de produit remet le modèle à zéro (les modèles ne sont plus les mêmes)
   function choisirProduit(id: string) {
     setProduitId(id);
-    setModele("");
+    setModeleId("");
     effacerErreur("produit");
   }
 
-  function valider() {
+  async function valider() {
     const nouvellesErreurs: Record<string, string> = {};
     if (!produit) nouvellesErreurs.produit = "Choisissez un produit.";
-    if (aDesModeles && !modele) nouvellesErreurs.modele = "Choisissez le modèle reçu.";
+    if (aDesModeles && !modeleId) nouvellesErreurs.modele = "Choisissez le modèle reçu.";
     if (quantite <= 0) nouvellesErreurs.quantite = "Indiquez la quantité reçue.";
     setErreurs(nouvellesErreurs);
     if (Object.keys(nouvellesErreurs).length > 0) return;
 
-    onValider({
+    setEnvoiEnCours(true);
+    await onValider({
       produitId,
+      modeleId: aDesModeles ? modeleId : undefined,
       modele: nomLigne,
       quantite,
       fournisseur: fournisseur.trim(),
       bonLivraison: bonLivraison.trim(),
     });
+    setEnvoiEnCours(false); // en cas d'erreur, la fenêtre reste ouverte : on réactive le bouton
   }
 
   return (
@@ -86,8 +93,8 @@ export default function ReceptionFournisseur({
           <Button variant="secondary" onClick={onClose}>
             Annuler
           </Button>
-          <Button variant="primary" icon="check" onClick={valider}>
-            Valider la réception
+          <Button variant="primary" icon="check" onClick={valider} disabled={envoiEnCours}>
+            {envoiEnCours ? "Enregistrement…" : "Valider la réception"}
           </Button>
         </>
       }
@@ -108,13 +115,13 @@ export default function ReceptionFournisseur({
           <Field label="Modèle" htmlFor="reception-modele" required error={erreurs.modele}>
             <Select
               id="reception-modele"
-              value={modele}
+              value={modeleId}
               onChange={(e) => {
-                setModele(e.target.value);
+                setModeleId(e.target.value);
                 effacerErreur("modele");
               }}
               placeholder="Choisir le modèle reçu"
-              options={produit.modeles.map((m) => ({ value: m.nom, label: `${m.nom} — ${m.stock} en stock` }))}
+              options={produit.modeles.map((m) => ({ value: m.id ?? m.nom, label: `${m.nom} — ${m.stock} en stock` }))}
             />
           </Field>
         )}

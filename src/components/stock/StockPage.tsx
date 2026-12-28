@@ -16,6 +16,8 @@ import { correspond } from "@/lib/recherche";
 import { ETAT_STOCK, etatStock, lignesStock, type EtatStock } from "@/lib/stock";
 import { MAINTENANT } from "@/mocks/maintenant";
 import type { DevisPanier, MouvementStock, Produit, Tone, TypeMouvement } from "@/types";
+// « as » : on renomme l'action pour ne pas la confondre avec la fonction de la page du même nom
+import { enregistrerReception as enregistrerReceptionServeur, type ResultatMouvement } from "@/actions/stock";
 import CorrectionInventaire, { type Correction } from "./CorrectionInventaire";
 import ReceptionFournisseur, { type Reception } from "./ReceptionFournisseur";
 
@@ -24,7 +26,7 @@ import ReceptionFournisseur, { type Reception } from "./ReceptionFournisseur";
   - Onglet « État du stock » : une ligne par modèle, avec son état (mêmes règles que la page Équipements).
   - Onglet « Mouvements »    : l'historique des entrées et sorties, du plus récent au plus ancien.
   Produits, stock et historique : lus dans la base (par la page).
-  Réception et correction : encore simulées (prochaines étapes).
+  Réception : enregistrée dans la base (Server Action). Correction : encore simulée (prochaine étape).
 */
 
 // Libellé et couleur de chaque type de mouvement
@@ -60,7 +62,7 @@ export default function StockPage({
   produitIdInitial?: string; // vient de l'adresse /stock?produit=… (lien de la fiche produit)
 }) {
   const toast = useToast();
-  // Copies locales : une réception modifie le stock et ajoute un mouvement (perdus au rechargement)
+  // Copies locales, mises à jour après chaque enregistrement réussi (sans recharger la page)
   const [produits, setProduits] = useState(produitsInitiaux);
   const [mouvements, setMouvements] = useState(mouvementsInitiaux);
   const [receptionOuverte, setReceptionOuverte] = useState(false);
@@ -68,34 +70,45 @@ export default function StockPage({
   const [onglet, setOnglet] = useState<"etat" | "mouvements">("etat");
 
   /* ---------- Réception fournisseur ---------- */
-  function enregistrerReception(r: Reception) {
-    // 1. On ajoute la quantité au bon modèle (ou au produit s'il n'a pas de modèle)
-    setProduits(
-      produits.map((p) => {
+  async function enregistrerReception(r: Reception) {
+    // 1. Envoi au serveur (Server Action) : il met à jour le stock ET crée le mouvement
+    let resultat: ResultatMouvement;
+    try {
+      resultat = await enregistrerReceptionServeur({
+        produitId: r.produitId,
+        modeleId: r.modeleId,
+        quantite: r.quantite,
+        fournisseur: r.fournisseur,
+        bonLivraison: r.bonLivraison,
+      });
+    } catch {
+      resultat = { ok: false, erreur: "Le serveur ne répond pas. Vérifiez votre connexion." };
+    }
+
+    // Erreur : la fenêtre reste ouverte, rien n'est perdu
+    if (!resultat.ok) {
+      toast(resultat.erreur, "error");
+      return;
+    }
+
+    // 2. Succès : on met l'écran à jour (sans recharger la page)
+    //    a. la quantité s'ajoute au bon modèle (ou au produit s'il n'a pas de modèle)
+    setProduits((liste) =>
+      liste.map((p) => {
         if (p.id !== r.produitId) return p;
         if (p.modeles.length === 0) return { ...p, stock: p.stock + r.quantite };
         return {
           ...p,
-          modeles: p.modeles.map((m) => (m.nom === r.modele ? { ...m, stock: m.stock + r.quantite } : m)),
+          modeles: p.modeles.map((m) => (m.id === r.modeleId ? { ...m, stock: m.stock + r.quantite } : m)),
         };
       }),
     );
-
-    // 2. On ajoute le mouvement en haut de l'historique
-    const mouvement: MouvementStock = {
-      id: `reception-${Date.now()}`,
-      date: MAINTENANT.toISOString(), // date « du jour » de la démo (29/11), comme les autres données
-      produitId: r.produitId,
-      modele: r.modele,
-      type: "reception",
-      quantite: r.quantite,
-      reference: r.bonLivraison || undefined, // champ vide → pas de référence
-      motif: r.fournisseur || undefined,
-    };
-    setMouvements([mouvement, ...mouvements]);
+    //    b. le mouvement renvoyé par le serveur (vraie date, vrai id) arrive en haut de l'historique
+    const mouvementCree = resultat.mouvement;
+    setMouvements((liste) => [mouvementCree, ...liste]);
 
     setReceptionOuverte(false);
-    toast(`Réception enregistrée : +${r.quantite} ${r.modele} (démo)`);
+    toast(`Réception enregistrée : +${r.quantite} ${r.modele}`);
   }
 
   /* ---------- Correction d'inventaire ---------- */
