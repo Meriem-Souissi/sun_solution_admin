@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
+import { changerVisibilite, type ResultatAction } from "@/actions/equipements";
 import Badge, { HighlightBadge } from "@/components/ui/Badge";
 import Button, { IconButton } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -19,10 +20,9 @@ import type { Produit } from "@/types";
 
 /*
   Catalogue des équipements (page /equipements du site).
-  - Interrupteur « En ligne » : affiche ou masque le produit sur le site.
-  - Suppression avec confirmation.
-  La liste est lue dans la base ; les changements (interrupteur, suppression)
-  sont encore simulés : perdus au rechargement (écriture = prochaine étape).
+  La liste est lue dans la base (par la page).
+  - Interrupteur « En ligne » : enregistré dans la base (Server Action).
+  - Suppression avec confirmation : encore simulée (prochaine étape).
 */
 
 // Les données viennent de la page (lues dans la base) : produits + listes des filtres
@@ -38,6 +38,8 @@ export default function EquipementsList({
   const toast = useToast();
   const [produits, setProduits] = useState(produitsInitiaux);
   const [aSupprimer, setASupprimer] = useState<Produit | null>(null);
+  // Produit dont la visibilité est en cours d'enregistrement (null = aucun)
+  const [idEnCours, setIdEnCours] = useState<string | null>(null);
 
   // Filtres ("" = pas de filtre)
   const [recherche, setRecherche] = useState("");
@@ -63,10 +65,31 @@ export default function EquipementsList({
 
   /* ---------- Actions ---------- */
 
-  // Interrupteur : en ligne ↔ masqué
-  function basculerVisibilite(produit: Produit, enLigne: boolean) {
-    setProduits(produits.map((p) => (p.id === produit.id ? { ...p, visibilite: enLigne ? "en_ligne" : "masque" } : p)));
-    toast(enLigne ? `« ${produit.nom} » est visible sur le site (démo)` : `« ${produit.nom} » est masqué sur le site (démo)`);
+  // Interrupteur : en ligne ↔ masqué (enregistré dans la base par une Server Action)
+  async function basculerVisibilite(produit: Produit, enLigne: boolean) {
+    setIdEnCours(produit.id); // désactive cet interrupteur pendant l'enregistrement
+
+    let resultat: ResultatAction;
+    try {
+      resultat = await changerVisibilite(produit.id, enLigne); // appel au serveur (comme une fonction normale)
+    } catch {
+      resultat = { ok: false, erreur: "Le serveur ne répond pas. Vérifiez votre connexion." };
+    }
+
+    setIdEnCours(null);
+
+    // Échec : on ne change rien à l'écran, l'interrupteur reste à sa place
+    if (!resultat.ok) {
+      toast(resultat.erreur, "error");
+      return;
+    }
+
+    // Succès : on met à jour la liste affichée.
+    // (liste) => … : on part toujours de la liste la plus récente (si plusieurs clics rapides)
+    setProduits((liste) =>
+      liste.map((p) => (p.id === produit.id ? { ...p, visibilite: enLigne ? "en_ligne" : "masque" } : p)),
+    );
+    toast(enLigne ? `« ${produit.nom} » est visible sur le site` : `« ${produit.nom} » est masqué sur le site`);
   }
 
   function supprimer(produit: Produit) {
@@ -128,7 +151,11 @@ export default function EquipementsList({
       className: "w-px whitespace-nowrap",
       sortValue: (p) => p.visibilite,
       render: (p) => (
-        <Switch checked={p.visibilite === "en_ligne"} onChange={(enLigne) => basculerVisibilite(p, enLigne)} />
+        <Switch
+          checked={p.visibilite === "en_ligne"}
+          onChange={(enLigne) => basculerVisibilite(p, enLigne)}
+          disabled={idEnCours === p.id}
+        />
       ),
     },
     {
@@ -258,6 +285,7 @@ export default function EquipementsList({
                       checked={p.visibilite === "en_ligne"}
                       onChange={(enLigne) => basculerVisibilite(p, enLigne)}
                       label={p.visibilite === "en_ligne" ? "En ligne" : "Masqué"}
+                      disabled={idEnCours === p.id}
                     />
                     <div className="flex gap-1.5">
                       <Link
