@@ -1,5 +1,6 @@
 "use client"; // nécessaire : on passe des fonctions (nbUtilisations) à ListeEditable
 
+import { ajouterElementListe, supprimerElementListe } from "@/actions/equipements";
 import ListeEditable from "@/components/ui/ListeEditable";
 import PageHeader from "@/components/ui/PageHeader";
 import type { Produit } from "@/types";
@@ -8,6 +9,7 @@ import type { Produit } from "@/types";
   Gestion des catégories, des marques et des unités de puissance du catalogue.
   Un élément encore utilisé par un produit ne peut pas être supprimé :
   il faut d'abord modifier ces produits.
+  Ajouts et suppressions : enregistrés dans la base (Server Actions).
 */
 
 export default function CategoriesMarques({
@@ -41,12 +43,16 @@ export default function CategoriesMarques({
           placeholder="Ex. : Câbles & connectique"
           initiaux={categories}
           nbUtilisations={(nom) => produits.filter((p) => p.categorie === nom).length}
+          onAjouter={(nom) => ajouterElementListe("categorie", nom)}
+          onSupprimer={(nom) => supprimerElementListe("categorie", nom)}
         />
         <ListeEditable
           titre="Marques"
           placeholder="Ex. : Fronius"
           initiaux={marques}
           nbUtilisations={(nom) => produits.filter((p) => p.marque === nom).length}
+          onAjouter={(nom) => ajouterElementListe("marque", nom)}
+          onSupprimer={(nom) => supprimerElementListe("marque", nom)}
         />
         {/* Unités de puissance (affichées à côté des puissances des modèles) */}
         <ListeEditable
@@ -54,6 +60,8 @@ export default function CategoriesMarques({
           placeholder="Ex. : kVA"
           initiaux={unites}
           nbUtilisations={(nom) => produits.filter((p) => p.unitePuissance === nom).length}
+          onAjouter={(nom) => ajouterElementListe("unite", nom)}
+          onSupprimer={(nom) => supprimerElementListe("unite", nom)}
         />
       </div>
     </>

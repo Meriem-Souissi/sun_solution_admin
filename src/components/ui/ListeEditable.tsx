@@ -6,11 +6,15 @@ import { Card, CardBody, CardHeader } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Field";
 import Icon from "@/components/ui/Icon";
 import { useToast } from "@/components/ui/Toast";
+import type { ResultatAction } from "@/actions/equipements";
 
 /*
   Une liste de noms avec ajout et suppression.
   Utilisée pour les catégories, marques et unités des équipements, et pour les catégories de projets.
   Un nom encore utilisé (par un produit, un projet…) ne peut pas être supprimé.
+
+  - Avec `onAjouter` / `onSupprimer` (Server Actions) : enregistré dans la base.
+  - Sans eux (catégories de projets, pour l'instant) : simulation (démo).
 */
 
 export default function ListeEditable({
@@ -19,35 +23,63 @@ export default function ListeEditable({
   initiaux,
   nbUtilisations,
   motUtilisation = "produit",
+  onAjouter,
+  onSupprimer,
 }: {
   titre: string;
   placeholder: string;
   initiaux: string[];
   nbUtilisations: (nom: string) => number; // nombre d'éléments (produits, projets…) qui utilisent ce nom
   motUtilisation?: string; // « produit » ou « projet » : affiché à côté du nombre
+  onAjouter?: (nom: string) => Promise<ResultatAction>; // enregistre l'ajout dans la base
+  onSupprimer?: (nom: string) => Promise<ResultatAction>; // enregistre la suppression dans la base
 }) {
   const toast = useToast();
   const [elements, setElements] = useState(initiaux);
   const [nouveau, setNouveau] = useState("");
+  const [enCours, setEnCours] = useState(false); // true pendant un enregistrement
 
-  function ajouter(e: FormEvent) {
+  /** Appelle une action (si elle existe) et renvoie true si tout s'est bien passé. */
+  async function enregistrer(action: ((nom: string) => Promise<ResultatAction>) | undefined, nom: string) {
+    if (!action) return true; // pas d'action = mode démo
+
+    setEnCours(true);
+    let resultat: ResultatAction;
+    try {
+      resultat = await action(nom);
+    } catch {
+      resultat = { ok: false, erreur: "Le serveur ne répond pas. Vérifiez votre connexion." };
+    }
+    setEnCours(false);
+
+    if (!resultat.ok) toast(resultat.erreur, "error");
+    return resultat.ok;
+  }
+
+  async function ajouter(e: FormEvent) {
     e.preventDefault(); // le formulaire ne recharge pas la page
     const nom = nouveau.trim();
     if (!nom) return;
 
-    // Pas de doublon (sans tenir compte des majuscules)
+    // Pas de doublon (sans tenir compte des majuscules) : vérifié ici pour un message immédiat,
+    // et revérifié par le serveur
     if (elements.some((el) => el.toLowerCase() === nom.toLowerCase())) {
       toast(`« ${nom} » existe déjà`, "error");
       return;
     }
-    setElements([...elements, nom]);
+
+    if (!(await enregistrer(onAjouter, nom))) return; // refus ou erreur : on garde la saisie
+
+    setElements((liste) => [...liste, nom]);
     setNouveau("");
-    toast(`« ${nom} » ajouté (démo)`);
+    toast(onAjouter ? `« ${nom} » ajouté` : `« ${nom} » ajouté (démo)`);
   }
 
-  function supprimer(nom: string) {
-    setElements(elements.filter((el) => el !== nom));
-    toast(`« ${nom} » supprimé (démo)`);
+  async function supprimer(nom: string) {
+    if (!(await enregistrer(onSupprimer, nom))) return; // refus ou erreur : le nom reste
+
+    setElements((liste) => liste.filter((el) => el !== nom));
+    toast(onSupprimer ? `« ${nom} » supprimé` : `« ${nom} » supprimé (démo)`);
   }
 
   return (
@@ -62,7 +94,7 @@ export default function ListeEditable({
           onChange={(e) => setNouveau(e.target.value)}
           placeholder={placeholder}
         />
-        <Button type="submit" variant="primary" icon="plus" disabled={!nouveau.trim()}>
+        <Button type="submit" variant="primary" icon="plus" disabled={!nouveau.trim() || enCours}>
           Ajouter
         </Button>
       </form>
@@ -80,7 +112,13 @@ export default function ListeEditable({
                   {nombre > 1 ? "s" : ""}
                 </span>
                 {nombre === 0 ? (
-                  <IconButton icon="trash" label={`Supprimer ${nom}`} danger onClick={() => supprimer(nom)} />
+                  <IconButton
+                    icon="trash"
+                    label={`Supprimer ${nom}`}
+                    danger
+                    onClick={() => supprimer(nom)}
+                    disabled={enCours}
+                  />
                 ) : (
                   // Suppression impossible : le bouton est remplacé par un cadenas grisé
                   <span

@@ -235,3 +235,106 @@ export async function modifierProduit(id: string, donnees: DonneesProduit): Prom
   // 5. Tout s'est bien passé
   return { ok: true };
 }
+
+/* ---------------- Catégories, marques et unités ---------------- */
+
+/** Les 3 listes gérées sur la page « Catégories, marques & unités ». */
+export type ListeEquipements = "categorie" | "marque" | "unite";
+
+// Mots affichés dans les messages (« La catégorie… », « La marque… », « L'unité… »)
+const LIBELLES: Record<ListeEquipements, string> = {
+  categorie: "La catégorie",
+  marque: "La marque",
+  unite: "L'unité",
+};
+
+/** Vrai si `liste` est bien l'une des 3 listes (la valeur vient du navigateur). */
+function estListeValide(liste: unknown): liste is ListeEquipements {
+  return liste === "categorie" || liste === "marque" || liste === "unite";
+}
+
+/** Ajoute un nom à une liste (catégories, marques ou unités). */
+export async function ajouterElementListe(liste: ListeEquipements, nom: string): Promise<ResultatAction> {
+  // 1. TODO (connexion admin) : vérifier ici que l'admin est connecté
+
+  // 2. Vérifier les données reçues
+  if (!estListeValide(liste) || typeof nom !== "string") {
+    return { ok: false, erreur: "Données invalides." };
+  }
+  const nomPropre = nom.trim();
+  if (nomPropre === "" || nomPropre.length > 60) {
+    return { ok: false, erreur: "Le nom doit contenir entre 1 et 60 caractères." };
+  }
+
+  try {
+    // 3a. Doublon sans tenir compte des majuscules (« jonsol » = « Jonsol »)
+    //     @unique dans la base, lui, fait la différence : on vérifie donc ici
+    const filtre = { nom: { equals: nomPropre, mode: "insensitive" as const } };
+    let existe;
+    if (liste === "categorie") existe = await prisma.categorie.findFirst({ where: filtre });
+    else if (liste === "marque") existe = await prisma.marque.findFirst({ where: filtre });
+    else existe = await prisma.unite.findFirst({ where: filtre });
+
+    if (existe) {
+      return { ok: false, erreur: `« ${nomPropre} » existe déjà.` };
+    }
+
+    // 3b. Ajout
+    if (liste === "categorie") await prisma.categorie.create({ data: { nom: nomPropre } });
+    else if (liste === "marque") await prisma.marque.create({ data: { nom: nomPropre } });
+    else await prisma.unite.create({ data: { nom: nomPropre } });
+  } catch (erreur) {
+    // P2002 = même nom ajouté au même moment par quelqu'un d'autre (@unique)
+    if (erreur instanceof Prisma.PrismaClientKnownRequestError && erreur.code === "P2002") {
+      return { ok: false, erreur: `« ${nomPropre} » existe déjà.` };
+    }
+    console.error("ajouterElementListe :", erreur);
+    return { ok: false, erreur: "Ajout impossible. Réessayez dans un instant." };
+  }
+
+  // 4. Les listes (filtres, formulaire) seront relues dans la base
+  revalidatePath("/equipements");
+
+  // 5. Tout s'est bien passé
+  return { ok: true };
+}
+
+/** Supprime un nom d'une liste. Refusé s'il est encore utilisé par un produit. */
+export async function supprimerElementListe(liste: ListeEquipements, nom: string): Promise<ResultatAction> {
+  // 1. TODO (connexion admin) : vérifier ici que l'admin est connecté
+
+  // 2. Vérifier les données reçues
+  if (!estListeValide(liste) || typeof nom !== "string" || nom === "") {
+    return { ok: false, erreur: "Données invalides." };
+  }
+
+  // 3. Suppression. Pas de comptage avant : la base refuse elle-même
+  //    si un produit utilise encore ce nom (onDelete: Restrict → erreur P2003)
+  try {
+    if (liste === "categorie") await prisma.categorie.delete({ where: { nom } });
+    else if (liste === "marque") await prisma.marque.delete({ where: { nom } });
+    else await prisma.unite.delete({ where: { nom } });
+  } catch (erreur) {
+    if (erreur instanceof Prisma.PrismaClientKnownRequestError) {
+      // P2003 = encore utilisé par au moins un produit
+      if (erreur.code === "P2003") {
+        return {
+          ok: false,
+          erreur: `${LIBELLES[liste]} « ${nom} » est utilisée par des produits : modifiez-les d'abord.`,
+        };
+      }
+      // P2025 = déjà supprimé
+      if (erreur.code === "P2025") {
+        return { ok: false, erreur: `« ${nom} » n'existe plus. Actualisez la page.` };
+      }
+    }
+    console.error("supprimerElementListe :", erreur);
+    return { ok: false, erreur: "Suppression impossible. Réessayez dans un instant." };
+  }
+
+  // 4. Les listes seront relues dans la base
+  revalidatePath("/equipements");
+
+  // 5. Tout s'est bien passé
+  return { ok: true };
+}
