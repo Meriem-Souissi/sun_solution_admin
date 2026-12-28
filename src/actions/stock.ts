@@ -1,7 +1,7 @@
 "use server"; // toutes les fonctions de ce fichier s'exécutent SUR LE SERVEUR
 
 /* ------------------------------------------------------------------
-   Server Actions de la page Stock (réception, correction).
+   Server Actions de la page Stock (réception fournisseur, correction d'inventaire).
 
    Mêmes étapes que src/actions/equipements.ts :
    1. (plus tard) vérifier que l'admin est connecté
@@ -113,6 +113,109 @@ export async function enregistrerReception(donnees: DonneesReception): Promise<R
     return { ok: true, mouvement: versMouvement(resultat) };
   } catch (erreur) {
     console.error("enregistrerReception :", erreur);
+    return { ok: false, erreur: "Enregistrement impossible. Réessayez dans un instant." };
+  }
+}
+
+/** Ce que la fenêtre « Correction d'inventaire » envoie. */
+export type DonneesCorrection = {
+  produitId: string;
+  modeleId?: string; // absent si le produit n'a pas de modèle
+  ecart: number; // pièces ajoutées (+2) ou retirées (−2) : JAMAIS le nouveau stock (voir plus bas)
+  motif: string; // obligatoire (ex. « Pièce endommagée : carton abîmé »)
+};
+
+const MOTIF_MAX = 200;
+
+/**
+ * Correction d'inventaire : ajoute ou retire des pièces et crée le mouvement « correction ».
+ * On reçoit l'ÉCART et pas le nouveau stock : si une réception a eu lieu entre-temps
+ * (autre onglet, autre admin), remplacer le stock par un chiffre calculé à l'écran l'effacerait.
+ */
+export async function enregistrerCorrection(donnees: DonneesCorrection): Promise<ResultatMouvement> {
+  // 1. TODO (connexion admin) : vérifier ici que l'admin est connecté
+
+  // 2. Vérifier les données reçues
+  if (
+    typeof donnees !== "object" ||
+    donnees === null ||
+    typeof donnees.produitId !== "string" ||
+    donnees.produitId === "" ||
+    (donnees.modeleId !== undefined && typeof donnees.modeleId !== "string")
+  ) {
+    return { ok: false, erreur: "Données invalides." };
+  }
+  if (!Number.isInteger(donnees.ecart) || donnees.ecart === 0 || Math.abs(donnees.ecart) > QUANTITE_MAX) {
+    return { ok: false, erreur: `Le nombre de pièces doit être un nombre entier entre 1 et ${QUANTITE_MAX}.` };
+  }
+  if (typeof donnees.motif !== "string" || donnees.motif.trim() === "") {
+    return { ok: false, erreur: "Choisissez un motif." };
+  }
+  if (donnees.motif.trim().length > MOTIF_MAX) {
+    return { ok: false, erreur: `Le motif et sa précision font au plus ${MOTIF_MAX} caractères.` };
+  }
+
+  try {
+    // 3. Transaction : le stock ET le mouvement, ou rien
+    const resultat = await prisma.$transaction(async (tx) => {
+      // a. Le produit et ses modèles (même contrôle que pour la réception)
+      const produit = await tx.produit.findUnique({
+        where: { id: donnees.produitId },
+        select: { id: true, nom: true, stock: true, modeles: { select: { id: true, nom: true, stock: true } } },
+      });
+      if (!produit) return "Ce produit n'existe plus. Actualisez la page.";
+
+      const aDesModeles = produit.modeles.length > 0;
+      const modele = produit.modeles.find((m) => m.id === donnees.modeleId);
+      if (aDesModeles && !donnees.modeleId) return "Choisissez le modèle à corriger.";
+      if (aDesModeles && !modele) return "Ce modèle ne correspond pas à ce produit. Actualisez la page.";
+      if (!aDesModeles && donnees.modeleId) return "Ce produit n'a pas de modèle. Actualisez la page.";
+
+      // b. Modification du stock AVEC UNE CONDITION : « seulement s'il reste assez de pièces ».
+      //    Pour retirer 2 pièces, il faut stock >= 2 ; pour en ajouter, stock >= 0 (toujours vrai).
+      //    La vérification et la modification se font en UNE opération dans PostgreSQL :
+      //    le stock ne peut donc jamais devenir négatif, même avec deux corrections au même moment.
+      const minimumNecessaire = donnees.ecart < 0 ? -donnees.ecart : 0;
+      const modification = { stock: { increment: donnees.ecart } }; // increment de −2 = retirer 2
+
+      const { count } = modele
+        ? await tx.modele.updateMany({ where: { id: modele.id, stock: { gte: minimumNecessaire } }, data: modification })
+        : await tx.produit.updateMany({ where: { id: produit.id, stock: { gte: minimumNecessaire } }, data: modification });
+
+      // count = nombre de lignes modifiées. 0 = la condition n'était pas remplie (pas assez de pièces)
+      if (count === 0) {
+        const stockActuel = modele ? modele.stock : produit.stock;
+        return stockActuel === 0
+          ? "Impossible : il n'y a aucune pièce en stock."
+          : `Impossible : il n'y a que ${stockActuel} pièce${stockActuel > 1 ? "s" : ""} en stock.`;
+      }
+
+      // c. Le mouvement dans l'historique
+      return tx.mouvementStock.create({
+        data: {
+          type: "correction",
+          quantite: donnees.ecart, // +2 ou −2
+          libelle: modele ? modele.nom : produit.nom,
+          motif: donnees.motif.trim(),
+          produitId: produit.id,
+          modeleId: modele ? modele.id : null,
+        },
+        select: SELECTION_MOUVEMENT,
+      });
+    });
+
+    if (typeof resultat === "string") {
+      return { ok: false, erreur: resultat };
+    }
+
+    // 4. Les pages Stock et Équipements seront relues dans la base
+    revalidatePath("/stock");
+    revalidatePath("/equipements");
+
+    // 5. On renvoie le mouvement créé
+    return { ok: true, mouvement: versMouvement(resultat) };
+  } catch (erreur) {
+    console.error("enregistrerCorrection :", erreur);
     return { ok: false, erreur: "Enregistrement impossible. Réessayez dans un instant." };
   }
 }

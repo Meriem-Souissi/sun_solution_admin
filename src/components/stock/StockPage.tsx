@@ -14,10 +14,13 @@ import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/format";
 import { correspond } from "@/lib/recherche";
 import { ETAT_STOCK, etatStock, lignesStock, type EtatStock } from "@/lib/stock";
-import { MAINTENANT } from "@/mocks/maintenant";
 import type { DevisPanier, MouvementStock, Produit, Tone, TypeMouvement } from "@/types";
 // « as » : on renomme l'action pour ne pas la confondre avec la fonction de la page du même nom
-import { enregistrerReception as enregistrerReceptionServeur, type ResultatMouvement } from "@/actions/stock";
+import {
+  enregistrerCorrection as enregistrerCorrectionServeur,
+  enregistrerReception as enregistrerReceptionServeur,
+  type ResultatMouvement,
+} from "@/actions/stock";
 import CorrectionInventaire, { type Correction } from "./CorrectionInventaire";
 import ReceptionFournisseur, { type Reception } from "./ReceptionFournisseur";
 
@@ -26,7 +29,7 @@ import ReceptionFournisseur, { type Reception } from "./ReceptionFournisseur";
   - Onglet « État du stock » : une ligne par modèle, avec son état (mêmes règles que la page Équipements).
   - Onglet « Mouvements »    : l'historique des entrées et sorties, du plus récent au plus ancien.
   Produits, stock et historique : lus dans la base (par la page).
-  Réception : enregistrée dans la base (Server Action). Correction : encore simulée (prochaine étape).
+  Réception et correction : enregistrées dans la base (Server Actions).
 */
 
 // Libellé et couleur de chaque type de mouvement
@@ -112,33 +115,44 @@ export default function StockPage({
   }
 
   /* ---------- Correction d'inventaire ---------- */
-  function enregistrerCorrection(c: Correction) {
-    // 1. On REMPLACE le stock par le stock compté (et non une addition comme pour la réception)
-    setProduits(
-      produits.map((p) => {
+  async function enregistrerCorrection(c: Correction) {
+    // 1. Envoi au serveur (Server Action) : il applique l'écart au stock ET crée le mouvement
+    let resultat: ResultatMouvement;
+    try {
+      resultat = await enregistrerCorrectionServeur({
+        produitId: c.produitId,
+        modeleId: c.modeleId,
+        ecart: c.ecart,
+        motif: c.motif,
+      });
+    } catch {
+      resultat = { ok: false, erreur: "Le serveur ne répond pas. Vérifiez votre connexion." };
+    }
+
+    // Refus (pas assez de pièces…) ou erreur : la fenêtre reste ouverte
+    if (!resultat.ok) {
+      toast(resultat.erreur, "error");
+      return;
+    }
+
+    // 2. Succès : on met l'écran à jour (sans recharger la page)
+    //    a. l'écart (+2 ou −2) s'applique au bon modèle (ou au produit s'il n'a pas de modèle)
+    setProduits((liste) =>
+      liste.map((p) => {
         if (p.id !== c.produitId) return p;
-        if (p.modeles.length === 0) return { ...p, stock: c.nouveauStock };
+        if (p.modeles.length === 0) return { ...p, stock: p.stock + c.ecart };
         return {
           ...p,
-          modeles: p.modeles.map((m) => (m.nom === c.modele ? { ...m, stock: c.nouveauStock } : m)),
+          modeles: p.modeles.map((m) => (m.id === c.modeleId ? { ...m, stock: m.stock + c.ecart } : m)),
         };
       }),
     );
-
-    // 2. Le mouvement garde l'écart (−2 ou +2) et le motif
-    const mouvement: MouvementStock = {
-      id: `correction-${Date.now()}`,
-      date: MAINTENANT.toISOString(), // date « du jour » de la démo (29/11), comme les autres données
-      produitId: c.produitId,
-      modele: c.modele,
-      type: "correction",
-      quantite: c.ecart,
-      motif: c.motif,
-    };
-    setMouvements([mouvement, ...mouvements]);
+    //    b. le mouvement renvoyé par le serveur arrive en haut de l'historique
+    const mouvementCree = resultat.mouvement;
+    setMouvements((liste) => [mouvementCree, ...liste]);
 
     setCorrectionOuverte(false);
-    toast(`Correction enregistrée : ${c.modele} → ${c.nouveauStock} pièce${c.nouveauStock > 1 ? "s" : ""} (démo)`);
+    toast(`Correction enregistrée : ${c.modele} (${c.ecart > 0 ? `+${c.ecart}` : `−${Math.abs(c.ecart)}`})`);
   }
 
   // Filtre « un seul produit » (lien depuis la fiche produit). Un id inconnu est ignoré.

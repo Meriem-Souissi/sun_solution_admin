@@ -13,7 +13,8 @@ import type { Produit } from "@/types";
 /*
   Fenêtre « Correction d'inventaire » de la page Stock.
   On choisit d'AJOUTER ou de RETIRER des pièces, puis la quantité et le motif.
-  « Valider » renvoie la correction à la page Stock, qui met le stock à jour et ajoute le mouvement.
+  « Valider » renvoie la correction à la page Stock, qui l'enregistre dans la base (Server Action).
+  La fenêtre reste ouverte (bouton grisé) jusqu'à la réponse du serveur.
 */
 
 type Sens = "ajouter" | "retirer";
@@ -27,9 +28,9 @@ const MOTIFS: Record<Sens, string[]> = {
 // Ce que la fenêtre renvoie à la page Stock
 export type Correction = {
   produitId: string;
-  modele: string; // nom du modèle (ou du produit s'il n'a pas de modèle)
-  nouveauStock: number; // stock après la correction
-  ecart: number; // pièces ajoutées (+2) ou retirées (−2)
+  modeleId?: string; // identifiant du modèle dans la base (absent si le produit n'a pas de modèle)
+  modele: string; // nom du modèle (ou du produit s'il n'a pas de modèle), pour le message
+  ecart: number; // pièces ajoutées (+2) ou retirées (−2) ; le serveur calcule le nouveau stock
   motif: string; // motif choisi + précision éventuelle
 };
 
@@ -40,20 +41,22 @@ export default function CorrectionInventaire({
 }: {
   produits: Produit[];
   onClose: () => void;
-  onValider: (correction: Correction) => void;
+  onValider: (correction: Correction) => Promise<void>; // enregistre, puis ferme la fenêtre si tout va bien
 }) {
   const [produitId, setProduitId] = useState("");
-  const [modele, setModele] = useState("");
+  const [modeleId, setModeleId] = useState(""); // "" = pas encore choisi
   const [sens, setSens] = useState<Sens | null>(null); // null = pas encore choisi
   const [quantite, setQuantite] = useState(0);
   const [motif, setMotif] = useState("");
   const [precision, setPrecision] = useState("");
   const [erreurs, setErreurs] = useState<Record<string, string>>({});
+  const [envoiEnCours, setEnvoiEnCours] = useState(false); // true pendant l'enregistrement
 
   const produit = produits.find((p) => p.id === produitId);
   const aDesModeles = !!produit && produit.modeles.length > 0;
+  const modele = produit?.modeles.find((m) => m.id === modeleId);
   // Sans modèle, la ligne de stock porte le nom du produit
-  const nomLigne = aDesModeles ? modele : (produit?.nom ?? "");
+  const nomLigne = aDesModeles ? (modele?.nom ?? "") : (produit?.nom ?? "");
   const stockActuel = produit ? lignesStock(produit).find((l) => l.nom === nomLigne)?.stock : undefined;
 
   // Écart signé : +quantité pour ajouter, −quantité pour retirer
@@ -74,7 +77,7 @@ export default function CorrectionInventaire({
   // Changer de produit remet le modèle à zéro
   function choisirProduit(id: string) {
     setProduitId(id);
-    setModele("");
+    setModeleId("");
     effacerErreur("produit");
   }
 
@@ -85,10 +88,10 @@ export default function CorrectionInventaire({
     setErreurs({ ...erreurs, sens: "", quantite: "" });
   }
 
-  function valider() {
+  async function valider() {
     const nouvellesErreurs: Record<string, string> = {};
     if (!produit) nouvellesErreurs.produit = "Choisissez un produit.";
-    if (aDesModeles && !modele) nouvellesErreurs.modele = "Choisissez le modèle à corriger.";
+    if (aDesModeles && !modeleId) nouvellesErreurs.modele = "Choisissez le modèle à corriger.";
     if (!sens) nouvellesErreurs.sens = "Choisissez Ajouter ou Retirer.";
     if (quantite <= 0) nouvellesErreurs.quantite = "Indiquez le nombre de pièces.";
     // Le stock ne peut pas devenir négatif
@@ -97,14 +100,16 @@ export default function CorrectionInventaire({
     setErreurs(nouvellesErreurs);
     if (Object.keys(nouvellesErreurs).length > 0 || stockActuel === undefined) return;
 
-    onValider({
+    setEnvoiEnCours(true);
+    await onValider({
       produitId,
+      modeleId: aDesModeles ? modeleId : undefined,
       modele: nomLigne,
-      nouveauStock: stockActuel + ecart,
       ecart,
       // Ex. : « Pièce endommagée : carton abîmé »
       motif: precision.trim() ? `${motif} : ${precision.trim()}` : motif,
     });
+    setEnvoiEnCours(false); // en cas d'erreur, la fenêtre reste ouverte : on réactive le bouton
   }
 
   return (
@@ -118,8 +123,8 @@ export default function CorrectionInventaire({
           <Button variant="secondary" onClick={onClose}>
             Annuler
           </Button>
-          <Button variant="primary" icon="check" onClick={valider}>
-            Valider la correction
+          <Button variant="primary" icon="check" onClick={valider} disabled={envoiEnCours}>
+            {envoiEnCours ? "Enregistrement…" : "Valider la correction"}
           </Button>
         </>
       }
@@ -140,13 +145,13 @@ export default function CorrectionInventaire({
           <Field label="Modèle" htmlFor="correction-modele" required error={erreurs.modele}>
             <Select
               id="correction-modele"
-              value={modele}
+              value={modeleId}
               onChange={(e) => {
-                setModele(e.target.value);
+                setModeleId(e.target.value);
                 effacerErreur("modele");
               }}
               placeholder="Choisir le modèle"
-              options={produit.modeles.map((m) => ({ value: m.nom, label: `${m.nom} — ${m.stock} en stock` }))}
+              options={produit.modeles.map((m) => ({ value: m.id ?? m.nom, label: `${m.nom} — ${m.stock} en stock` }))}
             />
           </Field>
         )}
