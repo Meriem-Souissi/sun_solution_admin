@@ -4,13 +4,6 @@ import type { CategorieProjet, Projet } from "@/types";
 
 export const CATEGORIES_PROJET: CategorieProjet[] = ["Centrale", "Résidentiel", "Collectivité", "Agriculture", "Off-Grid"];
 
-// Les 24 gouvernorats de Tunisie (liste du champ « Gouvernorat »)
-export const GOUVERNORATS = [
-  "Ariana", "Béja", "Ben Arous", "Bizerte", "Gabès", "Gafsa", "Jendouba", "Kairouan",
-  "Kasserine", "Kébili", "Le Kef", "Mahdia", "La Manouba", "Médenine", "Monastir", "Nabeul",
-  "Sfax", "Sidi Bouzid", "Siliana", "Sousse", "Tataouine", "Tozeur", "Tunis", "Zaghouan",
-];
-
 export const projets: Projet[] = [
   {
     id: "centrale-sidi-bouzid",

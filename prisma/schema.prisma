@@ -8,6 +8,7 @@
 //      npx prisma generate                                  (met à jour le code TypeScript)
 //
 //  Partie 1 : équipements (catégories, marques, unités, produits, modèles) et stock.
+//  Partie 2 : projets et catégories de projets.
 //  Les autres tables (études, devis panier, messages…) viendront ensuite.
 // =====================================================================
 
@@ -174,4 +175,48 @@ model MouvementStock {
   @@index([modeleId])
   @@index([date]) // la page Stock trie les mouvements par date
   @@map("mouvements_stock")
+}
+
+// =====================================================================
+//  Partie 2 : projets (page /projets du site : les réalisations)
+// =====================================================================
+
+// Projet visible ou non sur le site public
+enum PublicationStatut {
+  brouillon // pas encore visible sur le site
+  publie
+}
+
+// Catégorie de projet (ex. « Agriculture »)
+// Table séparée des catégories de produits : ce ne sont pas les mêmes listes.
+model CategorieProjet {
+  id      String   @id @default(cuid())
+  nom     String   @unique // pas deux catégories avec le même nom
+  projets Projet[] // les projets de cette catégorie
+
+  @@map("categories_projet")
+}
+
+// ---------------------------------------------------------------------
+//  Projet / référence (ex. « Centrale Photovoltaïque » à Sidi Bouzid)
+//  Ordre d'affichage : le plus récent en premier (dateCreation).
+// ---------------------------------------------------------------------
+model Projet {
+  id               String            @id @default(cuid())
+  titre            String
+  description      String
+  gouvernorat      String // un des 24 gouvernorats (liste fixe GOUVERNORATS, vérifiée par le serveur)
+  puissanceKwc     Float // toujours en kWc, 1 chiffre après la virgule (ex. 2.2) ; 1 MWc = 1 000 kWc
+  image            String // adresse de l'image
+  imagePublicId    String? // identifiant Cloudinary de l'image (pour la remplacer ou la supprimer)
+  statut           PublicationStatut @default(brouillon)
+  dateCreation     DateTime          @default(now()) // sert aussi à l'ordre d'affichage
+  dateModification DateTime          @updatedAt
+
+  // onDelete: Restrict → impossible de supprimer une catégorie encore utilisée par un projet
+  categorieId String
+  categorie   CategorieProjet @relation(fields: [categorieId], references: [id], onDelete: Restrict)
+
+  @@index([categorieId]) // filtre par catégorie
+  @@map("projets")
 }

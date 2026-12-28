@@ -16,7 +16,6 @@ import { cn } from "@/lib/cn";
 import { formatPuissance } from "@/lib/format";
 import { correspond } from "@/lib/recherche";
 import { PUBLICATION_STATUTS } from "@/lib/statuts";
-import { CATEGORIES_PROJET } from "@/mocks/projets";
 import type { CategorieProjet, Projet } from "@/types";
 
 /*
@@ -25,7 +24,13 @@ import type { CategorieProjet, Projet } from "@/types";
   ce sont eux qui alimentent « +X installations » et « xx MW » sur le site.
 */
 
-export default function ProjetsList({ projetsInitiaux }: { projetsInitiaux: Projet[] }) {
+export default function ProjetsList({
+  projetsInitiaux,
+  categories,
+}: {
+  projetsInitiaux: Projet[];
+  categories: string[]; // boutons du filtre (lus dans la base par la page)
+}) {
   const toast = useToast();
   const [projets, setProjets] = useState(projetsInitiaux);
   const [categorie, setCategorie] = useState<"toutes" | CategorieProjet>("toutes");
@@ -93,7 +98,7 @@ export default function ProjetsList({ projetsInitiaux }: { projetsInitiaux: Proj
         {/* ----- Filtres : catégories + recherche ----- */}
         <div className="flex flex-col gap-3 border-b border-(--line) p-4 xl:flex-row xl:items-center xl:justify-between">
           <div className="no-scrollbar flex gap-1 overflow-x-auto">
-            {(["toutes", ...CATEGORIES_PROJET] as const).map((c) => {
+            {(["toutes", ...categories] as const).map((c) => {
               const nombre = c === "toutes" ? projets.length : projets.filter((p) => p.categorie === c).length;
               const actif = c === categorie;
               return (

@@ -14,7 +14,7 @@ import NumberInput from "@/components/ui/NumberInput";
 import PageHeader from "@/components/ui/PageHeader";
 import { useToast } from "@/components/ui/Toast";
 import { formatPuissance } from "@/lib/format";
-import { CATEGORIES_PROJET, GOUVERNORATS } from "@/mocks/projets";
+import { GOUVERNORATS } from "@/lib/gouvernorats";
 import type { CategorieProjet, Projet, PublicationStatut } from "@/types";
 import RecadrageImage from "./RecadrageImage";
 
@@ -36,7 +36,13 @@ const PROJET_VIDE: Projet = {
   statut: "brouillon",
 };
 
-export default function ProjetForm({ projetInitial }: { projetInitial?: Projet }) {
+export default function ProjetForm({
+  projetInitial,
+  categories,
+}: {
+  projetInitial?: Projet;
+  categories: string[]; // liste « Catégorie » (lue dans la base par la page)
+}) {
   const router = useRouter();
   const toast = useToast();
   const estNouveau = !projetInitial;
@@ -117,7 +123,7 @@ export default function ProjetForm({ projetInitial }: { projetInitial?: Projet }
                   name="categorie"
                   value={projet.categorie}
                   onChange={(v) => modifier("categorie", v as CategorieProjet)}
-                  options={CATEGORIES_PROJET.map((c) => ({ value: c, label: c }))}
+                  options={categories.map((c) => ({ value: c, label: c }))}
                 />
               </Field>
 

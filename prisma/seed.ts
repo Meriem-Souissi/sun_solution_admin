@@ -16,6 +16,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { CATEGORIES, MARQUES, UNITES, produits } from "../src/mocks/equipements";
 import { mouvementsStock } from "../src/mocks/mouvementsStock";
+import { CATEGORIES_PROJET, projets } from "../src/mocks/projets";
 
 const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
@@ -33,6 +34,8 @@ async function main() {
     async (tx) => {
       // 1. On vide les tables, dans l'ordre INVERSE des liens
       //    (un mouvement dépend d'un produit, un produit dépend de sa marque…)
+      await tx.projet.deleteMany(); // un projet dépend de sa catégorie : on le supprime d'abord
+      await tx.categorieProjet.deleteMany();
       await tx.mouvementStock.deleteMany();
       await tx.modele.deleteMany();
       await tx.produit.deleteMany();
@@ -126,6 +129,34 @@ async function main() {
           },
         });
       }
+
+      // 5. Les catégories de projets, puis les projets
+      const idCategorieProjet = new Map<string, string>();
+      for (const nom of CATEGORIES_PROJET) {
+        const categorie = await tx.categorieProjet.create({ data: { nom } });
+        idCategorieProjet.set(nom, categorie.id);
+      }
+
+      // Les projets s'affichent du plus récent au plus ancien.
+      // Pour garder l'ordre des mocks, le 1er projet reçoit la date la plus récente,
+      // puis chaque projet suivant a 1 jour de moins.
+      const maintenant = Date.now();
+      const UN_JOUR = 24 * 60 * 60 * 1000;
+      for (const [index, p] of projets.entries()) {
+        await tx.projet.create({
+          data: {
+            id: p.id, // on garde l'id des mocks (mêmes adresses de pages qu'avant)
+            titre: p.titre,
+            description: p.description,
+            gouvernorat: p.gouvernorat,
+            puissanceKwc: p.puissanceKwc,
+            image: p.image,
+            statut: p.statut,
+            dateCreation: new Date(maintenant - index * UN_JOUR),
+            categorieId: trouverId(idCategorieProjet, p.categorie, "Catégorie de projet"),
+          },
+        });
+      }
     },
     { timeout: 30_000 }, // 30 s maximum pour toute la transaction
   );
@@ -138,6 +169,8 @@ async function main() {
   console.log(`   ${await prisma.produit.count()} produits`);
   console.log(`   ${await prisma.modele.count()} modèles`);
   console.log(`   ${await prisma.mouvementStock.count()} mouvements de stock`);
+  console.log(`   ${await prisma.categorieProjet.count()} catégories de projets`);
+  console.log(`   ${await prisma.projet.count()} projets`);
 }
 
 // Renvoie l'id correspondant à un nom, ou arrête le seed avec un message clair
