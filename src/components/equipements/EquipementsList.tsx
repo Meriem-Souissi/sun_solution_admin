@@ -15,17 +15,26 @@ import PageHeader from "@/components/ui/PageHeader";
 import { useToast } from "@/components/ui/Toast";
 import { correspond } from "@/lib/recherche";
 import { ETAT_STOCK, etatProduit, nbEnRupture, nbStockFaible, stockTotal, type EtatStock } from "@/lib/stock";
-import { CATEGORIES, MARQUES } from "@/mocks/equipements";
 import type { Produit } from "@/types";
 
 /*
   Catalogue des équipements (page /equipements du site).
   - Interrupteur « En ligne » : affiche ou masque le produit sur le site.
   - Suppression avec confirmation.
-  Changements simulés : perdus au rechargement (pas de base de données).
+  La liste est lue dans la base ; les changements (interrupteur, suppression)
+  sont encore simulés : perdus au rechargement (écriture = prochaine étape).
 */
 
-export default function EquipementsList({ produitsInitiaux }: { produitsInitiaux: Produit[] }) {
+// Les données viennent de la page (lues dans la base) : produits + listes des filtres
+export default function EquipementsList({
+  produitsInitiaux,
+  categories,
+  marques,
+}: {
+  produitsInitiaux: Produit[];
+  categories: string[];
+  marques: string[];
+}) {
   const toast = useToast();
   const [produits, setProduits] = useState(produitsInitiaux);
   const [aSupprimer, setASupprimer] = useState<Produit | null>(null);
@@ -180,14 +189,14 @@ export default function EquipementsList({ produitsInitiaux }: { produitsInitiaux
             value={categorie}
             onChange={(e) => setCategorie(e.target.value)}
             placeholder="Toutes les catégories"
-            options={CATEGORIES.map((c) => ({ value: c, label: c }))}
+            options={categories.map((c) => ({ value: c, label: c }))}
           />
           <Select
             aria-label="Marque"
             value={marque}
             onChange={(e) => setMarque(e.target.value)}
             placeholder="Toutes les marques"
-            options={MARQUES.map((m) => ({ value: m, label: m }))}
+            options={marques.map((m) => ({ value: m, label: m }))}
           />
           <Select
             aria-label="Visibilité"

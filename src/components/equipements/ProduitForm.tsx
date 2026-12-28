@@ -16,14 +16,7 @@ import PageHeader from "@/components/ui/PageHeader";
 import { useToast } from "@/components/ui/Toast";
 import { ETAT_STOCK, etatStock } from "@/lib/stock";
 import { parametres } from "@/mocks/parametres";
-import {
-  BADGES,
-  CALCULATEUR_LABELS,
-  CATEGORIES,
-  MARQUES,
-  UNITES,
-  produits,
-} from "@/mocks/equipements";
+import { BADGES, CALCULATEUR_LABELS } from "@/mocks/equipements"; // constantes fixes (pas dans la base)
 import type { Calculateur, Produit } from "@/types";
 
 /*
@@ -48,7 +41,7 @@ const PRODUIT_VIDE: Produit = {
   stock: 0,
   seuilAlerte: parametres.devis.seuilAlerteStock, // valeur réglée dans Paramètres
   visibilite: "en_ligne",
-  ordre: produits.length + 1, // ajouté en dernière position
+  ordre: 0, // remplacé par `ordreNouveau` (reçu de la page)
 };
 
 // Un modèle dans le formulaire : on lui ajoute une « cle » unique pour React
@@ -64,8 +57,17 @@ let prochaineCle = 1;
 
 export default function ProduitForm({
   produitInitial,
+  categories,
+  marques,
+  unites,
+  ordreNouveau = 1,
 }: {
   produitInitial?: Produit;
+  // Listes des menus déroulants, lues dans la base par la page
+  categories: string[];
+  marques: string[];
+  unites: string[];
+  ordreNouveau?: number; // ajout seulement : position du nouveau produit (en dernier)
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -73,7 +75,7 @@ export default function ProduitForm({
 
   // Toutes les valeurs du formulaire dans un seul objet
   const [produit, setProduit] = useState<Produit>(
-    produitInitial ?? PRODUIT_VIDE,
+    produitInitial ?? { ...PRODUIT_VIDE, ordre: ordreNouveau },
   );
   const [modeles, setModeles] = useState<ModeleForm[]>(
     (produitInitial?.modeles ?? []).map((m) => ({ ...m, cle: prochaineCle++ })),
@@ -252,7 +254,7 @@ export default function ProduitForm({
                   value={produit.categorie}
                   onChange={(e) => modifier("categorie", e.target.value)}
                   placeholder="Choisir une catégorie"
-                  options={CATEGORIES.map((c) => ({ value: c, label: c }))}
+                  options={categories.map((c) => ({ value: c, label: c }))}
                 />
               </Field>
 
@@ -267,7 +269,7 @@ export default function ProduitForm({
                   value={produit.marque}
                   onChange={(e) => modifier("marque", e.target.value)}
                   placeholder="Choisir une marque"
-                  options={MARQUES.map((m) => ({ value: m, label: m }))}
+                  options={marques.map((m) => ({ value: m, label: m }))}
                 />
               </Field>
 
@@ -370,7 +372,7 @@ export default function ProduitForm({
                     value={produit.unitePuissance}
                     onChange={(e) => modifier("unitePuissance", e.target.value)}
                     // Liste gérée dans la page « Catégories, marques & unités »
-                    options={UNITES.map((u) => ({ value: u, label: u }))}
+                    options={unites.map((u) => ({ value: u, label: u }))}
                   />
                 </Field>
                 <Field
