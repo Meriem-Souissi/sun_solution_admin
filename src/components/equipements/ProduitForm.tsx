@@ -14,7 +14,7 @@ import Modal, { ConfirmDialog } from "@/components/ui/Modal";
 import NumberInput from "@/components/ui/NumberInput";
 import PageHeader from "@/components/ui/PageHeader";
 import { useToast } from "@/components/ui/Toast";
-import { modifierProduit, supprimerProduit, type ResultatAction } from "@/actions/equipements";
+import { ajouterProduit, modifierProduit, supprimerProduit, type ResultatAction } from "@/actions/equipements";
 import { ETAT_STOCK, etatStock } from "@/lib/stock";
 import { envoyerVersCloudinary, type FichierEnvoye } from "@/lib/envoiCloudinary";
 import { type DonneesProduit, verifierProduit } from "@/lib/validationProduit";
@@ -26,8 +26,8 @@ import type { Calculateur, Produit } from "@/types";
   Formulaire d'un produit, utilisé pour :
   - l'ajout       (/equipements/nouveau)  → pas de `produitInitial`
   - la modification (/equipements/[id])   → `produitInitial` = le produit
-  Modification et suppression : enregistrées dans la base (Server Actions).
-  Ajout : encore simulé (il sera branché après Cloudinary).
+  Ajout, modification et suppression : enregistrés dans la base (Server Actions).
+  Le stock de départ (ajout seulement) crée un mouvement « Stock initial ».
 */
 
 // Valeurs d'un nouveau produit vide
@@ -218,18 +218,9 @@ export default function ProduitForm({
       return;
     }
 
-    // 3. Ajout d'un produit : encore simulé (il sera branché après Cloudinary)
-    if (estNouveau) {
-      toast(`« ${produit.nom} » ajouté au catalogue (démo)`);
-      demarrerChargement();
-      router.push("/equipements");
-      return;
-    }
-
-    // 4. Modification
     setEnregistrementEnCours(true); // grise le bouton (évite un double clic)
 
-    // 4a. D'abord, envoyer la nouvelle image et/ou la nouvelle fiche sur Cloudinary
+    // 3. D'abord, envoyer la nouvelle image et/ou la nouvelle fiche sur Cloudinary
     let imageEnvoyee: FichierEnvoye | undefined;
     let ficheEnvoyee: FichierEnvoye | undefined;
     try {
@@ -256,12 +247,23 @@ export default function ProduitForm({
       return;
     }
 
-    // 4b. Ensuite, enregistrer le produit (Server Action)
+    // 4. Ensuite, enregistrer le produit (Server Action).
+    //    Les nouveaux fichiers (déjà sur Cloudinary) sont envoyés avec le produit.
     setEtapeEnvoi("Enregistrement…");
+    const fichiers = { image: imageEnvoyee, fiche: ficheEnvoyee };
     let resultat: ResultatAction;
     try {
-      // Les nouveaux fichiers (déjà sur Cloudinary) sont envoyés avec le produit
-      resultat = await modifierProduit(produit.id, donnees, { image: imageEnvoyee, fiche: ficheEnvoyee });
+      if (estNouveau) {
+        // Ajout : avec le stock de départ (produit sans modèle, ou chaque modèle)
+        resultat = await ajouterProduit(
+          donnees,
+          { produit: produit.stock, modeles: modeles.map((m) => m.stock) },
+          fichiers,
+        );
+      } else {
+        // Modification : le stock n'est pas envoyé (il ne change que par la page Stock)
+        resultat = await modifierProduit(produit.id, donnees, fichiers);
+      }
     } catch {
       resultat = { ok: false, erreur: "Le serveur ne répond pas. Vérifiez votre connexion." };
     }
@@ -275,7 +277,7 @@ export default function ProduitForm({
     }
 
     // Succès : retour à la liste
-    toast("Modifications enregistrées");
+    toast(estNouveau ? `« ${produit.nom.trim()} » ajouté au catalogue` : "Modifications enregistrées");
     demarrerChargement(); // affiche la barre de progression en haut
     router.push("/equipements");
   }

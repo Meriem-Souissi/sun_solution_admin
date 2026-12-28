@@ -337,6 +337,165 @@ async function enregistrerModifications(
   }
 }
 
+/** Stock de départ saisi à la création : celui du produit (sans modèle) ou celui de chaque modèle. */
+export type StockInitial = {
+  produit: number; // utilisé seulement si le produit n'a AUCUN modèle
+  modeles: number[]; // dans le même ordre que donnees.modeles
+};
+
+/**
+ * Ajoute un nouveau produit (formulaire /equipements/nouveau).
+ * - L'image est obligatoire (déjà envoyée sur Cloudinary par le navigateur).
+ * - Le stock de départ est autorisé : il crée un mouvement « Stock initial » dans l'historique,
+ *   pour que chaque pièce ait une trace dès le premier jour.
+ */
+export async function ajouterProduit(
+  donnees: DonneesProduit,
+  stockInitial: StockInitial,
+  fichiers: FichiersProduit,
+): Promise<ResultatAction> {
+  // 1. TODO (connexion admin) : vérifier ici que l'admin est connecté
+
+  // 2a. Fichiers : l'image est obligatoire, et doit venir de notre Cloudinary
+  if (typeof fichiers !== "object" || fichiers === null) {
+    return { ok: false, erreur: "Données invalides." };
+  }
+  if (!fichiers.image) {
+    return { ok: false, erreur: "Ajoutez une image du produit." };
+  }
+  const erreurFichier = verifierFichierEnvoye(fichiers.image, "image") ?? verifierFichierEnvoye(fichiers.fiche, "fiche");
+  if (erreurFichier) {
+    return { ok: false, erreur: erreurFichier };
+  }
+
+  // 2b à 3 : vérifications + écriture (fonction ci-dessous)
+  const resultat = await creerProduit(donnees, stockInitial, fichiers);
+
+  if (!resultat.ok) {
+    // Échec : les fichiers qui viennent d'être envoyés ne serviront à rien → on les supprime
+    await supprimerFichiersCloudinary([fichiers.image.publicId, fichiers.fiche?.publicId]);
+    return resultat;
+  }
+
+  // 4. Les pages Équipements (et Stock) seront relues dans la base
+  revalidatePath("/equipements");
+  revalidatePath("/stock");
+
+  // 5. Tout s'est bien passé
+  return { ok: true };
+}
+
+/** Partie « base de données » de ajouterProduit (non exportée). */
+async function creerProduit(
+  donnees: DonneesProduit,
+  stockInitial: StockInitial,
+  fichiers: FichiersProduit,
+): Promise<ResultatAction> {
+  // 2b. Vérifier le produit (mêmes règles que le formulaire)
+  if (typeof donnees !== "object" || donnees === null) {
+    return { ok: false, erreur: "Données invalides." };
+  }
+  const erreurs = verifierProduit(donnees);
+  const premiereErreur = Object.values(erreurs)[0];
+  if (premiereErreur) {
+    return { ok: false, erreur: premiereErreur };
+  }
+  // Un nouveau produit n'a que des nouveaux modèles (aucun id)
+  if (donnees.modeles.some((m) => m.id !== undefined)) {
+    return { ok: false, erreur: "Données invalides." };
+  }
+
+  // 2c. Vérifier le stock de départ : nombres entiers, 0 ou plus, un par modèle
+  const estStockValide = (n: unknown) => typeof n === "number" && Number.isInteger(n) && n >= 0;
+  if (
+    typeof stockInitial !== "object" ||
+    stockInitial === null ||
+    !estStockValide(stockInitial.produit) ||
+    !Array.isArray(stockInitial.modeles) ||
+    stockInitial.modeles.length !== donnees.modeles.length ||
+    !stockInitial.modeles.every(estStockValide)
+  ) {
+    return { ok: false, erreur: "Le stock de départ doit être un nombre entier (0 ou plus)." };
+  }
+  const aDesModeles = donnees.modeles.length > 0;
+
+  try {
+    // 3. Transaction : le produit, ses modèles et les mouvements « Stock initial », tout ou rien
+    const erreurTransaction = await prisma.$transaction(async (tx) => {
+      // a. Les noms choisis dans les listes → leurs identifiants
+      const categorie = await tx.categorie.findUnique({ where: { nom: donnees.categorie }, select: { id: true } });
+      if (!categorie) return `La catégorie « ${donnees.categorie} » n'existe plus. Actualisez la page.`;
+      const marque = await tx.marque.findUnique({ where: { nom: donnees.marque }, select: { id: true } });
+      if (!marque) return `La marque « ${donnees.marque} » n'existe plus. Actualisez la page.`;
+      const unite = await tx.unite.findUnique({ where: { nom: donnees.unitePuissance }, select: { id: true } });
+      if (!unite) return `L'unité « ${donnees.unitePuissance} » n'existe plus. Actualisez la page.`;
+
+      // b. Le produit et ses modèles (créés ensemble). L'id est généré par la base.
+      const produit = await tx.produit.create({
+        data: {
+          nom: donnees.nom.trim(),
+          description: donnees.description.trim(),
+          caracteristiques: donnees.caracteristiques.map((c) => c.trim()).filter((c) => c !== ""),
+          badge: donnees.badge?.trim() || null,
+          calculateur: donnees.calculateur ?? null,
+          seuilAlerte: donnees.seuilAlerte,
+          visibilite: donnees.visibilite,
+          ordre: donnees.ordre,
+          stock: aDesModeles ? 0 : stockInitial.produit, // avec des modèles, le stock est sur chaque modèle
+          image: fichiers.image!.url, // vérifiée plus haut (ajouterProduit)
+          imagePublicId: fichiers.image!.publicId,
+          ficheTechnique: fichiers.fiche?.url ?? null,
+          ficheTechniquePublicId: fichiers.fiche?.publicId ?? null,
+          categorieId: categorie.id,
+          marqueId: marque.id,
+          uniteId: unite.id,
+          modeles: {
+            create: donnees.modeles.map((m, index) => ({
+              nom: m.nom.trim(),
+              puissance: m.puissance,
+              ordre: index + 1,
+              stock: stockInitial.modeles[index],
+            })),
+          },
+        },
+        // On récupère les modèles créés (avec leur id) pour les mouvements
+        select: { id: true, nom: true, modeles: { select: { id: true, nom: true, stock: true } } },
+      });
+
+      // c. Un mouvement « Stock initial » pour chaque stock de départ supérieur à 0
+      //    (type « correction » : ce n'est pas une livraison fournisseur, c'est un comptage)
+      const mouvements = aDesModeles
+        ? produit.modeles.map((m) => ({ quantite: m.stock, libelle: m.nom, modeleId: m.id }))
+        : [{ quantite: stockInitial.produit, libelle: produit.nom, modeleId: null }];
+
+      for (const mvt of mouvements) {
+        if (mvt.quantite === 0) continue;
+        await tx.mouvementStock.create({
+          data: {
+            type: "correction",
+            quantite: mvt.quantite,
+            libelle: mvt.libelle, // nom au moment du mouvement (gardé même si le modèle est renommé)
+            motif: "Stock initial",
+            produitId: produit.id,
+            modeleId: mvt.modeleId,
+          },
+        });
+      }
+
+      return null; // aucune erreur : la transaction est validée
+    });
+
+    if (erreurTransaction) {
+      return { ok: false, erreur: erreurTransaction };
+    }
+  } catch (erreur) {
+    console.error("ajouterProduit :", erreur);
+    return { ok: false, erreur: "Ajout impossible. Réessayez dans un instant." };
+  }
+
+  return { ok: true };
+}
+
 /* ---------------- Catégories, marques et unités ---------------- */
 
 /** Les 3 listes gérées sur la page « Catégories, marques & unités ». */
