@@ -15,7 +15,12 @@ import { PrismaClient } from "@/generated/prisma/client";
 
 // 1. L'adresse de la base vient du fichier .env (chargé automatiquement par Next)
 const adresse = process.env.DATABASE_URL;
-if (!adresse) {
+
+// Pendant « next build », Next ouvre ce fichier pour analyser les pages,
+// mais ne lit jamais la base : on ne bloque donc pas le build (ex. sur Vercel, sans .env)
+const pendantLeBuild = process.env.NEXT_PHASE === "phase-production-build";
+
+if (!adresse && !pendantLeBuild) {
   throw new Error("DATABASE_URL est manquante : vérifiez le fichier .env");
 }
 
