@@ -48,6 +48,7 @@ const PRODUIT_VIDE: Produit = {
 // (nécessaire pour supprimer une ligne au milieu sans mélanger les champs)
 type ModeleForm = {
   cle: number;
+  id?: string; // identifiant dans la base (absent pour un modèle ajouté dans ce formulaire)
   nom: string;
   puissance: number;
   stock: number;

@@ -138,7 +138,8 @@ export type Produit = {
   calculateur?: Calculateur;
   unitePuissance: string; // une des unités de la liste « Unités de puissance » (ex. « kW »)
   // Modèles (utilisés par les calculateurs du site) avec leur stock
-  modeles: { nom: string; puissance: number; stock: number }[];
+  // id = identifiant du modèle dans la base (absent pour un modèle pas encore enregistré)
+  modeles: { id?: string; nom: string; puissance: number; stock: number }[];
   stock: number; // stock du produit, utilisé seulement s'il n'a AUCUN modèle
   seuilAlerte: number; // « stock faible » à partir de ce nombre de pièces (par défaut 10)
   visibilite: VisibiliteStatut;

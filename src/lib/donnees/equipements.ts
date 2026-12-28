@@ -48,7 +48,7 @@ async function lireProduits(filtre: Prisma.ProduitWhereInput): Promise<Produit[]
       unite: { select: { nom: true } },
       modeles: {
         orderBy: { ordre: "asc" },
-        select: { nom: true, puissance: true, stock: true },
+        select: { id: true, nom: true, puissance: true, stock: true }, // id : pour savoir QUEL modèle modifier
       },
     },
   });
