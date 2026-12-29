@@ -18,6 +18,7 @@ import { CATEGORIES, MARQUES, UNITES, produits } from "../src/mocks/equipements"
 import { mouvementsStock } from "../src/mocks/mouvementsStock";
 import { nouveautes } from "../src/mocks/nouveautes";
 import { CATEGORIES_PROJET, projets } from "../src/mocks/projets";
+import { PARAMETRES_DEFAUT } from "../src/lib/parametresDefaut";
 
 const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
@@ -182,6 +183,15 @@ async function main() {
   );
 
   // Petit résumé dans le terminal
+  // 7. Les paramètres : créés SEULEMENT s'ils n'existent pas encore.
+  //    Ce ne sont pas des données de démo : relancer le seed ne doit pas effacer les vrais réglages.
+  //    upsert avec « update: {} » = si la ligne existe, on n'y touche pas.
+  await prisma.parametres.upsert({
+    where: { id: "principal" },
+    update: {},
+    create: { id: "principal", ...PARAMETRES_DEFAUT },
+  });
+
   console.log("✅ Base remplie :");
   console.log(`   ${await prisma.categorie.count()} catégories`);
   console.log(`   ${await prisma.marque.count()} marques`);
@@ -192,6 +202,7 @@ async function main() {
   console.log(`   ${await prisma.categorieProjet.count()} catégories de projets`);
   console.log(`   ${await prisma.projet.count()} projets`);
   console.log(`   ${await prisma.nouveaute.count()} nouveautés`);
+  console.log(`   ${await prisma.parametres.count()} ligne de paramètres`);
 }
 
 // Renvoie l'id correspondant à un nom, ou arrête le seed avec un message clair

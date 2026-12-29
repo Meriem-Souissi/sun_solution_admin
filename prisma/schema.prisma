@@ -10,6 +10,7 @@
 //  Partie 1 : équipements (catégories, marques, unités, produits, modèles) et stock.
 //  Partie 2 : projets et catégories de projets.
 //  Partie 3 : nouveautés (carrousel de la page d'accueil).
+//  Partie 4 : paramètres (une seule ligne).
 //  Les autres tables (études, devis panier, messages…) viendront ensuite.
 // =====================================================================
 
@@ -249,4 +250,48 @@ model Nouveaute {
   dateModification DateTime          @updatedAt
 
   @@map("nouveautes")
+}
+
+// =====================================================================
+//  Partie 4 : paramètres du site et de l'espace admin
+// =====================================================================
+
+// ---------------------------------------------------------------------
+//  Paramètres : UNE SEULE LIGNE, d'id « principal ».
+//  L'id est toujours le même : une 2e ligne est donc impossible.
+//  Écriture avec upsert (mise à jour, ou création si la ligne n'existe pas encore).
+// ---------------------------------------------------------------------
+model Parametres {
+  id String @id @default("principal")
+
+  // a) Coordonnées (section Contact du site, pied de page, devis)
+  email     String
+  telephone String
+  adresse   String
+  lienMaps  String // lien Google Maps (vide accepté)
+  slogan    String
+
+  // b) Chiffres de la page d'accueil
+  calculAuto        Boolean @default(true) // true = installations et puissance calculées depuis les projets publiés
+  installations     Int // valeur MANUELLE (utilisée seulement si calculAuto = false)
+  puissanceKwc      Float // valeur MANUELLE, en kWc (même type que la puissance des projets)
+  anneesExperience  Int
+  garantiePanneaux  Int // en années
+  clientsSatisfaits Int // en %
+
+  // c) Notifications par e-mail (l'envoi viendra avec la partie Messages)
+  destinataires    String[] // liste d'adresses, rangée dans UNE colonne (tableau PostgreSQL)
+  notifEtudes      Boolean
+  notifMessages    Boolean
+  notifDevisPanier Boolean
+
+  // d) Devis et stock (valeurs proposées par défaut)
+  tauxTva          Int // en % (7, 13, 19…)
+  validiteJours    Int
+  texteBasDePage   String
+  seuilAlerteStock Int // seuil d'alerte proposé pour un nouveau produit
+
+  dateModification DateTime @updatedAt
+
+  @@map("parametres")
 }

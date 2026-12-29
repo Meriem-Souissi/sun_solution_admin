@@ -7,9 +7,9 @@ import type { Parametres } from "@/types";
 */
 export const parametres: Parametres = {
   entreprise: {
-    email: "info@sun-sol.tn",
+    email: "contact@sun-sol.tn",
     telephone: "+216 71 781 089",
-    adresse: "Rue De Riadh, Mutuelleville, Tunisie",
+    adresse: "3 Rue Riadh, Mutuelleville, 1082 El Menzah, Tunis",
     lienMaps: "https://www.google.com/maps/place/CCDH+Training/@36.8348083,10.165009,17z",
     slogan: "Votre satisfaction est notre engagement",
   },
@@ -22,7 +22,7 @@ export const parametres: Parametres = {
     clientsSatisfaits: 98,
   },
   notifications: {
-    destinataires: ["info@sun-sol.tn"],
+    destinataires: ["contact@sun-sol.tn"],
     etudes: true,
     messages: true,
     devisPanier: true,
