@@ -34,9 +34,10 @@ cloudinary.config({
 export const DOSSIERS = {
   image: { dossier: "sun-solution/equipements/images", formats: "jpg,jpeg,png,webp" },
   fiche: { dossier: "sun-solution/equipements/fiches", formats: "pdf" },
+  projet: { dossier: "sun-solution/projets", formats: "jpg,jpeg,png,webp" }, // photos des réalisations
 } as const;
 
-export type TypeFichier = keyof typeof DOSSIERS; // "image" | "fiche"
+export type TypeFichier = keyof typeof DOSSIERS; // "image" | "fiche" | "projet"
 
 /**
  * Supprime des fichiers de Cloudinary (anciens fichiers remplacés, ou fichiers d'un produit supprimé).

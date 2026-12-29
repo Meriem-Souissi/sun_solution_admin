@@ -17,15 +17,19 @@ export type FichierEnvoye = {
 
 // Tailles maximales (le plan gratuit de Cloudinary refuse au-delà de 10 Mo)
 const TAILLE_MAX = {
-  image: 5 * 1024 * 1024, // 5 Mo
-  fiche: 10 * 1024 * 1024, // 10 Mo
+  image: 5 * 1024 * 1024, // 5 Mo (image d'un produit)
+  fiche: 10 * 1024 * 1024, // 10 Mo (fiche technique PDF)
+  projet: 5 * 1024 * 1024, // 5 Mo (photo d'un projet)
 };
+
+/** Types d'envoi acceptés par /api/cloudinary/signature. */
+export type TypeEnvoi = keyof typeof TAILLE_MAX; // "image" | "fiche" | "projet"
 
 /**
  * Envoie un fichier sur Cloudinary et renvoie son adresse et son identifiant.
  * En cas de problème, lance une erreur avec un message en français (à afficher dans un toast).
  */
-export async function envoyerVersCloudinary(fichier: File, type: "image" | "fiche"): Promise<FichierEnvoye> {
+export async function envoyerVersCloudinary(fichier: File, type: TypeEnvoi): Promise<FichierEnvoye> {
   // 0. Taille vérifiée avant l'envoi (évite d'attendre pour rien)
   if (fichier.size > TAILLE_MAX[type]) {
     const maxMo = TAILLE_MAX[type] / 1024 / 1024;

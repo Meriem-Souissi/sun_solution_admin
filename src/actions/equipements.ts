@@ -16,9 +16,10 @@
 
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@/generated/prisma/client";
-import { DOSSIERS, supprimerFichiersCloudinary, type TypeFichier } from "@/lib/cloudinary";
+import { supprimerFichiersCloudinary } from "@/lib/cloudinary";
 import type { FichierEnvoye } from "@/lib/envoiCloudinary";
 import { prisma } from "@/lib/prisma";
+import { verifierFichierEnvoye } from "@/lib/verificationCloudinary";
 import { type DonneesProduit, verifierProduit } from "@/lib/validationProduit";
 
 /** Réponse renvoyée par chaque action au composant qui l'appelle. */
@@ -123,30 +124,6 @@ export async function supprimerProduit(id: string): Promise<ResultatAction> {
 
 /** Fichiers envoyés sur Cloudinary par le formulaire (seulement s'ils ont été changés). */
 export type FichiersProduit = { image?: FichierEnvoye; fiche?: FichierEnvoye };
-
-/**
- * Vérifie qu'un fichier envoyé vient bien de NOTRE compte Cloudinary et du bon dossier.
- * Sans cette vérification, on pourrait enregistrer n'importe quelle image d'Internet.
- * Renvoie un message d'erreur, ou null si tout va bien.
- */
-function verifierFichierEnvoye(fichier: unknown, type: TypeFichier): string | null {
-  if (fichier === undefined) return null; // pas de nouveau fichier : rien à vérifier
-
-  const { url, publicId } = (fichier ?? {}) as { url?: unknown; publicId?: unknown };
-  const debutAdresse = `https://res.cloudinary.com/${process.env.CLOUDINARY_CLOUD_NAME}/image/upload/`;
-  const dossier = `${DOSSIERS[type].dossier}/`;
-
-  if (
-    typeof url !== "string" ||
-    typeof publicId !== "string" ||
-    !url.startsWith(debutAdresse) || // vient bien de notre compte
-    !publicId.startsWith(dossier) || // est bien rangé dans le bon dossier
-    !url.includes(publicId) // l'adresse correspond bien à cet identifiant
-  ) {
-    return type === "image" ? "Image invalide. Déposez-la à nouveau." : "Fiche technique invalide. Déposez-la à nouveau.";
-  }
-  return null;
-}
 
 /**
  * Enregistre les modifications d'un produit existant (formulaire /equipements/[id]).
