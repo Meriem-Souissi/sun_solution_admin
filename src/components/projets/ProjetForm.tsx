@@ -1,11 +1,12 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { demarrerChargement } from "@/components/layout/BarreProgression";
 import { useState } from "react";
 import type { ResultatAction } from "@/actions/equipements";
-import { modifierProjet, supprimerProjet } from "@/actions/projets";
+import { ajouterProjet, modifierProjet, supprimerProjet } from "@/actions/projets";
 import Button from "@/components/ui/Button";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
 import { Field, Input, RadioCards, Select, Textarea } from "@/components/ui/Field";
@@ -32,7 +33,7 @@ import RecadrageImage from "./RecadrageImage";
 const PROJET_VIDE: Projet = {
   id: "",
   titre: "",
-  categorie: "Résidentiel",
+  categorie: "", // aucune catégorie choisie : l'admin la choisit (les catégories viennent de la base)
   gouvernorat: "",
   puissanceKwc: 0,
   description: "",
@@ -123,14 +124,6 @@ export default function ProjetForm({
       return;
     }
 
-    // TODO (étape P4) : l'ajout d'un projet n'est pas encore enregistré dans la base
-    if (estNouveau) {
-      toast(projet.statut === "publie" ? "Projet enregistré et publié (démo)" : "Brouillon enregistré (démo)");
-      demarrerChargement();
-      router.push("/projets");
-      return;
-    }
-
     setEnregistrementEnCours(true); // grise les boutons (évite un double clic)
 
     // 3. D'abord, envoyer la nouvelle photo sur Cloudinary (s'il y en a une)
@@ -160,7 +153,15 @@ export default function ProjetForm({
     setEtapeEnvoi("Enregistrement…");
     let resultat: ResultatAction;
     try {
-      resultat = await modifierProjet(projet.id, donnees, photoEnvoyee);
+      if (estNouveau) {
+        // Ajout : la photo est obligatoire (vérifiée plus haut, donc déjà envoyée)
+        resultat = photoEnvoyee
+          ? await ajouterProjet(donnees, photoEnvoyee)
+          : { ok: false, erreur: "Ajoutez une photo de la réalisation." };
+      } else {
+        // Modification : sans nouvelle photo, on garde l'ancienne
+        resultat = await modifierProjet(projet.id, donnees, photoEnvoyee);
+      }
     } catch {
       resultat = { ok: false, erreur: "Le serveur ne répond pas. Vérifiez votre connexion." };
     }
@@ -208,12 +209,23 @@ export default function ProjetForm({
               </Field>
 
               <Field label="Catégorie" required error={erreurs.categorie} className="md:col-span-2">
-                <RadioCards
-                  name="categorie"
-                  value={projet.categorie}
-                  onChange={(v) => modifier("categorie", v as CategorieProjet)}
-                  options={categories.map((c) => ({ value: c, label: c }))}
-                />
+                {categories.length > 0 ? (
+                  <RadioCards
+                    name="categorie"
+                    value={projet.categorie}
+                    onChange={(v) => modifier("categorie", v as CategorieProjet)}
+                    options={categories.map((c) => ({ value: c, label: c }))}
+                  />
+                ) : (
+                  // Aucune catégorie dans la base : impossible de choisir, on explique quoi faire
+                  <p className="rounded-[10px] border border-dashed border-(--line) px-4 py-3 text-sm text-(--slate)">
+                    Aucune catégorie de projet.{" "}
+                    <Link href="/projets/categories" className="font-semibold text-(--forest) underline">
+                      Créez-en une d&apos;abord
+                    </Link>
+                    .
+                  </p>
+                )}
               </Field>
 
               <Field label="Gouvernorat" htmlFor="gouvernorat" required error={erreurs.gouvernorat}>
@@ -345,9 +357,11 @@ export default function ProjetForm({
                     <Icon name="image" size={36} />
                   </div>
                 )}
-                <span className="absolute left-3 top-3 rounded-full bg-white/95 px-3 py-1 text-xs font-bold text-(--forest)">
-                  {projet.categorie}
-                </span>
+                {projet.categorie && (
+                  <span className="absolute left-3 top-3 rounded-full bg-white/95 px-3 py-1 text-xs font-bold text-(--forest)">
+                    {projet.categorie}
+                  </span>
+                )}
               </div>
               <div className="p-5">
                 <p className="flex items-center gap-1 text-xs text-(--slate)">

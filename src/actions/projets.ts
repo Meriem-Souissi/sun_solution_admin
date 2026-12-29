@@ -178,3 +178,67 @@ async function enregistrerProjet(
     return { erreur: MESSAGE_ERREUR };
   }
 }
+
+/**
+ * Ajoute un nouveau projet (formulaire /projets/nouveau).
+ * - `photo` : OBLIGATOIRE, déjà envoyée sur Cloudinary par le navigateur.
+ * - Pas d'id envoyé : Prisma en génère un automatiquement (cuid).
+ * - Échec → la photo est supprimée de Cloudinary (elle ne sert à rien).
+ */
+export async function ajouterProjet(donnees: DonneesProjet, photo: FichierEnvoye): Promise<ResultatAction> {
+  // 1. TODO (connexion admin) : vérifier ici que l'admin est connecté
+
+  // 2. Vérifier les données reçues et la photo (obligatoire pour un nouveau projet)
+  const erreurs = verifierProjet(donnees);
+  const erreurPhoto = photo === undefined ? "Ajoutez une photo de la réalisation." : verifierFichierEnvoye(photo, "projet");
+  if (Object.keys(erreurs).length > 0 || erreurPhoto) {
+    // Une photo valide déjà envoyée ne servira pas : on la retire de Cloudinary
+    if (!erreurPhoto) await supprimerFichiersCloudinary([photo.publicId]);
+    return { ok: false, erreur: erreurPhoto ?? Object.values(erreurs)[0] ?? "Données invalides." };
+  }
+
+  // 3. Écrire dans la base
+  const erreur = await creerProjet(donnees, photo);
+
+  if (erreur) {
+    await supprimerFichiersCloudinary([photo.publicId]); // échec : la photo ne sert à rien
+    return { ok: false, erreur };
+  }
+
+  // 4. Le nouveau projet apparaîtra en haut de la liste (le plus récent en premier)
+  revalidatePath("/projets");
+
+  // 5. Tout s'est bien passé
+  return { ok: true };
+}
+
+/** Partie « base de données » de ajouterProjet. Renvoie un message d'erreur, ou null si tout va bien. */
+async function creerProjet(donnees: DonneesProjet, photo: FichierEnvoye): Promise<string | null> {
+  try {
+    // a. La catégorie : le formulaire envoie son NOM, la base a besoin de son id
+    const categorie = await prisma.categorieProjet.findUnique({ where: { nom: donnees.categorie }, select: { id: true } });
+    if (!categorie) return "Cette catégorie n'existe plus. Actualisez la page.";
+
+    // b. Création. Pas d'id : @default(cuid()) en crée un. dateCreation = maintenant (@default(now())).
+    await prisma.projet.create({
+      data: {
+        titre: donnees.titre.trim(),
+        description: donnees.description.trim(),
+        gouvernorat: donnees.gouvernorat,
+        puissanceKwc: donnees.puissanceKwc,
+        statut: donnees.statut,
+        categorieId: categorie.id,
+        image: photo.url,
+        imagePublicId: photo.publicId,
+      },
+    });
+    return null;
+  } catch (erreur) {
+    // P2003 = catégorie supprimée entre la lecture et la création
+    if (erreur instanceof Prisma.PrismaClientKnownRequestError && erreur.code === "P2003") {
+      return "Cette catégorie n'existe plus. Actualisez la page.";
+    }
+    console.error("ajouterProjet :", erreur);
+    return MESSAGE_ERREUR;
+  }
+}
