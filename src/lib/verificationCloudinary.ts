@@ -1,6 +1,6 @@
 /* ------------------------------------------------------------------
    Vérification d'un fichier envoyé sur Cloudinary par le navigateur.
-   Utilisée par les Server Actions des produits ET des projets.
+   Utilisée par les Server Actions des produits, des projets et des nouveautés.
 
    ⚠️ Rangée ici (et pas dans un fichier "use server") : dans un fichier
    "use server", chaque fonction exportée devient une Server Action
@@ -30,6 +30,7 @@ export function verifierFichierEnvoye(fichier: unknown, type: TypeFichier): stri
     !url.includes(publicId) // l'adresse correspond bien à cet identifiant
   ) {
     if (type === "fiche") return "Fiche technique invalide. Déposez-la à nouveau.";
+    if (type === "documentNouveaute") return "Document invalide. Déposez-le à nouveau.";
     return type === "projet" ? "Photo invalide. Déposez-la à nouveau." : "Image invalide. Déposez-la à nouveau.";
   }
   return null;

@@ -36,6 +36,7 @@ async function lireNouveautes(filtre: Prisma.NouveauteWhereInput): Promise<Nouve
       image: true,
       boutonTexte: true,
       lien: true,
+      documentPublicId: true, // seulement pour savoir si le lien est un document joint
       datePublication: true,
       statut: true,
       ordre: true,
@@ -43,10 +44,12 @@ async function lireNouveautes(filtre: Prisma.NouveauteWhereInput): Promise<Nouve
   });
 
   // Conversion « format base » → « format interface »
-  return lignes.map((ligne) => ({
+  return lignes.map(({ documentPublicId, ...ligne }) => ({
     ...ligne,
     // Colonne DATE → objet Date à minuit UTC → on garde « AAAA-MM-JJ » (format du champ date)
     datePublication: ligne.datePublication.toISOString().slice(0, 10),
+    // L'identifiant Cloudinary reste sur le serveur : l'interface a seulement besoin de savoir « oui / non »
+    documentJoint: documentPublicId !== null,
   }));
 }
 

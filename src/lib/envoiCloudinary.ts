@@ -20,10 +20,12 @@ const TAILLE_MAX = {
   image: 5 * 1024 * 1024, // 5 Mo (image d'un produit)
   fiche: 10 * 1024 * 1024, // 10 Mo (fiche technique PDF)
   projet: 5 * 1024 * 1024, // 5 Mo (photo d'un projet)
+  nouveaute: 5 * 1024 * 1024, // 5 Mo (image d'une nouveauté)
+  documentNouveaute: 10 * 1024 * 1024, // 10 Mo (document PDF ouvert par le bouton d'une nouveauté)
 };
 
 /** Types d'envoi acceptés par /api/cloudinary/signature. */
-export type TypeEnvoi = keyof typeof TAILLE_MAX; // "image" | "fiche" | "projet"
+export type TypeEnvoi = keyof typeof TAILLE_MAX; // "image" | "fiche" | "projet" | "nouveaute" | "documentNouveaute"
 
 /**
  * Envoie un fichier sur Cloudinary et renvoie son adresse et son identifiant.

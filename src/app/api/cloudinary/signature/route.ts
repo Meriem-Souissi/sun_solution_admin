@@ -3,7 +3,7 @@
    Donne au navigateur une « autorisation d'envoi » (signature) pour
    envoyer UN fichier directement sur Cloudinary.
 
-   Corps de la requête (JSON) : { "type": "image" }, { "type": "fiche" } ou { "type": "projet" }
+   Corps de la requête (JSON) : { "type": "image" }, { "type": "fiche" }, { "type": "projet" }, { "type": "nouveaute" } ou { "type": "documentNouveaute" }
    Réponse : { signature, timestamp, apiKey, cloudName, folder, allowedFormats }
 
    La clé secrète sert à calculer la signature, mais n'est jamais envoyée.
@@ -24,7 +24,7 @@ export async function POST(request: Request) {
   const type = (corps as { type?: unknown } | null)?.type;
   // Seulement les types connus (Object.hasOwn : « toString » ou « __proto__ » ne passent pas)
   if (typeof type !== "string" || !Object.hasOwn(DOSSIERS, type)) {
-    return Response.json({ erreur: "« type » doit valoir « image », « fiche » ou « projet »." }, { status: 400 });
+    return Response.json({ erreur: "« type » inconnu." }, { status: 400 });
   }
 
   // 3. Paramètres de l'envoi : c'est LE SERVEUR qui choisit le dossier et les formats

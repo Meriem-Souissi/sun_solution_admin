@@ -240,7 +240,8 @@ model Nouveaute {
   image            String // adresse de l'image
   imagePublicId    String? // identifiant Cloudinary de l'image (pour la remplacer ou la supprimer)
   boutonTexte      String // texte du bouton (vide = pas de bouton)
-  lien             String // page du site ou adresse https:// ouverte par le bouton
+  lien             String // page du site, adresse https://, ou adresse du document PDF ouvert par le bouton
+  documentPublicId String? // identifiant Cloudinary du document PDF joint (null = lien saisi à la main)
   datePublication  DateTime          @db.Date // une date SEULE (sans heure), simplement affichée
   statut           PublicationStatut @default(brouillon) // c'est le statut qui décide de la visibilité
   ordre            Int // position dans le carrousel (1 = en premier)

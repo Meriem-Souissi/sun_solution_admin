@@ -35,9 +35,13 @@ export const DOSSIERS = {
   image: { dossier: "sun-solution/equipements/images", formats: "jpg,jpeg,png,webp" },
   fiche: { dossier: "sun-solution/equipements/fiches", formats: "pdf" },
   projet: { dossier: "sun-solution/projets", formats: "jpg,jpeg,png,webp" }, // photos des réalisations
+  nouveaute: { dossier: "sun-solution/nouveautes", formats: "jpg,jpeg,png,webp" }, // images du carrousel
+  // Documents PDF ouverts par le bouton d'une nouveauté. Dossier À CÔTÉ (pas dans « nouveautes/ ») :
+  // sinon un PDF passerait la vérification des images (même début d'identifiant).
+  documentNouveaute: { dossier: "sun-solution/nouveautes-documents", formats: "pdf" },
 } as const;
 
-export type TypeFichier = keyof typeof DOSSIERS; // "image" | "fiche" | "projet"
+export type TypeFichier = keyof typeof DOSSIERS; // "image" | "fiche" | "projet" | "nouveaute" | "documentNouveaute"
 
 /**
  * Supprime des fichiers de Cloudinary (anciens fichiers remplacés, ou fichiers d'un produit supprimé).

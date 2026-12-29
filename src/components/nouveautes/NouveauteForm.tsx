@@ -5,7 +5,11 @@ import { useRouter } from "next/navigation";
 import { demarrerChargement } from "@/components/layout/BarreProgression";
 import { useState } from "react";
 import type { ResultatAction } from "@/actions/equipements";
-import { supprimerNouveaute } from "@/actions/nouveautes";
+import {
+  ajouterNouveaute,
+  modifierNouveaute,
+  supprimerNouveaute,
+} from "@/actions/nouveautes";
 import Button from "@/components/ui/Button";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
 import { Field, Input, RadioCards, Textarea } from "@/components/ui/Field";
@@ -14,7 +18,16 @@ import Icon from "@/components/ui/Icon";
 import { ConfirmDialog } from "@/components/ui/Modal";
 import PageHeader from "@/components/ui/PageHeader";
 import { useToast } from "@/components/ui/Toast";
+import {
+  type FichierEnvoye,
+  envoyerVersCloudinary,
+} from "@/lib/envoiCloudinary";
 import type { LienSuggere } from "@/lib/liensSite";
+import {
+  DESCRIPTION_MAX,
+  type DonneesNouveaute,
+  verifierNouveaute,
+} from "@/lib/validationNouveaute";
 import type { Nouveaute, PublicationStatut } from "@/types";
 
 /*
@@ -22,7 +35,13 @@ import type { Nouveaute, PublicationStatut } from "@/types";
   - ajout        (/nouveautes/nouveau) → pas de `nouveauteInitiale`
   - modification (/nouveautes/[id])    → `nouveauteInitiale` = la nouveauté
   L'aperçu de la carte (à droite) se met à jour pendant la saisie.
+  Enregistrement : 1. vérification → 2. image (et document) envoyés sur Cloudinary → 3. Server Action.
+  Le bouton de la carte ouvre au choix : un lien saisi (page du site, adresse https://)
+  ou un document PDF déposé ici (son adresse Cloudinary devient alors le lien).
 */
+
+// Ce qu'ouvre le bouton de la carte
+type TypeLien = "lien" | "document";
 
 const NOUVEAUTE_VIDE: Nouveaute = {
   id: "",
@@ -32,17 +51,19 @@ const NOUVEAUTE_VIDE: Nouveaute = {
   image: "",
   boutonTexte: "",
   lien: "",
-  datePublication: "2026-11-29", // date du jour (fictive)
+  datePublication: "", // remplacée par la date du jour (calculée par la page, à l'heure de Tunis)
   statut: "brouillon",
-  ordre: 0, // provisoire : à l'ajout, le serveur la placera en fin de carrousel (étape N4)
+  ordre: 0, // non utilisé : à l'ajout, c'est le serveur qui la place en fin de carrousel
 };
 
 export default function NouveauteForm({
   nouveauteInitiale,
   badges,
   liens,
+  dateDuJour = "",
 }: {
   nouveauteInitiale?: Nouveaute;
+  dateDuJour?: string; // ajout seulement : date proposée par défaut (« AAAA-MM-JJ »)
   badges: string[]; // badges déjà utilisés (suggestions, lus dans la base)
   liens: LienSuggere[]; // pages du site + fiches techniques des produits (suggestions)
 }) {
@@ -50,11 +71,30 @@ export default function NouveauteForm({
   const toast = useToast();
   const estNouvelle = !nouveauteInitiale;
 
-  const [nouveaute, setNouveaute] = useState<Nouveaute>(nouveauteInitiale ?? NOUVEAUTE_VIDE);
+  // Adresse du document PDF déjà joint (modification seulement), sinon ""
+  const documentActuel = nouveauteInitiale?.documentJoint
+    ? nouveauteInitiale.lien
+    : "";
+
+  const [nouveaute, setNouveaute] = useState<Nouveaute>(
+    nouveauteInitiale
+      ? // Le champ « Lien » reste vide si le bouton ouvre un document (son adresse est gardée dans documentActuel)
+        {
+          ...nouveauteInitiale,
+          lien: documentActuel ? "" : nouveauteInitiale.lien,
+        }
+      : { ...NOUVEAUTE_VIDE, datePublication: dateDuJour },
+  );
   const [nouvelleImage, setNouvelleImage] = useState<LocalFile[]>([]);
+  const [typeLien, setTypeLien] = useState<TypeLien>(
+    documentActuel ? "document" : "lien",
+  );
+  const [nouveauDocument, setNouveauDocument] = useState<LocalFile[]>([]); // document PDF déposé (pas encore envoyé)
   const [erreurs, setErreurs] = useState<Record<string, string>>({});
   const [confirmerSuppression, setConfirmerSuppression] = useState(false);
   const [suppressionEnCours, setSuppressionEnCours] = useState(false); // true pendant la suppression
+  const [enregistrementEnCours, setEnregistrementEnCours] = useState(false); // true pendant l'enregistrement
+  const [etapeEnvoi, setEtapeEnvoi] = useState<string | null>(null); // texte du bouton pendant l'envoi
 
   // Modifie un seul champ (ex. : modifier("titre", "…"))
   function modifier<K extends keyof Nouveaute>(champ: K, valeur: Nouveaute[K]) {
@@ -72,7 +112,10 @@ export default function NouveauteForm({
     try {
       resultat = await supprimerNouveaute(nouveaute.id);
     } catch {
-      resultat = { ok: false, erreur: "Le serveur ne répond pas. Vérifiez votre connexion." };
+      resultat = {
+        ok: false,
+        erreur: "Le serveur ne répond pas. Vérifiez votre connexion.",
+      };
     }
 
     // Erreur : on reste sur le formulaire
@@ -88,24 +131,121 @@ export default function NouveauteForm({
     router.push("/nouveautes");
   }
 
-  function enregistrer() {
-    const nouvellesErreurs: Record<string, string> = {};
-    if (!nouveaute.titre.trim()) nouvellesErreurs.titre = "Le titre est obligatoire.";
-    if (!image) nouvellesErreurs.image = "Ajoutez une image : c'est l'élément principal de la carte.";
-    if (nouveaute.boutonTexte.trim() && !nouveaute.lien.trim()) {
-      nouvellesErreurs.lien = "Indiquez où mène le bouton.";
+  async function enregistrer() {
+    // 1. Données à envoyer au serveur (l'image et le document sont envoyés à part, sur Cloudinary ;
+    //    l'ordre n'est pas envoyé)
+    const avecDocument = typeLien === "document";
+    const donnees: DonneesNouveaute = {
+      badge: nouveaute.badge,
+      titre: nouveaute.titre,
+      description: nouveaute.description,
+      boutonTexte: nouveaute.boutonTexte,
+      // Mode « document » : on renvoie l'adresse du document actuel (gardé s'il n'est pas remplacé).
+      // Un NOUVEAU document remplacera ce lien côté serveur, par son adresse Cloudinary.
+      lien: avecDocument ? documentActuel : nouveaute.lien,
+      datePublication: nouveaute.datePublication,
+      statut: nouveaute.statut,
+    };
+
+    // 2. Vérification (mêmes règles que le serveur) + image obligatoire
+    const nouvellesErreurs = verifierNouveaute(
+      avecDocument ? { ...donnees, lien: "" } : donnees,
+      avecDocument,
+    );
+    if (!image)
+      nouvellesErreurs.image =
+        "Ajoutez une image : c'est l'élément principal de la carte.";
+    if (avecDocument) {
+      delete nouvellesErreurs.lien; // pas de lien à saisir : c'est le document qui sert de lien
+      if (nouveauDocument.length === 0 && !documentActuel)
+        nouvellesErreurs.document = "Déposez le document PDF.";
     }
     setErreurs(nouvellesErreurs);
 
     if (Object.keys(nouvellesErreurs).length > 0) {
-      toast("Certains champs sont incomplets", "error");
+      toast("Certains champs sont incomplets ou invalides", "error");
       return;
     }
 
-    // Plus tard : envoi au back-end. Pour l'instant : simulation.
-    const message =
-      nouveaute.statut === "publie" ? "Nouveauté enregistrée et publiée (démo)" : "Brouillon enregistré (démo)";
-    toast(message);
+    setEnregistrementEnCours(true); // grise les boutons (évite un double clic)
+
+    // 3. D'abord, envoyer la nouvelle image et/ou le nouveau document sur Cloudinary
+    let imageEnvoyee: FichierEnvoye | undefined;
+    let documentEnvoye: FichierEnvoye | undefined;
+    try {
+      if (nouvelleImage.length > 0) {
+        setEtapeEnvoi("Envoi de l'image…");
+        imageEnvoyee = await envoyerVersCloudinary(
+          nouvelleImage[0].fichier,
+          "nouveaute",
+        );
+      }
+      // Le document n'est envoyé que si le bouton ouvre bien un document
+      if (avecDocument && nouveauDocument.length > 0) {
+        setEtapeEnvoi("Envoi du document…");
+        documentEnvoye = await envoyerVersCloudinary(
+          nouveauDocument[0].fichier,
+          "documentNouveaute",
+        );
+      }
+    } catch (erreur) {
+      // Fichier trop lourd, format refusé, pas de connexion… : on reste sur le formulaire
+      setEtapeEnvoi(null);
+      setEnregistrementEnCours(false);
+      toast(
+        erreur instanceof TypeError // TypeError = le réseau ne répond pas (message en anglais)
+          ? "Connexion impossible. Vérifiez votre connexion Internet."
+          : erreur instanceof Error
+            ? erreur.message
+            : "L'envoi du fichier a échoué.",
+        "error",
+      );
+      return;
+    }
+
+    // 4. Ensuite, enregistrer la nouveauté (Server Action), avec les nouveaux fichiers
+    setEtapeEnvoi("Enregistrement…");
+    let resultat: ResultatAction;
+    try {
+      if (estNouvelle) {
+        // Ajout : l'image est obligatoire (vérifiée plus haut, donc déjà envoyée)
+        resultat = imageEnvoyee
+          ? await ajouterNouveaute(donnees, imageEnvoyee, documentEnvoye)
+          : {
+              ok: false,
+              erreur:
+                "Ajoutez une image : c'est l'élément principal de la carte.",
+            };
+      } else {
+        // Modification : sans nouveau fichier, on garde l'image (et le document) actuels
+        resultat = await modifierNouveaute(
+          nouveaute.id,
+          donnees,
+          imageEnvoyee,
+          documentEnvoye,
+        );
+      }
+    } catch {
+      resultat = {
+        ok: false,
+        erreur: "Le serveur ne répond pas. Vérifiez votre connexion.",
+      };
+    }
+
+    // Erreur : on reste sur le formulaire (le serveur a déjà retiré les nouveaux fichiers de Cloudinary)
+    if (!resultat.ok) {
+      setEtapeEnvoi(null);
+      setEnregistrementEnCours(false);
+      toast(resultat.erreur, "error");
+      return;
+    }
+
+    // 5. Succès : retour à la liste
+    toast(
+      nouveaute.statut === "publie"
+        ? `« ${nouveaute.titre.trim()} » enregistrée et publiée`
+        : `« ${nouveaute.titre.trim()} » enregistrée en brouillon`,
+    );
     demarrerChargement(); // affiche la barre de progression en haut
     router.push("/nouveautes");
   }
@@ -128,13 +268,19 @@ export default function NouveauteForm({
           <Card>
             <CardHeader title="Contenu de la carte" />
             <CardBody className="grid gap-5 md:grid-cols-2">
-              <Field label="Badge" htmlFor="badge" hint="Petite étiquette en haut de la carte">
+              <Field
+                label="Badge"
+                htmlFor="badge"
+                hint="Petite étiquette en haut de la carte"
+                error={erreurs.badge}
+              >
                 <Input
                   id="badge"
                   list="badges-nouveautes"
                   value={nouveaute.badge}
                   onChange={(e) => modifier("badge", e.target.value)}
                   placeholder="Ex. : Nouveauté Produit"
+                  invalid={!!erreurs.badge}
                 />
                 <datalist id="badges-nouveautes">
                   {badges.map((b) => (
@@ -143,7 +289,13 @@ export default function NouveauteForm({
                 </datalist>
               </Field>
 
-              <Field label="Titre" htmlFor="titre" required error={erreurs.titre} className="md:col-span-2">
+              <Field
+                label="Titre"
+                htmlFor="titre"
+                required
+                error={erreurs.titre}
+                className="md:col-span-2"
+              >
                 <Input
                   id="titre"
                   value={nouveaute.titre}
@@ -156,7 +308,8 @@ export default function NouveauteForm({
               <Field
                 label="Description"
                 htmlFor="description"
-                hint={`${nouveaute.description.length} / 200 caractères conseillés`}
+                hint={`${nouveaute.description.length} / 200 caractères conseillés (${DESCRIPTION_MAX} maximum)`}
+                error={erreurs.description}
                 className="md:col-span-2"
               >
                 <Textarea
@@ -165,61 +318,131 @@ export default function NouveauteForm({
                   value={nouveaute.description}
                   onChange={(e) => modifier("description", e.target.value)}
                   placeholder="Deux phrases maximum pour donner envie de cliquer"
+                  invalid={!!erreurs.description}
                 />
               </Field>
             </CardBody>
           </Card>
 
           <Card>
-            <CardHeader title="Image" description="Format paysage conseillé (ex. 1200 × 800 px)" />
+            <CardHeader
+              title="Image"
+              description="Format paysage conseillé (ex. 1200 × 800 px)"
+            />
             <CardBody>
               <Field label="Image de la carte" required error={erreurs.image}>
                 <FileDropzone
-                  accept="image/*"
+                  accept="image/jpeg,image/png,image/webp"
                   value={nouvelleImage}
                   onChange={setNouvelleImage}
-                  label={nouveaute.image ? "Remplacer l'image" : "Déposer une image"}
-                  hint="JPG ou PNG"
+                  label={
+                    nouveaute.image ? "Remplacer l'image" : "Déposer une image"
+                  }
+                  hint="JPG, PNG ou WebP, 5 Mo maximum"
                 />
               </Field>
             </CardBody>
           </Card>
 
           <Card>
-            <CardHeader title="Bouton" description="Où mène la carte quand le visiteur clique" />
+            <CardHeader
+              title="Bouton"
+              description="Où mène la carte quand le visiteur clique"
+            />
             <CardBody className="grid gap-5 md:grid-cols-2">
-              <Field label="Texte du bouton" htmlFor="bouton">
+              <Field
+                label="Texte du bouton"
+                htmlFor="bouton"
+                error={erreurs.boutonTexte}
+              >
                 <Input
                   id="bouton"
                   value={nouveaute.boutonTexte}
                   onChange={(e) => modifier("boutonTexte", e.target.value)}
                   placeholder="Ex. : Voir la fiche technique"
+                  invalid={!!erreurs.boutonTexte}
                 />
               </Field>
 
-              <Field
-                label="Lien"
-                htmlFor="lien"
-                error={erreurs.lien}
-                hint="Page du site ou fiche technique (choisissez dans la liste ou saisissez une adresse)"
-              >
-                <Input
-                  id="lien"
-                  list="liens-suggeres"
-                  value={nouveaute.lien}
-                  onChange={(e) => modifier("lien", e.target.value)}
-                  placeholder="Ex. : /devis"
-                  invalid={!!erreurs.lien}
+              {/* Deux possibilités : saisir un lien, ou joindre un document PDF */}
+              <Field label="Le bouton ouvre">
+                <RadioCards
+                  name="type-lien"
+                  value={typeLien}
+                  onChange={(v) => setTypeLien(v as TypeLien)}
+                  options={[
+                    { value: "lien", label: "Un lien" },
+                    { value: "document", label: "Un document PDF" },
+                  ]}
                 />
-                {/* Suggestions : pages du site et fiches techniques des produits */}
-                <datalist id="liens-suggeres">
-                  {liens.map((l) => (
-                    <option key={l.valeur} value={l.valeur}>
-                      {l.label}
-                    </option>
-                  ))}
-                </datalist>
               </Field>
+
+              {typeLien === "lien" ? (
+                <Field
+                  label="Lien"
+                  htmlFor="lien"
+                  error={erreurs.lien}
+                  hint="Une page du site (ex. : /devis) ou une adresse https://…."
+                  className="md:col-span-2"
+                >
+                  <Input
+                    id="lien"
+                    list="liens-suggeres"
+                    value={nouveaute.lien}
+                    onChange={(e) => modifier("lien", e.target.value)}
+                    placeholder="Ex. : /devis"
+                    invalid={!!erreurs.lien}
+                  />
+                  {/* Suggestions : pages du site et fiches techniques des produits */}
+                  <datalist id="liens-suggeres">
+                    {liens.map((l) => (
+                      <option key={l.valeur} value={l.valeur}>
+                        {l.label}
+                      </option>
+                    ))}
+                  </datalist>
+                </Field>
+              ) : (
+                <Field
+                  label="Document PDF"
+                  required
+                  error={erreurs.document}
+                  className="md:col-span-2"
+                >
+                  {/* Document déjà joint (modification), tant qu'aucun nouveau n'est déposé */}
+                  {documentActuel && nouveauDocument.length === 0 && (
+                    <a
+                      href={documentActuel}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mb-3 flex items-center gap-3 rounded-xl border border-(--line) p-3 text-sm transition-colors hover:border-(--forest)"
+                    >
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-(--danger-bg) text-(--terracotta)">
+                        <Icon name="file" size={18} />
+                      </span>
+                      <span className="min-w-0 flex-1 truncate font-medium">
+                        Document actuel (ouvrir)
+                      </span>
+                      <Icon
+                        name="external-link"
+                        size={15}
+                        className="text-(--slate)"
+                      />
+                    </a>
+                  )}
+                  <FileDropzone
+                    accept="application/pdf"
+                    value={nouveauDocument}
+                    onChange={setNouveauDocument}
+                    label={
+                      documentActuel
+                        ? "Remplacer le document"
+                        : "Déposer le document PDF"
+                    }
+                    hint="PDF, 10 Mo maximum. Le visiteur l'ouvrira en cliquant sur le bouton."
+                  />
+                </Field>
+              )}
             </CardBody>
           </Card>
         </div>
@@ -240,12 +463,17 @@ export default function NouveauteForm({
                   ]}
                 />
               </Field>
-              <Field label="Date de publication" htmlFor="date">
+              <Field
+                label="Date de publication"
+                htmlFor="date"
+                error={erreurs.datePublication}
+              >
                 <Input
                   id="date"
                   type="date"
                   value={nouveaute.datePublication}
                   onChange={(e) => modifier("datePublication", e.target.value)}
+                  invalid={!!erreurs.datePublication}
                 />
               </Field>
             </CardBody>
@@ -253,8 +481,17 @@ export default function NouveauteForm({
 
           <Card>
             <CardBody className="space-y-2">
-              <Button variant="sun" icon="check" className="w-full" onClick={enregistrer}>
-                {estNouvelle ? "Ajouter la nouveauté" : "Enregistrer les modifications"}
+              <Button
+                variant="sun"
+                icon="check"
+                className="w-full"
+                onClick={enregistrer}
+                disabled={enregistrementEnCours || suppressionEnCours}
+              >
+                {etapeEnvoi ??
+                  (estNouvelle
+                    ? "Ajouter la nouveauté"
+                    : "Enregistrer les modifications")}
               </Button>
               <Button href="/nouveautes" variant="secondary" className="w-full">
                 Annuler
@@ -265,7 +502,7 @@ export default function NouveauteForm({
                   icon="trash"
                   className="w-full"
                   onClick={() => setConfirmerSuppression(true)}
-                  disabled={suppressionEnCours}
+                  disabled={suppressionEnCours || enregistrementEnCours}
                 >
                   Supprimer la nouveauté
                 </Button>
@@ -276,7 +513,11 @@ export default function NouveauteForm({
           {/* Aperçu de la carte telle qu'elle apparaîtra dans le carrousel */}
           <div className="xl:sticky xl:top-20">
             <p className="section-title mb-3">Aperçu de la carte</p>
-            <ApercuCarte nouveaute={nouveaute} image={image} imageLocale={nouvelleImage.length > 0} />
+            <ApercuCarte
+              nouveaute={nouveaute}
+              image={image}
+              imageLocale={nouvelleImage.length > 0}
+            />
           </div>
         </div>
       </div>
@@ -312,7 +553,13 @@ function ApercuCarte({
             // eslint-disable-next-line @next/next/no-img-element
             <img src={image} alt="" className="h-full w-full object-cover" />
           ) : (
-            <Image src={image} alt="" fill sizes="(min-width: 1024px) 25vw, 90vw" className="object-cover" />
+            <Image
+              src={image}
+              alt=""
+              fill
+              sizes="(min-width: 1024px) 25vw, 90vw"
+              className="object-cover"
+            />
           )
         ) : (
           <div className="flex h-full items-center justify-center text-(--slate)">

@@ -155,6 +155,7 @@ export type Nouveaute = {
   image: string; // chemin de l'image (ex. /images/new1.jpg)
   boutonTexte: string; // ex. « Voir la fiche technique »
   lien: string; // page du site ou fichier PDF ouvert par le bouton
+  documentJoint?: boolean; // vrai si « lien » est un document PDF envoyé sur Cloudinary depuis le formulaire
   datePublication: string; // « 2026-11-20 »
   statut: PublicationStatut; // brouillon = non visible sur le site
   ordre: number; // position dans le carrousel (1 = en premier)
