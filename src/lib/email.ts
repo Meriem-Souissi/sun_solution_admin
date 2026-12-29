@@ -10,6 +10,10 @@
    Changer de service (Gmail → Topnet → Brevo) = changer ces lignes, sans toucher au code.
    ⚠️ Jamais de NEXT_PUBLIC_ devant ces noms : le mot de passe resterait visible dans le navigateur.
 
+   Sécurité pendant le développement : EMAIL_REDIRECTION_DEV (facultatif, sur le PC seulement).
+   Si cette ligne existe, TOUS les e-mails partent vers cette adresse, au lieu du vrai destinataire
+   (les messages de démo ont des adresses qui ont l'air réelles). Ignorée en production.
+
    Pas de « import "server-only" » ici : le script « npm run email:test » (hors de Next)
    utilise aussi ce fichier. Il ne doit être importé QUE par du code serveur
    (Server Actions, src/lib/donnees, scripts), jamais par un composant "use client".
@@ -59,6 +63,19 @@ function lireConfiguration() {
     return null;
   }
   return config;
+}
+
+/**
+ * Adresse de redirection de développement (EMAIL_REDIRECTION_DEV), ou null.
+ * En production (next start), elle est TOUJOURS ignorée : même oubliée dans le .env
+ * du serveur, elle ne peut pas détourner les e-mails des vrais clients.
+ */
+function lireRedirection(): { adresse: string } | { erreur: string } | null {
+  const adresse = process.env.EMAIL_REDIRECTION_DEV?.trim();
+  if (!adresse || process.env.NODE_ENV === "production") return null;
+  // Adresse mal écrite : on préfère NE RIEN envoyer plutôt que d'écrire au vrai destinataire
+  if (!estEmailValide(adresse)) return { erreur: "EMAIL_REDIRECTION_DEV (fichier .env) n'est pas une adresse valide." };
+  return { adresse };
 }
 
 /**
@@ -121,7 +138,21 @@ export async function envoyerEmail(donnees: DonneesEmail): Promise<ResultatEnvoi
     return { ok: false, erreur: "L'envoi d'e-mails n'est pas encore configuré sur le serveur." };
   }
 
-  // 3. Préparer la connexion au « bureau de poste »
+  // 3. Développement : redirection éventuelle vers l'adresse de test.
+  //    Le sujet garde la trace du vrai destinataire : « [TEST → client@…] Sujet ».
+  let destinataire = donnees.a.trim();
+  let sujetFinal = sujet;
+  const redirection = lireRedirection();
+  if (redirection && "erreur" in redirection) {
+    return { ok: false, erreur: redirection.erreur };
+  }
+  if (redirection) {
+    sujetFinal = `[TEST → ${destinataire}] ${sujet}`;
+    destinataire = redirection.adresse;
+    console.log(`E-mail redirigé (développement) : ${donnees.a.trim()} → ${destinataire}`);
+  }
+
+  // 4. Préparer la connexion au « bureau de poste »
   const transporteur = nodemailer.createTransport({
     host: config.hote,
     port: config.port,
@@ -137,13 +168,13 @@ export async function envoyerEmail(donnees: DonneesEmail): Promise<ResultatEnvoi
     socketTimeout: 20_000, // 20 s sans réponse pendant l'envoi
   });
 
-  // 4. Envoyer
+  // 5. Envoyer
   try {
     await transporteur.sendMail({
       from: config.expediteur, // ex. « Sun Solution <adresse@gmail.com> »
-      to: donnees.a.trim(),
+      to: destinataire,
       replyTo: donnees.repondreA?.trim(),
-      subject: sujet,
+      subject: sujetFinal,
       text: texte,
     });
     return { ok: true };
