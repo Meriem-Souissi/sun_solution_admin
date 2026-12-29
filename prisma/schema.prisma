@@ -9,6 +9,7 @@
 //
 //  Partie 1 : équipements (catégories, marques, unités, produits, modèles) et stock.
 //  Partie 2 : projets et catégories de projets.
+//  Partie 3 : nouveautés (carrousel de la page d'accueil).
 //  Les autres tables (études, devis panier, messages…) viendront ensuite.
 // =====================================================================
 
@@ -219,4 +220,32 @@ model Projet {
 
   @@index([categorieId]) // filtre par catégorie
   @@map("projets")
+}
+
+// =====================================================================
+//  Partie 3 : nouveautés (carrousel « À la Une » de la page d'accueil du site)
+// =====================================================================
+
+// ---------------------------------------------------------------------
+//  Nouveauté (ex. « Maximisez votre production avec les modules JONSOL 550W »)
+//  Ordre d'affichage : champ « ordre » (1 = en premier dans le carrousel).
+//  « ordre » n'est PAS @unique : pendant un réordonnancement, deux lignes ont
+//  brièvement le même numéro. C'est le serveur qui garantit 1, 2, 3… sans doublon.
+// ---------------------------------------------------------------------
+model Nouveaute {
+  id               String            @id @default(cuid())
+  badge            String // petite étiquette en haut de la carte (vide accepté)
+  titre            String
+  description      String
+  image            String // adresse de l'image
+  imagePublicId    String? // identifiant Cloudinary de l'image (pour la remplacer ou la supprimer)
+  boutonTexte      String // texte du bouton (vide = pas de bouton)
+  lien             String // page du site ou adresse https:// ouverte par le bouton
+  datePublication  DateTime          @db.Date // une date SEULE (sans heure), simplement affichée
+  statut           PublicationStatut @default(brouillon) // c'est le statut qui décide de la visibilité
+  ordre            Int // position dans le carrousel (1 = en premier)
+  dateCreation     DateTime          @default(now())
+  dateModification DateTime          @updatedAt
+
+  @@map("nouveautes")
 }

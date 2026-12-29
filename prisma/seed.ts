@@ -16,6 +16,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { CATEGORIES, MARQUES, UNITES, produits } from "../src/mocks/equipements";
 import { mouvementsStock } from "../src/mocks/mouvementsStock";
+import { nouveautes } from "../src/mocks/nouveautes";
 import { CATEGORIES_PROJET, projets } from "../src/mocks/projets";
 
 const prisma = new PrismaClient({
@@ -34,6 +35,7 @@ async function main() {
     async (tx) => {
       // 1. On vide les tables, dans l'ordre INVERSE des liens
       //    (un mouvement dépend d'un produit, un produit dépend de sa marque…)
+      await tx.nouveaute.deleteMany(); // aucun lien avec les autres tables
       await tx.projet.deleteMany(); // un projet dépend de sa catégorie : on le supprime d'abord
       await tx.categorieProjet.deleteMany();
       await tx.mouvementStock.deleteMany();
@@ -157,6 +159,24 @@ async function main() {
           },
         });
       }
+
+      // 6. Les nouveautés (carrousel de la page d'accueil)
+      for (const n of nouveautes) {
+        await tx.nouveaute.create({
+          data: {
+            id: n.id, // on garde l'id des mocks (mêmes adresses de pages qu'avant)
+            badge: n.badge,
+            titre: n.titre,
+            description: n.description,
+            image: n.image,
+            boutonTexte: n.boutonTexte,
+            lien: n.lien,
+            datePublication: new Date(n.datePublication), // « 2026-09-15 » → date (colonne DATE, sans heure)
+            statut: n.statut,
+            ordre: n.ordre,
+          },
+        });
+      }
     },
     { timeout: 30_000 }, // 30 s maximum pour toute la transaction
   );
@@ -171,6 +191,7 @@ async function main() {
   console.log(`   ${await prisma.mouvementStock.count()} mouvements de stock`);
   console.log(`   ${await prisma.categorieProjet.count()} catégories de projets`);
   console.log(`   ${await prisma.projet.count()} projets`);
+  console.log(`   ${await prisma.nouveaute.count()} nouveautés`);
 }
 
 // Renvoie l'id correspondant à un nom, ou arrête le seed avec un message clair
