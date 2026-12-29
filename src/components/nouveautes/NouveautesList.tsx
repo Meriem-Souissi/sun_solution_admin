@@ -3,6 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
+import type { ResultatAction } from "@/actions/equipements";
+import { changerStatutNouveaute, supprimerNouveaute } from "@/actions/nouveautes";
 import Badge, { StatusBadge } from "@/components/ui/Badge";
 import Button, { IconButton } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -29,6 +31,8 @@ export default function NouveautesList({ nouveautesInitiales }: { nouveautesInit
   const [liste, setListe] = useState([...nouveautesInitiales].sort((a, b) => a.ordre - b.ordre));
   const [idGlisse, setIdGlisse] = useState<string | null>(null); // ligne en cours de déplacement
   const [aSupprimer, setASupprimer] = useState<Nouveaute | null>(null);
+  // Nouveauté en cours d'enregistrement : ses boutons sont désactivés (pas de double clic)
+  const [idEnCours, setIdEnCours] = useState<string | null>(null);
 
   const nbPubliees = liste.filter((n) => n.statut === "publie").length;
 
@@ -58,15 +62,52 @@ export default function NouveautesList({ nouveautesInitiales }: { nouveautesInit
 
   /* ---------- Autres actions ---------- */
 
-  function basculerStatut(nouveaute: Nouveaute) {
+  // Publier / repasser en brouillon, enregistré dans la base par une Server Action
+  async function basculerStatut(nouveaute: Nouveaute) {
     const nouveauStatut = nouveaute.statut === "publie" ? "brouillon" : "publie";
-    setListe(liste.map((n) => (n.id === nouveaute.id ? { ...n, statut: nouveauStatut } : n)));
-    toast(nouveauStatut === "publie" ? "Nouveauté publiée sur le site (démo)" : "Nouveauté repassée en brouillon (démo)");
+    setIdEnCours(nouveaute.id); // désactive les boutons de cette ligne pendant l'envoi
+
+    let resultat: ResultatAction;
+    try {
+      resultat = await changerStatutNouveaute(nouveaute.id, nouveauStatut); // on envoie le statut VOULU
+    } catch {
+      resultat = { ok: false, erreur: "Le serveur ne répond pas. Vérifiez votre connexion." };
+    }
+
+    setIdEnCours(null);
+
+    // Échec : on ne change rien à l'écran
+    if (!resultat.ok) {
+      toast(resultat.erreur, "error");
+      return;
+    }
+
+    // Succès : on met à jour la liste affichée (en partant de la liste la plus récente)
+    setListe((actuelle) => actuelle.map((n) => (n.id === nouveaute.id ? { ...n, statut: nouveauStatut } : n)));
+    toast(nouveauStatut === "publie" ? `« ${nouveaute.titre} » est publiée sur le site` : `« ${nouveaute.titre} » est repassée en brouillon`);
   }
 
-  function supprimer(nouveaute: Nouveaute) {
-    setListe(liste.filter((n) => n.id !== nouveaute.id).map((n, i) => ({ ...n, ordre: i + 1 })));
-    toast("Nouveauté supprimée (démo)");
+  // Suppression (après confirmation), enregistrée dans la base par une Server Action
+  async function supprimer(nouveaute: Nouveaute) {
+    setIdEnCours(nouveaute.id);
+
+    let resultat: ResultatAction;
+    try {
+      resultat = await supprimerNouveaute(nouveaute.id);
+    } catch {
+      resultat = { ok: false, erreur: "Le serveur ne répond pas. Vérifiez votre connexion." };
+    }
+
+    setIdEnCours(null);
+
+    if (!resultat.ok) {
+      toast(resultat.erreur, "error");
+      return;
+    }
+
+    // Même renumérotation que le serveur (1, 2, 3… sans trou) : l'écran et la base restent identiques
+    setListe((actuelle) => actuelle.filter((n) => n.id !== nouveaute.id).map((n, i) => ({ ...n, ordre: i + 1 })));
+    toast(`« ${nouveaute.titre} » supprimée`);
   }
 
   return (
@@ -163,6 +204,7 @@ export default function NouveautesList({ nouveautesInitiales }: { nouveautesInit
                     icon={n.statut === "publie" ? "eye-off" : "eye"}
                     label={n.statut === "publie" ? "Repasser en brouillon" : "Publier"}
                     onClick={() => basculerStatut(n)}
+                    disabled={idEnCours === n.id}
                   />
                   <Link
                     href={`/nouveautes/${n.id}`}
@@ -172,7 +214,13 @@ export default function NouveautesList({ nouveautesInitiales }: { nouveautesInit
                   >
                     <Icon name="edit" size={16} />
                   </Link>
-                  <IconButton icon="trash" label="Supprimer" danger onClick={() => setASupprimer(n)} />
+                  <IconButton
+                    icon="trash"
+                    label="Supprimer"
+                    danger
+                    onClick={() => setASupprimer(n)}
+                    disabled={idEnCours === n.id}
+                  />
                 </div>
               </li>
             ))}

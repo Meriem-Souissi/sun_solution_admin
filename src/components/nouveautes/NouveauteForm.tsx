@@ -4,6 +4,8 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { demarrerChargement } from "@/components/layout/BarreProgression";
 import { useState } from "react";
+import type { ResultatAction } from "@/actions/equipements";
+import { supprimerNouveaute } from "@/actions/nouveautes";
 import Button from "@/components/ui/Button";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
 import { Field, Input, RadioCards, Textarea } from "@/components/ui/Field";
@@ -52,6 +54,7 @@ export default function NouveauteForm({
   const [nouvelleImage, setNouvelleImage] = useState<LocalFile[]>([]);
   const [erreurs, setErreurs] = useState<Record<string, string>>({});
   const [confirmerSuppression, setConfirmerSuppression] = useState(false);
+  const [suppressionEnCours, setSuppressionEnCours] = useState(false); // true pendant la suppression
 
   // Modifie un seul champ (ex. : modifier("titre", "…"))
   function modifier<K extends keyof Nouveaute>(champ: K, valeur: Nouveaute[K]) {
@@ -60,6 +63,30 @@ export default function NouveauteForm({
 
   // Image affichée : la nouvelle (si déposée), sinon l'image actuelle
   const image = nouvelleImage[0]?.url ?? nouveaute.image;
+
+  // Suppression (après confirmation), enregistrée dans la base par une Server Action
+  async function supprimer() {
+    setSuppressionEnCours(true); // grise le bouton pendant la suppression
+
+    let resultat: ResultatAction;
+    try {
+      resultat = await supprimerNouveaute(nouveaute.id);
+    } catch {
+      resultat = { ok: false, erreur: "Le serveur ne répond pas. Vérifiez votre connexion." };
+    }
+
+    // Erreur : on reste sur le formulaire
+    if (!resultat.ok) {
+      setSuppressionEnCours(false);
+      toast(resultat.erreur, "error");
+      return;
+    }
+
+    // Succès : retour à la liste
+    toast(`« ${nouveaute.titre} » supprimée`);
+    demarrerChargement(); // affiche la barre de progression en haut
+    router.push("/nouveautes");
+  }
 
   function enregistrer() {
     const nouvellesErreurs: Record<string, string> = {};
@@ -233,7 +260,13 @@ export default function NouveauteForm({
                 Annuler
               </Button>
               {!estNouvelle && (
-                <Button variant="ghost" icon="trash" className="w-full" onClick={() => setConfirmerSuppression(true)}>
+                <Button
+                  variant="ghost"
+                  icon="trash"
+                  className="w-full"
+                  onClick={() => setConfirmerSuppression(true)}
+                  disabled={suppressionEnCours}
+                >
                   Supprimer la nouveauté
                 </Button>
               )}
@@ -251,11 +284,7 @@ export default function NouveauteForm({
       <ConfirmDialog
         open={confirmerSuppression}
         onClose={() => setConfirmerSuppression(false)}
-        onConfirm={() => {
-          toast("Nouveauté supprimée (démo)");
-          demarrerChargement(); // affiche la barre de progression en haut
-          router.push("/nouveautes");
-        }}
+        onConfirm={supprimer}
         title="Supprimer cette nouveauté ?"
         message={`« ${nouveaute.titre} » sera retirée de la section « À la Une » du site.`}
         confirmLabel="Supprimer"
