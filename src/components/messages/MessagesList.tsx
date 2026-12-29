@@ -90,8 +90,9 @@ export default function MessagesList({ messages }: { messages: Message[] }) {
 
       <Card className="overflow-hidden">
         {/* ----- Onglets + recherche ----- */}
+        {/* Grand écran : onglets à gauche (ils passent à la ligne si besoin, jamais sous la recherche) */}
         <div className="flex flex-col gap-3 border-b border-(--line) p-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="no-scrollbar flex gap-1 overflow-x-auto">
+          <div className="no-scrollbar flex min-w-0 gap-1 overflow-x-auto lg:flex-1 lg:flex-wrap lg:overflow-visible">
             {ONGLETS.map((o) => {
               const nombre = messages.filter(o.garder).length;
               const actif = o.id === onglet;
@@ -101,7 +102,8 @@ export default function MessagesList({ messages }: { messages: Message[] }) {
                   type="button"
                   onClick={() => setOnglet(o.id)}
                   className={cn(
-                    "flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors cursor-pointer",
+                    // min-w-30 + justify-center : tous les onglets ont la même largeur (celle du plus long : « À traiter » et « Archivés »)
+                    "flex min-w-30 shrink-0 items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors cursor-pointer",
                     actif ? "bg-(--forest) text-(--cream)" : "text-(--slate) hover:bg-(--sage) hover:text-(--forest)",
                   )}
                 >
@@ -119,7 +121,7 @@ export default function MessagesList({ messages }: { messages: Message[] }) {
             })}
           </div>
           <SearchInput
-            className="lg:w-72"
+            className="lg:w-64 lg:shrink-0" // largeur fixe : la recherche ne rétrécit pas
             placeholder="Nom, e-mail, téléphone…"
             value={recherche}
             onChange={(e) => setRecherche(e.target.value)}

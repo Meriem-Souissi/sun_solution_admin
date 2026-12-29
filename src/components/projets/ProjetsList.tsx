@@ -136,8 +136,11 @@ export default function ProjetsList({
 
       <Card className="overflow-hidden">
         {/* ----- Filtres : catégories + recherche ----- */}
+        {/* Mobile : catégories défilables sur une ligne, recherche en dessous.
+            Grand écran : catégories à gauche (elles passent à la ligne si besoin), recherche à droite.
+            min-w-0 + flex-1 : les catégories prennent la place restante sans jamais passer sous la recherche. */}
         <div className="flex flex-col gap-3 border-b border-(--line) p-4 xl:flex-row xl:items-center xl:justify-between">
-          <div className="no-scrollbar flex gap-1 overflow-x-auto">
+          <div className="no-scrollbar flex min-w-0 gap-1 overflow-x-auto xl:flex-1 xl:flex-wrap xl:overflow-visible">
             {(["toutes", ...categories] as const).map((c) => {
               const nombre = c === "toutes" ? projets.length : projets.filter((p) => p.categorie === c).length;
               const actif = c === categorie;
@@ -147,7 +150,9 @@ export default function ProjetsList({
                   type="button"
                   onClick={() => setCategorie(c)}
                   className={cn(
-                    "flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors cursor-pointer",
+                    // min-w-36 + justify-center : tous les boutons ont la même largeur (texte centré).
+                    // Un nom plus long que prévu élargit son bouton au lieu d'être coupé.
+                    "flex min-w-36 shrink-0 items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors cursor-pointer",
                     actif ? "bg-(--forest) text-(--cream)" : "text-(--slate) hover:bg-(--sage) hover:text-(--forest)",
                   )}
                 >
@@ -160,7 +165,7 @@ export default function ProjetsList({
             })}
           </div>
           <SearchInput
-            className="xl:w-72"
+            className="xl:w-72 xl:shrink-0" // largeur fixe : la recherche ne rétrécit pas
             placeholder="Titre, gouvernorat, catégorie…"
             value={recherche}
             onChange={(e) => setRecherche(e.target.value)}

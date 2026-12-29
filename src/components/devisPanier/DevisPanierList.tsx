@@ -183,8 +183,9 @@ export default function DevisPanierList({
 
       <Card className="overflow-hidden">
         {/* ----- Onglets + recherche ----- */}
+        {/* Grand écran : onglets à gauche (ils passent à la ligne si besoin, jamais sous la recherche) */}
         <div className="flex flex-col gap-3 border-b border-(--line) p-4 xl:flex-row xl:items-center xl:justify-between">
-          <div className="no-scrollbar flex gap-1 overflow-x-auto">
+          <div className="no-scrollbar flex min-w-0 gap-1 overflow-x-auto xl:flex-1 xl:flex-wrap xl:overflow-visible">
             {ONGLETS.map((o) => {
               const nombre =
                 o.id === "toutes"
@@ -197,7 +198,8 @@ export default function DevisPanierList({
                   type="button"
                   onClick={() => setOnglet(o.id)}
                   className={cn(
-                    "flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors cursor-pointer",
+                    // min-w-38 + justify-center : tous les onglets ont la même largeur (celle du plus long : « Devis envoyés »)
+                    "flex min-w-38 shrink-0 items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors cursor-pointer",
                     actif
                       ? "bg-(--forest) text-(--cream)"
                       : "text-(--slate) hover:bg-(--sage) hover:text-(--forest)",
@@ -217,7 +219,7 @@ export default function DevisPanierList({
             })}
           </div>
           <SearchInput
-            className="xl:w-72"
+            className="xl:w-64 xl:shrink-0" // largeur fixe : la recherche ne rétrécit pas
             placeholder="Nom, téléphone, e-mail, bon de livraison…"
             value={recherche}
             onChange={(e) => setRecherche(e.target.value)}
