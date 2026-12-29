@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import type { ResultatAction } from "@/actions/equipements";
-import { changerStatutNouveaute, supprimerNouveaute } from "@/actions/nouveautes";
+import { changerStatutNouveaute, reordonnerNouveautes, supprimerNouveaute } from "@/actions/nouveautes";
 import Badge, { StatusBadge } from "@/components/ui/Badge";
 import Button, { IconButton } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -22,8 +22,23 @@ import type { Nouveaute } from "@/types";
   Liste des nouveautés « À la Une » dans l'ordre du carrousel du site.
   - Glisser-déposer une ligne (poignée ⋮⋮) pour changer l'ordre.
   - Flèches ↑ / ↓ : même chose au clic (utile sur téléphone).
-  Changements simulés : perdus au rechargement (pas de base de données).
+  L'ordre est enregistré dans la base : à la fin du glisser, ou à chaque clic sur une flèche.
+  L'écran bouge tout de suite (mise à jour « optimiste ») ; en cas d'erreur, il revient à l'ordre d'avant.
 */
+
+// Déplace l'élément de la position `depart` vers la position `arrivee`, puis renumérote 1, 2, 3…
+// Fonction « pure » : elle renvoie une NOUVELLE liste, sans toucher à celle reçue.
+function deplacerDansListe(liste: Nouveaute[], depart: number, arrivee: number) {
+  const copie = [...liste];
+  const [element] = copie.splice(depart, 1); // on le retire…
+  copie.splice(arrivee, 0, element); // …et on le réinsère à sa nouvelle place
+  return copie.map((n, i) => ({ ...n, ordre: i + 1 }));
+}
+
+// Deux listes sont-elles dans le même ordre ? (on compare les id, position par position)
+function memeOrdre(a: Nouveaute[], b: Nouveaute[]) {
+  return a.length === b.length && a.every((n, i) => n.id === b[i].id);
+}
 
 export default function NouveautesList({ nouveautesInitiales }: { nouveautesInitiales: Nouveaute[] }) {
   const toast = useToast();
@@ -33,31 +48,67 @@ export default function NouveautesList({ nouveautesInitiales }: { nouveautesInit
   const [aSupprimer, setASupprimer] = useState<Nouveaute | null>(null);
   // Nouveauté en cours d'enregistrement : ses boutons sont désactivés (pas de double clic)
   const [idEnCours, setIdEnCours] = useState<string | null>(null);
+  // Copie de la liste au début du glisser (pour savoir si l'ordre a changé, et revenir en arrière)
+  const [listeAvantGlisser, setListeAvantGlisser] = useState<Nouveaute[] | null>(null);
+  const [ordreEnCours, setOrdreEnCours] = useState(false); // true pendant l'enregistrement de l'ordre
+
+  // Pendant un enregistrement, on ne peut pas réordonner (les envois ne doivent pas se croiser)
+  const reorganisationBloquee = ordreEnCours || idEnCours !== null;
 
   const nbPubliees = liste.filter((n) => n.statut === "publie").length;
 
   /* ---------- Réorganisation ---------- */
 
-  // Déplace l'élément de la position `depart` vers la position `arrivee`
-  function deplacer(depart: number, arrivee: number) {
-    if (arrivee < 0 || arrivee >= liste.length) return;
-    const copie = [...liste];
-    const [element] = copie.splice(depart, 1); // on le retire…
-    copie.splice(arrivee, 0, element); // …et on le réinsère à sa nouvelle place
-    // On renumérote l'ordre : 1, 2, 3…
-    setListe(copie.map((n, i) => ({ ...n, ordre: i + 1 })));
+  // Envoie le nouvel ordre au serveur. `avant` = la liste à remettre si l'enregistrement échoue.
+  async function enregistrerOrdre(nouvelle: Nouveaute[], avant: Nouveaute[]) {
+    setOrdreEnCours(true); // bloque le glisser et les flèches pendant l'envoi
+
+    let resultat: ResultatAction;
+    try {
+      resultat = await reordonnerNouveautes(nouvelle.map((n) => n.id)); // la liste COMPLÈTE des id
+    } catch {
+      resultat = { ok: false, erreur: "Le serveur ne répond pas. Vérifiez votre connexion." };
+    }
+
+    setOrdreEnCours(false);
+
+    // Échec : retour à l'ordre d'avant
+    if (!resultat.ok) {
+      setListe(avant);
+      toast(resultat.erreur, "error");
+      return;
+    }
+    toast("Ordre du carrousel enregistré");
   }
 
-  // Pendant le glisser : quand on survole une autre ligne, on y déplace l'élément
+  // Flèches ↑ / ↓ : l'écran bouge, puis on enregistre tout de suite
+  function deplacerEtEnregistrer(depart: number, arrivee: number) {
+    if (arrivee < 0 || arrivee >= liste.length) return;
+    const nouvelle = deplacerDansListe(liste, depart, arrivee);
+    setListe(nouvelle);
+    enregistrerOrdre(nouvelle, liste);
+  }
+
+  // Début du glisser : on garde une copie de l'ordre de départ
+  function debutGlisser(id: string) {
+    setIdGlisse(id);
+    setListeAvantGlisser(liste);
+  }
+
+  // Pendant le glisser : quand on survole une autre ligne, on y déplace l'élément (écran seulement)
   function survolerLigne(indexCible: number) {
     if (idGlisse === null) return;
     const indexGlisse = liste.findIndex((n) => n.id === idGlisse);
-    if (indexGlisse !== indexCible) deplacer(indexGlisse, indexCible);
+    if (indexGlisse !== indexCible) setListe(deplacerDansListe(liste, indexGlisse, indexCible));
   }
 
+  // Fin du glisser : on enregistre UNE seule fois, et seulement si l'ordre a changé
   function finGlisser() {
+    const avant = listeAvantGlisser;
     setIdGlisse(null);
-    toast("Ordre du carrousel mis à jour (démo)");
+    setListeAvantGlisser(null);
+    if (!avant || memeOrdre(avant, liste)) return; // relâchée à la même place : rien à envoyer
+    enregistrerOrdre(liste, avant);
   }
 
   /* ---------- Autres actions ---------- */
@@ -148,8 +199,8 @@ export default function NouveautesList({ nouveautesInitiales }: { nouveautesInit
               <li
                 key={n.id}
                 // Glisser-déposer natif du navigateur (HTML5)
-                draggable
-                onDragStart={() => setIdGlisse(n.id)}
+                draggable={!reorganisationBloquee}
+                onDragStart={() => debutGlisser(n.id)}
                 onDragOver={(e) => {
                   e.preventDefault(); // autorise le dépôt sur cette ligne
                   survolerLigne(index);
@@ -193,18 +244,23 @@ export default function NouveautesList({ nouveautesInitiales }: { nouveautesInit
                 {/* Actions (sur leur propre ligne sur mobile) */}
                 <div className="flex w-full shrink-0 items-center justify-end gap-1.5 sm:w-auto">
                   {/* Grisés aux extrémités : la 1re ne peut pas monter, la dernière ne peut pas descendre */}
-                  <IconButton icon="chevron-up" label="Monter" disabled={index === 0} onClick={() => deplacer(index, index - 1)} />
+                  <IconButton
+                    icon="chevron-up"
+                    label="Monter"
+                    disabled={index === 0 || reorganisationBloquee}
+                    onClick={() => deplacerEtEnregistrer(index, index - 1)}
+                  />
                   <IconButton
                     icon="chevron-down"
                     label="Descendre"
-                    disabled={index === liste.length - 1}
-                    onClick={() => deplacer(index, index + 1)}
+                    disabled={index === liste.length - 1 || reorganisationBloquee}
+                    onClick={() => deplacerEtEnregistrer(index, index + 1)}
                   />
                   <IconButton
                     icon={n.statut === "publie" ? "eye-off" : "eye"}
                     label={n.statut === "publie" ? "Repasser en brouillon" : "Publier"}
                     onClick={() => basculerStatut(n)}
-                    disabled={idEnCours === n.id}
+                    disabled={idEnCours === n.id || ordreEnCours}
                   />
                   <Link
                     href={`/nouveautes/${n.id}`}
@@ -219,7 +275,7 @@ export default function NouveautesList({ nouveautesInitiales }: { nouveautesInit
                     label="Supprimer"
                     danger
                     onClick={() => setASupprimer(n)}
-                    disabled={idEnCours === n.id}
+                    disabled={idEnCours === n.id || ordreEnCours}
                   />
                 </div>
               </li>

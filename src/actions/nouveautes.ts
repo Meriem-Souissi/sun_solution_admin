@@ -113,3 +113,61 @@ export async function supprimerNouveaute(id: string): Promise<ResultatAction> {
   // 5. Tout s'est bien passé
   return { ok: true };
 }
+
+const NOMBRE_MAX = 200; // limite de bon sens (le carrousel en compte quelques-unes)
+const MESSAGE_LISTE_CHANGEE = "La liste a changé (ajout ou suppression entre-temps). Actualisez la page.";
+
+/**
+ * Enregistrer le nouvel ordre du carrousel.
+ * On reçoit la liste COMPLÈTE des id, dans le nouvel ordre : ["simulateur", "jonsol-550", …].
+ * Le serveur vérifie qu'il s'agit exactement des nouveautés de la base, puis renumérote 1, 2, 3…
+ */
+export async function reordonnerNouveautes(ids: string[]): Promise<ResultatAction> {
+  // 1. TODO (connexion admin) : vérifier ici que l'admin est connecté
+
+  // 2. Vérifier les données reçues : un tableau de textes non vides, sans doublon
+  if (
+    !Array.isArray(ids) ||
+    ids.length > NOMBRE_MAX ||
+    ids.some((id) => typeof id !== "string" || id === "") ||
+    new Set(ids).size !== ids.length // un doublon → le Set est plus petit que le tableau
+  ) {
+    return { ok: false, erreur: "Données invalides." };
+  }
+
+  // 3. Transaction : la vérification ET la renumérotation, ou rien
+  try {
+    const erreur = await prisma.$transaction(async (tx) => {
+      // a. Les id de TOUTES les nouveautés de la base
+      const lignes = await tx.nouveaute.findMany({ select: { id: true } });
+
+      // b. Exactement les mêmes id : même nombre, et chaque id reçu existe dans la base
+      //    (sans doublon côté reçu, « même nombre + tous présents » = mêmes listes)
+      const idsBase = new Set(lignes.map((ligne) => ligne.id));
+      if (ids.length !== idsBase.size || ids.some((id) => !idsBase.has(id))) {
+        return MESSAGE_LISTE_CHANGEE;
+      }
+
+      // c. Chaque nouveauté prend sa nouvelle place : 1, 2, 3…
+      for (const [index, id] of ids.entries()) {
+        await tx.nouveaute.update({ where: { id }, data: { ordre: index + 1 } });
+      }
+      return null; // pas d'erreur
+    });
+
+    if (erreur) return { ok: false, erreur };
+  } catch (erreur) {
+    // P2025 = une nouveauté a été supprimée pendant l'enregistrement → tout est annulé
+    if (erreur instanceof Prisma.PrismaClientKnownRequestError && erreur.code === "P2025") {
+      return { ok: false, erreur: MESSAGE_LISTE_CHANGEE };
+    }
+    console.error("reordonnerNouveautes :", erreur);
+    return { ok: false, erreur: MESSAGE_ERREUR };
+  }
+
+  // 4. Les pages Nouveautés seront relues dans la base
+  revalidatePath("/nouveautes");
+
+  // 5. Tout s'est bien passé
+  return { ok: true };
+}
