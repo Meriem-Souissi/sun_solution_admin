@@ -1,5 +1,4 @@
 import type { Nouveaute } from "@/types";
-import { produits } from "./equipements";
 
 /* Nouveautés fictives — reprises de la section « À la Une » du site
    (src/components/sections/NewsSection.tsx), avec les liens corrigés. */
@@ -84,22 +83,4 @@ export const nouveautes: Nouveaute[] = [
     statut: "brouillon",
     ordre: 6,
   },
-];
-
-// Badges déjà utilisés (proposés en suggestion dans le formulaire)
-export const BADGES_NOUVEAUTES = [...new Set(nouveautes.map((n) => n.badge))];
-
-// Liens proposés en suggestion : pages du site + fiches techniques des produits
-export const LIENS_SUGGERES = [
-  { valeur: "/devis", label: "Page « Demander une étude »" },
-  { valeur: "/equipements", label: "Page « Équipements »" },
-  { valeur: "/projets", label: "Page « Projets »" },
-  { valeur: "/#contact", label: "Formulaire de contact" },
-  { valeur: "/calculateurs/module", label: "Calculateur de modules" },
-  { valeur: "/calculateurs/onduleur", label: "Calculateur d'onduleur" },
-  { valeur: "/calculateurs/batterie", label: "Calculateur de batterie" },
-  { valeur: "/calculateurs/variateur", label: "Calculateur de variateur" },
-  ...produits
-    .filter((p) => p.ficheTechnique)
-    .map((p) => ({ valeur: p.ficheTechnique!, label: `Fiche technique — ${p.nom}` })),
 ];

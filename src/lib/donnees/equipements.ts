@@ -12,6 +12,7 @@ import "server-only"; // ce fichier ne doit jamais partir dans le navigateur
 import { connection } from "next/server";
 import { cache } from "react";
 import type { Prisma } from "@/generated/prisma/client";
+import type { LienSuggere } from "@/lib/liensSite";
 import { prisma } from "@/lib/prisma";
 import type { Produit } from "@/types";
 
@@ -117,4 +118,27 @@ export async function listerUnites() {
   await connection(); // lecture à chaque visite (voir lireProduits)
   const lignes = await prisma.unite.findMany({ orderBy: { nom: "asc" }, select: { nom: true } });
   return lignes.map((ligne) => ligne.nom);
+}
+
+/**
+ * Fiches techniques des produits (suggestions du champ « Lien » des nouveautés).
+ * Seulement les produits qui ont une fiche, dans l'ordre de la page Équipements.
+ */
+export async function listerFichesTechniques(): Promise<LienSuggere[]> {
+  await connection(); // lecture à chaque visite (voir lireProduits)
+  const lignes = await prisma.produit.findMany({
+    where: { ficheTechnique: { not: null } },
+    orderBy: { ordre: "asc" },
+    select: { nom: true, ficheTechnique: true },
+  });
+
+  // Deux produits peuvent partager la même fiche : on garde chaque adresse une seule fois
+  const dejaVues = new Set<string>();
+  const fiches: LienSuggere[] = [];
+  for (const ligne of lignes) {
+    if (!ligne.ficheTechnique || dejaVues.has(ligne.ficheTechnique)) continue;
+    dejaVues.add(ligne.ficheTechnique);
+    fiches.push({ valeur: ligne.ficheTechnique, label: `Fiche technique — ${ligne.nom}` });
+  }
+  return fiches;
 }

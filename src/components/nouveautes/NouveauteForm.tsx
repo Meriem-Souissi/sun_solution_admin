@@ -12,7 +12,7 @@ import Icon from "@/components/ui/Icon";
 import { ConfirmDialog } from "@/components/ui/Modal";
 import PageHeader from "@/components/ui/PageHeader";
 import { useToast } from "@/components/ui/Toast";
-import { BADGES_NOUVEAUTES, LIENS_SUGGERES, nouveautes } from "@/mocks/nouveautes";
+import type { LienSuggere } from "@/lib/liensSite";
 import type { Nouveaute, PublicationStatut } from "@/types";
 
 /*
@@ -32,10 +32,18 @@ const NOUVEAUTE_VIDE: Nouveaute = {
   lien: "",
   datePublication: "2026-11-29", // date du jour (fictive)
   statut: "brouillon",
-  ordre: nouveautes.length + 1, // ajoutée en fin de carrousel
+  ordre: 0, // provisoire : à l'ajout, le serveur la placera en fin de carrousel (étape N4)
 };
 
-export default function NouveauteForm({ nouveauteInitiale }: { nouveauteInitiale?: Nouveaute }) {
+export default function NouveauteForm({
+  nouveauteInitiale,
+  badges,
+  liens,
+}: {
+  nouveauteInitiale?: Nouveaute;
+  badges: string[]; // badges déjà utilisés (suggestions, lus dans la base)
+  liens: LienSuggere[]; // pages du site + fiches techniques des produits (suggestions)
+}) {
   const router = useRouter();
   const toast = useToast();
   const estNouvelle = !nouveauteInitiale;
@@ -102,7 +110,7 @@ export default function NouveauteForm({ nouveauteInitiale }: { nouveauteInitiale
                   placeholder="Ex. : Nouveauté Produit"
                 />
                 <datalist id="badges-nouveautes">
-                  {BADGES_NOUVEAUTES.map((b) => (
+                  {badges.map((b) => (
                     <option key={b} value={b} />
                   ))}
                 </datalist>
@@ -178,7 +186,7 @@ export default function NouveauteForm({ nouveauteInitiale }: { nouveauteInitiale
                 />
                 {/* Suggestions : pages du site et fiches techniques des produits */}
                 <datalist id="liens-suggeres">
-                  {LIENS_SUGGERES.map((l) => (
+                  {liens.map((l) => (
                     <option key={l.valeur} value={l.valeur}>
                       {l.label}
                     </option>

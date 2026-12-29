@@ -1,8 +1,9 @@
 import NouveautesList from "@/components/nouveautes/NouveautesList";
-import { nouveautes } from "@/mocks/nouveautes";
+import { listerNouveautes } from "@/lib/donnees/nouveautes";
 
 export const metadata = { title: "Nouveautés" };
 
-export default function NouveautesPage() {
+export default async function NouveautesPage() {
+  const nouveautes = await listerNouveautes();
   return <NouveautesList nouveautesInitiales={nouveautes} />;
 }
