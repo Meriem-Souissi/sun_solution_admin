@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import Icon from "@/components/ui/Icon";
 import { cn } from "@/lib/cn";
 import { isActive, NAVIGATION } from "@/lib/navigation";
-import { navCounters } from "@/mocks/admin";
+import type { NavCounters } from "@/types";
 
 /**
  * Menu latéral bleu marine.
@@ -15,9 +15,11 @@ import { navCounters } from "@/mocks/admin";
 export default function Sidebar({
   open,
   onClose,
+  compteurs,
 }: {
   open: boolean;
   onClose: () => void;
+  compteurs: NavCounters; // pastilles du menu (calculées par le layout, sur le serveur)
 }) {
   const pathname = usePathname();
 
@@ -84,7 +86,7 @@ export default function Sidebar({
               <ul className="space-y-0.5">
                 {group.items.map((item) => {
                   const active = isActive(pathname, item.href);
-                  const count = item.counter ? navCounters[item.counter] : 0;
+                  const count = item.counter ? compteurs[item.counter] : 0;
                   return (
                     <li key={item.href}>
                       <Link

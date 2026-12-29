@@ -17,6 +17,7 @@ import { PrismaClient } from "../src/generated/prisma/client";
 import { CATEGORIES, MARQUES, UNITES, produits } from "../src/mocks/equipements";
 import { mouvementsStock } from "../src/mocks/mouvementsStock";
 import { nouveautes } from "../src/mocks/nouveautes";
+import { messages } from "../src/mocks/messages";
 import { CATEGORIES_PROJET, projets } from "../src/mocks/projets";
 import { PARAMETRES_DEFAUT } from "../src/lib/parametresDefaut";
 
@@ -36,6 +37,8 @@ async function main() {
     async (tx) => {
       // 1. On vide les tables, dans l'ordre INVERSE des liens
       //    (un mouvement dépend d'un produit, un produit dépend de sa marque…)
+      await tx.reponseMessage.deleteMany(); // une réponse dépend de son message
+      await tx.message.deleteMany();
       await tx.nouveaute.deleteMany(); // aucun lien avec les autres tables
       await tx.projet.deleteMany(); // un projet dépend de sa catégorie : on le supprime d'abord
       await tx.categorieProjet.deleteMany();
@@ -178,12 +181,43 @@ async function main() {
           },
         });
       }
+
+      // 7. Les messages du formulaire de contact, avec leurs réponses.
+      //    Les mocks sont datés autour du 29/11/2026. On décale toutes les dates
+      //    pour que le plus récent ait été reçu il y a 1 h : les écarts entre messages
+      //    sont gardés (ex. « reçu il y a 3 jours », délais de réponse 24 h / 48 h).
+      const plusRecent = Math.max(...messages.map((m) => new Date(m.dateCreation).getTime()));
+      const decalage = Date.now() - 60 * 60 * 1000 - plusRecent;
+      const decaler = (date: string) => new Date(new Date(date).getTime() + decalage);
+
+      for (const m of messages) {
+        await tx.message.create({
+          data: {
+            id: m.id, // on garde l'id des mocks
+            nom: m.nom,
+            telephone: m.telephone,
+            email: m.email,
+            adresse: m.adresse,
+            message: m.message,
+            statut: m.statut,
+            dateCreation: decaler(m.dateCreation),
+            // Les réponses sont créées en même temps, déjà reliées au message
+            reponses: {
+              create: m.reponses.map((r) => ({
+                texte: r.texte,
+                auteur: r.auteur,
+                dateEnvoi: decaler(r.date),
+              })),
+            },
+          },
+        });
+      }
     },
     { timeout: 30_000 }, // 30 s maximum pour toute la transaction
   );
 
   // Petit résumé dans le terminal
-  // 7. Les paramètres : créés SEULEMENT s'ils n'existent pas encore.
+  // 8. Les paramètres : créés SEULEMENT s'ils n'existent pas encore.
   //    Ce ne sont pas des données de démo : relancer le seed ne doit pas effacer les vrais réglages.
   //    upsert avec « update: {} » = si la ligne existe, on n'y touche pas.
   await prisma.parametres.upsert({
@@ -202,6 +236,8 @@ async function main() {
   console.log(`   ${await prisma.categorieProjet.count()} catégories de projets`);
   console.log(`   ${await prisma.projet.count()} projets`);
   console.log(`   ${await prisma.nouveaute.count()} nouveautés`);
+  console.log(`   ${await prisma.message.count()} messages`);
+  console.log(`   ${await prisma.reponseMessage.count()} réponses aux messages`);
   console.log(`   ${await prisma.parametres.count()} ligne de paramètres`);
 }
 

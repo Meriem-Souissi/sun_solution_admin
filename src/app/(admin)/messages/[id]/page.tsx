@@ -1,23 +1,19 @@
 import { notFound } from "next/navigation";
 import MessageDetail from "@/components/messages/MessageDetail";
+import { trouverMessage } from "@/lib/donnees/messages";
 import { lireParametres } from "@/lib/donnees/parametres";
-import { messages } from "@/mocks/messages";
-import { verifierSession } from "@/lib/session";
 
 export async function generateMetadata({ params }: PageProps<"/messages/[id]">) {
-  await verifierSession(); // le titre de l'onglet montre des données client : réservé à l'admin connecté
   const { id } = await params;
-  const message = messages.find((m) => m.id === id);
+  // Le titre de l'onglet montre le nom du client : trouverMessage vérifie la session
+  const message = await trouverMessage(id);
   return { title: message ? `Message de ${message.nom}` : "Message introuvable" };
 }
 
 export default async function MessagePage({ params }: PageProps<"/messages/[id]">) {
-  // Données de démo (pas encore dans la base) : contrôle de session ici.
-  // Il passera dans src/lib/donnees/ avec le back-end de cette page.
-  await verifierSession();
-
   const { id } = await params;
-  const message = messages.find((m) => m.id === id);
+  // Même appel que generateMetadata : grâce à cache(), la base n'est lue qu'une fois
+  const message = await trouverMessage(id);
 
   // Identifiant inconnu → page 404
   if (!message) notFound();
@@ -25,5 +21,8 @@ export default async function MessagePage({ params }: PageProps<"/messages/[id]"
   // Téléphone de l'entreprise (signature des modèles de réponse)
   const { entreprise } = await lireParametres();
 
-  return <MessageDetail message={message} telephone={entreprise.telephone} />;
+  // Heure de référence du délai de 48 h (même principe que la liste)
+  const maintenant = new Date().toISOString();
+
+  return <MessageDetail message={message} telephone={entreprise.telephone} maintenant={maintenant} />;
 }

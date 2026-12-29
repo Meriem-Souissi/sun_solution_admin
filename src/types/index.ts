@@ -90,7 +90,12 @@ export type Etude = {
 };
 
 /** Réponse envoyée depuis l'admin à un message de contact. */
-export type ReponseMessage = { id: string; texte: string; date: string };
+export type ReponseMessage = {
+  id: string;
+  texte: string;
+  auteur: string; // nom de l'admin qui a répondu (au moment de l'envoi)
+  date: string; // date ISO de l'envoi
+};
 
 /** Message du formulaire de contact (section #contact du site). */
 export type Message = {
@@ -104,6 +109,9 @@ export type Message = {
   dateCreation: string; // date ISO
   reponses: ReponseMessage[]; // réponses envoyées depuis l'admin
 };
+
+/** Message sans ses réponses : ce qu'affichent la liste et le tableau de bord. */
+export type MessageResume = Omit<Message, "reponses">;
 
 /** Demande de devis envoyée depuis le panier du site. */
 export type DevisPanier = {

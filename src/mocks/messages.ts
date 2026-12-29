@@ -9,6 +9,7 @@ const REPONSES: Record<string, Message["reponses"]> = {
       id: "r1",
       texte:
         "Bonjour Madame Dridi,\n\nMerci pour votre retour ! Pour suivre votre production, téléchargez l'application FusionSolar de Huawei et connectez-vous avec l'identifiant remis lors de la mise en service.\n\nCordialement,\nL'équipe Sun Solution",
+      auteur: "L'équipe Sun Solution",
       date: "2026-11-20T14:30:00+01:00",
     },
   ],
@@ -17,6 +18,7 @@ const REPONSES: Record<string, Message["reponses"]> = {
       id: "r1",
       texte:
         "Bonjour Monsieur Rezgui,\n\nLe délai moyen pour l'accord de la STEG est de 3 à 6 semaines. Nous prenons en charge l'ensemble des démarches.\n\nCordialement,\nL'équipe Sun Solution",
+      auteur: "L'équipe Sun Solution",
       date: "2026-11-15T10:05:00+01:00",
     },
   ],

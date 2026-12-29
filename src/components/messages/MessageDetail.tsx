@@ -1,10 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import type { ResultatAction } from "@/actions/equipements";
+import { changerStatutMessage, marquerCommeLu, supprimerMessage } from "@/actions/messages";
+import { demarrerChargement } from "@/components/layout/BarreProgression";
 import Badge, { StatusBadge } from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
 import { Textarea } from "@/components/ui/Field";
+import { ConfirmDialog } from "@/components/ui/Modal";
 import Coordonnee from "@/components/ui/Coordonnee";
 import Icon from "@/components/ui/Icon";
 import PageHeader from "@/components/ui/PageHeader";
@@ -12,11 +17,13 @@ import { useToast } from "@/components/ui/Toast";
 import { delaiReponse } from "@/lib/delai";
 import { formatDateTime, initials } from "@/lib/format";
 import { MESSAGE_STATUTS } from "@/lib/statuts";
-import { MAINTENANT } from "@/mocks/maintenant";
 import type { Message, MessageStatut } from "@/types";
 
 /*
-  Détail d'un message de contact + réponse rapide.
+  Détail d'un message de contact (lu dans la base par la page) + réponse rapide.
+  - À l'ouverture, un message « non lu » passe à « lu » dans la base (Server Action).
+  - Carte « Statut » : changer le statut et supprimer, enregistrés dans la base (Server Actions).
+    « Marquer comme non lu » et « Supprimer » ramènent à la liste des messages.
   - « Ouvrir dans ma messagerie » : lien mailto: qui fonctionne réellement
     (Outlook, Gmail… s'ouvre avec l'adresse, l'objet et le texte remplis).
   - « Envoyer depuis l'admin » : simulé (aucun e-mail ne part), la réponse
@@ -46,30 +53,98 @@ const MODELES = [
 export default function MessageDetail({
   message,
   telephone,
+  maintenant,
 }: {
   message: Message;
   telephone: string; // téléphone de l'entreprise (page Paramètres, lu dans la base)
+  maintenant: string; // heure de référence (date ISO) calculée par la page, sur le serveur
 }) {
   const toast = useToast();
+  const router = useRouter();
 
-  // Ouvrir un message non lu le marque automatiquement comme « lu »
+  // Ouvrir un message non lu le marque automatiquement comme « lu » :
+  // l'écran l'affiche tout de suite, et la base est mise à jour juste après (useEffect ci-dessous)
   const [statut, setStatut] = useState<MessageStatut>(message.statut === "non_lu" ? "lu" : message.statut);
   const [reponses, setReponses] = useState(message.reponses);
   const [texte, setTexte] = useState("");
+  const [enCours, setEnCours] = useState(false); // une action est en cours : boutons grisés
+  const [confirmerSuppression, setConfirmerSuppression] = useState(false); // fenêtre de confirmation ouverte
+
+  // Le message était-il « non lu » à l'OUVERTURE de la page ?
+  // Valeur figée (useState sans setter) : après « Marquer comme non lu », la page se réaffiche
+  // avec le statut « non lu », mais il ne faut PAS le remarquer aussitôt comme lu.
+  const [nonLuALOuverture] = useState(message.statut === "non_lu");
 
   const attenteReponse = statut === "non_lu" || statut === "lu";
-  const delai = attenteReponse ? delaiReponse(message.dateCreation, MAINTENANT) : null;
+  const delai = attenteReponse ? delaiReponse(message.dateCreation, new Date(maintenant)) : null;
+
+  /* ---------- Marquer comme lu, une fois la page affichée ---------- */
+  useEffect(() => {
+    if (!nonLuALOuverture) return; // déjà lu, traité ou archivé à l'ouverture : rien à faire
+    // Server Action (requête POST) : jamais pendant l'affichage de la page (règle de Next).
+    // En cas d'échec, pas de message d'erreur : le message restera simplement « non lu »
+    // dans la liste, et sera marqué à la prochaine ouverture.
+    marquerCommeLu(message.id).catch(() => {});
+  }, [message.id, nonLuALOuverture]);
 
   /* ---------- Actions ---------- */
 
-  function changerStatut(nouveau: MessageStatut, confirmation: string) {
+  // Appelle une Server Action en grisant les boutons pendant l'envoi.
+  // Renvoie le résultat, ou une erreur si le serveur ne répond pas.
+  async function appeler(action: () => Promise<ResultatAction>): Promise<ResultatAction> {
+    setEnCours(true);
+    try {
+      return await action();
+    } catch {
+      return { ok: false, erreur: "Le serveur ne répond pas. Vérifiez votre connexion." };
+    } finally {
+      setEnCours(false);
+    }
+  }
+
+  // Retour à la liste des messages (après « non lu » ou une suppression)
+  function retourALaListe() {
+    demarrerChargement(); // barre de progression en haut de l'écran
+    // replace (et pas push) : le bouton « Précédent » du navigateur ne ramène pas sur ce message
+    router.replace("/messages");
+  }
+
+  async function changerStatut(nouveau: MessageStatut, confirmation: string) {
+    const resultat = await appeler(() => changerStatutMessage(message.id, nouveau));
+
+    // Refus ou erreur : rien ne change à l'écran
+    if (!resultat.ok) {
+      toast(resultat.erreur, "error");
+      return;
+    }
+
+    toast(confirmation);
+
+    // « Non lu » : on revient à la liste, où le message est de nouveau mis en avant.
+    // (Rester ici n'aurait pas de sens : on est en train de le lire.)
+    if (nouveau === "non_lu") {
+      retourALaListe();
+      return;
+    }
     setStatut(nouveau);
-    toast(`${confirmation} (démo)`);
+  }
+
+  async function supprimer() {
+    const resultat = await appeler(() => supprimerMessage(message.id));
+    if (!resultat.ok) {
+      toast(resultat.erreur, "error");
+      return;
+    }
+    toast(`Message de ${message.nom} supprimé`);
+    retourALaListe();
   }
 
   function envoyerDepuisAdmin() {
     if (!texte.trim()) return;
-    setReponses([...reponses, { id: `r${reponses.length + 1}`, texte: texte.trim(), date: MAINTENANT.toISOString() }]);
+    setReponses([
+      ...reponses,
+      { id: `r${reponses.length + 1}`, texte: texte.trim(), auteur: "Vous", date: new Date().toISOString() },
+    ]);
     setStatut("traite"); // une réponse envoyée = message traité
     setTexte("");
     toast("Réponse enregistrée — envoi simulé, aucun e-mail n'est parti", "info");
@@ -172,7 +247,7 @@ export default function MessageDetail({
                   <li key={r.id} className="border-b border-(--line) px-5 py-4 last:border-b-0">
                     <p className="mb-2 flex items-center gap-2 text-xs text-(--slate)">
                       <Icon name="send" size={13} />
-                      Envoyée le {formatDateTime(r.date)}
+                      Envoyée le {formatDateTime(r.date)} par {r.auteur}
                     </p>
                     <p className="whitespace-pre-line text-sm text-(--ink)">{r.texte}</p>
                   </li>
@@ -199,24 +274,28 @@ export default function MessageDetail({
               {/* Les boutons proposés dépendent du statut actuel */}
               <div className="flex flex-col gap-2">
                 {statut !== "traite" && (
-                  <Button variant="primary" icon="check" onClick={() => changerStatut("traite", "Message marqué comme traité")}>
+                  <Button variant="primary" icon="check" disabled={enCours} onClick={() => changerStatut("traite", "Message marqué comme traité")}>
                     Marquer comme traité
                   </Button>
                 )}
                 {statut !== "non_lu" && statut !== "archive" && (
-                  <Button variant="secondary" icon="mail" onClick={() => changerStatut("non_lu", "Message marqué comme non lu")}>
+                  <Button variant="secondary" icon="mail" disabled={enCours} onClick={() => changerStatut("non_lu", "Message marqué comme non lu")}>
                     Marquer comme non lu
                   </Button>
                 )}
                 {statut === "archive" ? (
-                  <Button variant="secondary" icon="inbox" onClick={() => changerStatut("lu", "Message sorti des archives")}>
+                  <Button variant="secondary" icon="inbox" disabled={enCours} onClick={() => changerStatut("lu", "Message sorti des archives")}>
                     Désarchiver
                   </Button>
                 ) : (
-                  <Button variant="ghost" icon="archive" onClick={() => changerStatut("archive", "Message archivé")}>
+                  <Button variant="ghost" icon="archive" disabled={enCours} onClick={() => changerStatut("archive", "Message archivé")}>
                     Archiver
                   </Button>
                 )}
+                {/* Suppression définitive : demande une confirmation */}
+                <Button variant="ghost" icon="trash" disabled={enCours} onClick={() => setConfirmerSuppression(true)}>
+                  Supprimer
+                </Button>
               </div>
             </CardBody>
           </Card>
@@ -231,6 +310,16 @@ export default function MessageDetail({
           </Card>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirmerSuppression}
+        onClose={() => setConfirmerSuppression(false)}
+        onConfirm={supprimer}
+        title="Supprimer ce message ?"
+        message={`Le message de ${message.nom} et ses réponses seront supprimés définitivement.`}
+        confirmLabel="Supprimer"
+        danger
+      />
     </>
   );
 }

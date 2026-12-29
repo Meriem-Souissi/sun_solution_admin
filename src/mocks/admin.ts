@@ -10,7 +10,7 @@ import { messages } from "./messages";
 // Compteurs des badges du menu : calculés à partir des données fictives
 export const navCounters: NavCounters = {
   etudes: etudes.filter((e) => e.statut === "nouveau").length,
-  messages: messages.filter((m) => m.statut === "non_lu").length,
+  messages: messages.filter((m) => m.statut === "non_lu").length, // remplacé par la base dans (admin)/layout.tsx
   devisPanier: devisPanier.filter((d) => d.statut === "nouvelle").length,
   // Stock : nombre de modèles en rupture ou en stock faible (les alertes à traiter)
   stock: produits

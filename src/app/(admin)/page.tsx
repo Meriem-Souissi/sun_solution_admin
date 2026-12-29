@@ -19,11 +19,15 @@ import { produits } from "@/mocks/equipements";
 import { devisPanier } from "@/mocks/devisPanier";
 import { etudes } from "@/mocks/etudes";
 import { MAINTENANT } from "@/mocks/maintenant";
-import { messages } from "@/mocks/messages";
+import { lireResumeMessages } from "@/lib/donnees/messages";
 import type { TypeProjet } from "@/types";
 import { verifierSession } from "@/lib/session";
 
-/* Tableau de bord : vue d'ensemble calculée à partir des données fictives. */
+/*
+  Tableau de bord : vue d'ensemble.
+  Les messages viennent de la base ; le reste (études, devis panier, stock) est
+  encore calculé à partir des données fictives.
+*/
 
 export default async function DashboardPage() {
   // Données de démo (pas encore dans la base) : contrôle de session ici.
@@ -41,12 +45,11 @@ export default async function DashboardPage() {
     );
   }).length;
 
-  const messagesNonLus = messages.filter((m) => m.statut === "non_lu");
-  // Parmi les messages NON LUS, ceux qui attendent depuis plus de 48h
-  // (affiché sous la carte « Messages non lus » : on ne compte donc pas les messages déjà lus)
-  const messagesEnRetard = messagesNonLus.filter(
-    (m) => delaiReponse(m.dateCreation, MAINTENANT).tone === "danger",
-  ).length;
+  // Messages (lus dans la base) : nombre de non lus, ceux en retard (+48h), les 5 derniers.
+  // « En retard » ne compte que les NON LUS : c'est ce qu'affiche la carte « Messages non lus ».
+  const resumeMessages = await lireResumeMessages();
+  // Heure réelle pour les messages (les données fictives gardent leur date fixe MAINTENANT)
+  const maintenant = new Date();
 
   const devisEnAttente = devisPanier.filter(
     (d) => d.statut === "nouvelle",
@@ -88,9 +91,6 @@ export default async function DashboardPage() {
   const dernieresEtudes = [...etudes]
     .sort((a, b) => b.dateCreation.localeCompare(a.dateCreation))
     .slice(0, 5);
-  const derniersMessages = [...messages]
-    .sort((a, b) => b.dateCreation.localeCompare(a.dateCreation))
-    .slice(0, 5);
 
   // Date du jour affichée en haut : « Dimanche 29 novembre 2026 »
   const dateDuJour = formatDateLongue(MAINTENANT);
@@ -125,12 +125,12 @@ export default async function DashboardPage() {
         />
         <StatCard
           label="Messages non lus"
-          value={messagesNonLus.length}
+          value={resumeMessages.nonLus}
           icon="mail"
           accent="sky"
           trend={
-            messagesEnRetard > 0
-              ? `${messagesEnRetard} en retard (+48h)`
+            resumeMessages.nonLusEnRetard > 0
+              ? `${resumeMessages.nonLusEnRetard} en retard (+48h)`
               : "Aucun retard"
           }
         />
@@ -284,11 +284,11 @@ export default async function DashboardPage() {
             }
           />
           <ul>
-            {derniersMessages.map((m) => {
+            {resumeMessages.derniers.map((m) => {
               // Les messages en attente de réponse (non lus ou lus) affichent le temps restant
               const attenteReponse = m.statut === "non_lu" || m.statut === "lu";
               const delai = attenteReponse
-                ? delaiReponse(m.dateCreation, MAINTENANT)
+                ? delaiReponse(m.dateCreation, maintenant)
                 : null;
               return (
                 <li
@@ -322,7 +322,7 @@ export default async function DashboardPage() {
                         <StatusBadge statut={MESSAGE_STATUTS[m.statut]} />
                       )}
                       <span className="text-[11px] text-(--slate)">
-                        {formatRelative(m.dateCreation, MAINTENANT)}
+                        {formatRelative(m.dateCreation, maintenant)}
                       </span>
                     </div>
                   </Link>

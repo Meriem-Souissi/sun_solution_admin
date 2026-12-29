@@ -15,22 +15,28 @@ import { delaiReponse } from "@/lib/delai";
 import { formatDateTime, formatRelative, initials } from "@/lib/format";
 import { correspond } from "@/lib/recherche";
 import { MESSAGE_STATUTS } from "@/lib/statuts";
-import { MAINTENANT } from "@/mocks/maintenant";
-import type { Message } from "@/types";
+import type { MessageResume } from "@/types";
 
-/* Boîte de réception des messages du formulaire de contact. */
+/* Boîte de réception des messages du formulaire de contact (lus dans la base par la page). */
 
 // Onglets : chacun garde les messages qui respectent sa condition
 const ONGLETS = [
-  { id: "a_traiter", label: "À traiter", garder: (m: Message) => m.statut === "non_lu" || m.statut === "lu" },
-  { id: "non_lu", label: "Non lus", garder: (m: Message) => m.statut === "non_lu" },
-  { id: "traite", label: "Traités", garder: (m: Message) => m.statut === "traite" },
-  { id: "archive", label: "Archivés", garder: (m: Message) => m.statut === "archive" },
+  { id: "a_traiter", label: "À traiter", garder: (m: MessageResume) => m.statut === "non_lu" || m.statut === "lu" },
+  { id: "non_lu", label: "Non lus", garder: (m: MessageResume) => m.statut === "non_lu" },
+  { id: "traite", label: "Traités", garder: (m: MessageResume) => m.statut === "traite" },
+  { id: "archive", label: "Archivés", garder: (m: MessageResume) => m.statut === "archive" },
   { id: "tous", label: "Tous", garder: () => true },
 ];
 
-export default function MessagesList({ messages }: { messages: Message[] }) {
+export default function MessagesList({
+  messages,
+  maintenant,
+}: {
+  messages: MessageResume[]; // déjà triés du plus récent au plus ancien
+  maintenant: string; // heure de référence (date ISO) calculée par la page, sur le serveur
+}) {
   const [onglet, setOnglet] = useState("a_traiter");
+  const reference = new Date(maintenant);
   const [recherche, setRecherche] = useState("");
 
   /* ---------- Filtrage : onglet + recherche ---------- */
@@ -40,11 +46,10 @@ export default function MessagesList({ messages }: { messages: Message[] }) {
   const resultats = messages
     .filter(ongletActif.garder)
     // Recherche : nom, e-mail, téléphone (sans tenir compte des accents)
-    .filter((m) => correspond([m.nom, m.email, m.telephone], recherche))
-    .sort((a, b) => b.dateCreation.localeCompare(a.dateCreation)); // plus récent en premier
+    .filter((m) => correspond([m.nom, m.email, m.telephone], recherche));
 
   const enRetard = messages.filter(
-    (m) => (m.statut === "non_lu" || m.statut === "lu") && delaiReponse(m.dateCreation, MAINTENANT).tone === "danger",
+    (m) => (m.statut === "non_lu" || m.statut === "lu") && delaiReponse(m.dateCreation, reference).tone === "danger",
   ).length;
 
   function exporter() {
@@ -141,7 +146,7 @@ export default function MessagesList({ messages }: { messages: Message[] }) {
               const nonLu = m.statut === "non_lu";
               // Les messages en attente de réponse affichent le temps restant
               const attenteReponse = m.statut === "non_lu" || m.statut === "lu";
-              const delai = attenteReponse ? delaiReponse(m.dateCreation, MAINTENANT) : null;
+              const delai = attenteReponse ? delaiReponse(m.dateCreation, reference) : null;
 
               return (
                 <li key={m.id} className="border-b border-(--line) last:border-b-0">
@@ -168,7 +173,7 @@ export default function MessagesList({ messages }: { messages: Message[] }) {
                     </div>
 
                     <div className="flex shrink-0 flex-col items-end gap-1.5">
-                      <span className="text-xs text-(--slate)">{formatRelative(m.dateCreation, MAINTENANT)}</span>
+                      <span className="text-xs text-(--slate)">{formatRelative(m.dateCreation, reference)}</span>
                       {delai ? (
                         <Badge tone={delai.tone} dot>
                           {delai.label}

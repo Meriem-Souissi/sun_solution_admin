@@ -12,7 +12,8 @@
 //  Partie 3 : nouveautés (carrousel de la page d'accueil).
 //  Partie 4 : paramètres (une seule ligne).
 //  Partie 5 : connexion (comptes admin et sessions).
-//  Les autres tables (études, devis panier, messages…) viendront ensuite.
+//  Partie 6 : messages du formulaire de contact et réponses envoyées.
+//  Les autres tables (études, devis panier…) viendront ensuite.
 // =====================================================================
 
 generator client {
@@ -338,4 +339,58 @@ model Session {
 
   @@index([adminId]) // « déconnecter les autres appareils » d'un admin
   @@map("sessions")
+}
+
+// =====================================================================
+//  Partie 6 : messages (formulaire « Contact » du site public)
+// =====================================================================
+
+// Statut d'un message dans l'admin
+enum MessageStatut {
+  non_lu // vient d'arriver, personne ne l'a ouvert
+  lu // ouvert, mais pas encore traité
+  traite // réponse faite (e-mail, appel ou WhatsApp)
+  archive // rangé : n'apparaît plus dans « À traiter »
+}
+
+// ---------------------------------------------------------------------
+//  Message envoyé par un visiteur depuis la section Contact du site.
+//  Le site public CRÉE les messages ; l'admin les lit et change leur statut.
+// ---------------------------------------------------------------------
+model Message {
+  id           String        @id @default(cuid())
+  nom          String
+  telephone    String
+  email        String
+  adresse      String
+  message      String
+  statut       MessageStatut @default(non_lu)
+  ipEmpreinte  String? // empreinte (SHA-256) de l'adresse IP de l'expéditeur : sert à limiter le spam (vide pour le seed)
+  dateCreation DateTime      @default(now()) // date de réception (sert aussi au délai de réponse 24 h / 48 h)
+
+  reponses ReponseMessage[] // les réponses envoyées depuis l'admin
+
+  @@index([statut]) // onglets de la page Messages et compteur du menu
+  @@index([dateCreation]) // tri du plus récent au plus ancien
+  @@index([ipEmpreinte, dateCreation]) // « combien de messages de cette adresse dans la dernière heure ? »
+  @@map("messages")
+}
+
+// ---------------------------------------------------------------------
+//  Réponse envoyée par e-mail depuis l'admin (bouton « Envoyer depuis l'admin »).
+//  Enregistrée SEULEMENT si l'e-mail est bien parti : l'historique ne montre
+//  donc que des réponses réellement envoyées.
+// ---------------------------------------------------------------------
+model ReponseMessage {
+  id        String   @id @default(cuid())
+  texte     String
+  auteur    String // nom de l'admin AU MOMENT de l'envoi (reste lisible même si le compte change de nom)
+  dateEnvoi DateTime @default(now())
+
+  messageId String
+  message   Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  // onDelete: Cascade → si on supprime le message, ses réponses sont supprimées avec lui
+
+  @@index([messageId])
+  @@map("reponses_messages")
 }
