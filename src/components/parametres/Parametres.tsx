@@ -2,6 +2,13 @@
 
 import Image from "next/image";
 import { useState } from "react";
+import type { ResultatAction } from "@/actions/equipements";
+import {
+  enregistrerChiffres,
+  enregistrerCoordonnees,
+  enregistrerDevisStock,
+  enregistrerNotifications,
+} from "@/actions/parametres";
 import Button, { IconButton } from "@/components/ui/Button";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
 import { Field, Input, Switch, Textarea } from "@/components/ui/Field";
@@ -11,27 +18,34 @@ import PageHeader from "@/components/ui/PageHeader";
 import { useToast } from "@/components/ui/Toast";
 import { formatPuissance } from "@/lib/format";
 import { EMAIL_REGEX } from "@/lib/validation";
-import { parametres } from "@/mocks/parametres";
-import { projets } from "@/mocks/projets";
+import {
+  DESTINATAIRES_MAX,
+  MAPS_REGEX,
+  verifierChiffres,
+  verifierCoordonnees,
+  verifierDevisStock,
+  verifierNotifications,
+} from "@/lib/validationParametres";
+import type { Parametres as ParametresType } from "@/types";
 
 /*
   Page Paramètres : 4 sections indépendantes, chacune avec son bouton « Enregistrer ».
-  Chaque section a son propre état (useState) ; l'enregistrement est simulé (notification).
+  Chaque section a son propre état (useState) et sa propre Server Action :
+  enregistrer une section n'écrit QUE ses colonnes dans la base.
+  Les valeurs de départ et les chiffres automatiques sont lus dans la base par la page.
+  Les règles de vérification sont dans src/lib/validationParametres.ts (partagées avec le serveur).
 */
 
-// Chiffres calculés à partir des projets PUBLIÉS (même calcul que la page Projets)
-const projetsPublies = projets.filter((p) => p.statut === "publie");
+// Les 4 sections de la page
+type Section = "coordonnees" | "chiffres" | "notifications" | "devis";
 
-// Lien Google Maps valide : https://www.google.com/maps/…, https://maps.app.goo.gl/…,
-// https://goo.gl/maps/… ou https://maps.google.com/…
-// Téléphone tunisien : +216 suivi de 8 chiffres (les espaces sont acceptés : « +216 71 781 089 »)
-const TELEPHONE_REGEX = /^\+216\d{8}$/;
-
-const MAPS_REGEX = /^https:\/\/(www\.google\.[a-z.]+\/maps|maps\.google\.[a-z.]+|maps\.app\.goo\.gl|goo\.gl\/maps)\//i;
-const INSTALLATIONS_AUTO = projetsPublies.length;
-const PUISSANCE_AUTO = projetsPublies.reduce((somme, p) => somme + p.puissanceKwc, 0);
-
-export default function Parametres() {
+export default function Parametres({
+  parametres,
+  chiffresAuto,
+}: {
+  parametres: ParametresType; // valeurs enregistrées dans la base
+  chiffresAuto: { installations: number; puissanceKwc: number }; // calculés depuis les projets PUBLIÉS
+}) {
   const toast = useToast();
 
   // Un état par section
@@ -40,39 +54,65 @@ export default function Parametres() {
   const [notifs, setNotifs] = useState(parametres.notifications);
   const [devis, setDevis] = useState(parametres.devis);
 
-  const [erreursEntreprise, setErreursEntreprise] = useState<Record<string, string>>({});
+  // Erreurs affichées sous les champs, rangées par section
+  const [erreurs, setErreurs] = useState<Partial<Record<Section, Record<string, string>>>>({});
+  const [sectionEnCours, setSectionEnCours] = useState<Section | null>(null); // section en cours d'enregistrement
   const [nouvelEmail, setNouvelEmail] = useState("");
   const [erreurEmail, setErreurEmail] = useState("");
 
-  /* ---------- a) Coordonnées ---------- */
-  function enregistrerEntreprise() {
-    const erreurs: Record<string, string> = {};
-    if (!EMAIL_REGEX.test(entreprise.email)) erreurs.email = "Adresse e-mail invalide.";
-    if (!entreprise.telephone.trim()) erreurs.telephone = "Le téléphone est obligatoire.";
-    // On retire les espaces avant de vérifier le format
-    else if (!TELEPHONE_REGEX.test(entreprise.telephone.replace(/\s/g, "")))
-      erreurs.telephone = "Format attendu : +216 suivi de 8 chiffres (ex. +216 71 781 089).";
-    if (!entreprise.adresse.trim()) erreurs.adresse = "L'adresse est obligatoire.";
-    // Le lien est facultatif, mais s'il est rempli il doit être un vrai lien Google Maps
-    if (entreprise.lienMaps.trim() && !MAPS_REGEX.test(entreprise.lienMaps.trim()))
-      erreurs.lienMaps = "Lien invalide : copiez le lien « Partager » de Google Maps (il commence par https://).";
-    setErreursEntreprise(erreurs);
+  // Raccourcis : les erreurs de chaque section (objet vide s'il n'y en a pas)
+  const erreursEntreprise = erreurs.coordonnees ?? {};
+  const erreursChiffres = erreurs.chiffres ?? {};
+  const erreursNotifs = erreurs.notifications ?? {};
+  const erreursDevis = erreurs.devis ?? {};
 
-    if (Object.keys(erreurs).length > 0) {
+  /**
+   * Enregistre UNE section, toujours de la même façon :
+   * 1. vérification (mêmes règles que le serveur) → erreurs sous les champs ;
+   * 2. Server Action de la section (bouton grisé pendant l'envoi) ;
+   * 3. toast vert, ou toast rouge (les champs gardent ce qui a été saisi).
+   */
+  async function enregistrer<T>(
+    section: Section,
+    donnees: T,
+    verifier: (d: T) => Record<string, string>,
+    action: (d: T) => Promise<ResultatAction>,
+    messageSucces: string,
+  ) {
+    // 1. Vérification
+    const erreursSection = verifier(donnees);
+    setErreurs((actuelles) => ({ ...actuelles, [section]: erreursSection }));
+    if (Object.keys(erreursSection).length > 0) {
       toast("Certains champs sont incorrects", "error");
       return;
     }
-    toast("Coordonnées enregistrées (démo)");
+
+    // 2. Enregistrement dans la base
+    setSectionEnCours(section);
+    let resultat: ResultatAction;
+    try {
+      resultat = await action(donnees);
+    } catch {
+      resultat = { ok: false, erreur: "Le serveur ne répond pas. Vérifiez votre connexion." };
+    }
+    setSectionEnCours(null);
+
+    // 3. Résultat
+    if (!resultat.ok) {
+      toast(resultat.erreur, "error");
+      return;
+    }
+    toast(messageSucces);
   }
 
   /* ---------- b) Chiffres de l'accueil ---------- */
   // En calcul automatique, on affiche les valeurs issues des projets
-  const installations = chiffres.calculAuto ? INSTALLATIONS_AUTO : chiffres.installations;
-  const puissanceKwc = chiffres.calculAuto ? PUISSANCE_AUTO : chiffres.puissanceKwc;
+  const installations = chiffres.calculAuto ? chiffresAuto.installations : chiffres.installations;
+  const puissanceKwc = chiffres.calculAuto ? chiffresAuto.puissanceKwc : chiffres.puissanceKwc;
 
   function basculerCalculAuto(actif: boolean) {
     // En passant en saisie manuelle, on part des valeurs calculées
-    setChiffres({ ...chiffres, calculAuto: actif, installations: INSTALLATIONS_AUTO, puissanceKwc: PUISSANCE_AUTO });
+    setChiffres({ ...chiffres, calculAuto: actif, ...chiffresAuto });
   }
 
   /* ---------- c) Notifications ---------- */
@@ -80,6 +120,9 @@ export default function Parametres() {
     const email = nouvelEmail.trim().toLowerCase();
     if (!EMAIL_REGEX.test(email)) return setErreurEmail("Adresse e-mail invalide.");
     if (notifs.destinataires.includes(email)) return setErreurEmail("Cette adresse est déjà dans la liste.");
+    if (notifs.destinataires.length >= DESTINATAIRES_MAX) {
+      return setErreurEmail(`${DESTINATAIRES_MAX} adresses au maximum.`);
+    }
 
     setNotifs({ ...notifs, destinataires: [...notifs.destinataires, email] });
     setNouvelEmail("");
@@ -90,22 +133,6 @@ export default function Parametres() {
     setNotifs({ ...notifs, destinataires: notifs.destinataires.filter((e) => e !== email) });
   }
 
-  function enregistrerNotifs() {
-    if (notifs.destinataires.length === 0) {
-      toast("Ajoutez au moins une adresse destinataire", "error");
-      return;
-    }
-    toast("Notifications enregistrées (démo)");
-  }
-
-  /* ---------- d) Devis & stock ---------- */
-  function enregistrerDevis() {
-    if (devis.validiteJours <= 0) {
-      toast("La durée de validité doit être supérieure à 0", "error");
-      return;
-    }
-    toast("Paramètres des devis enregistrés (démo)");
-  }
 
   return (
     <>
@@ -173,16 +200,24 @@ export default function Parametres() {
                 )}
               </div>
             </Field>
-            <Field label="Slogan" htmlFor="slogan" className="md:col-span-2">
+            <Field label="Slogan" htmlFor="slogan" error={erreursEntreprise.slogan} className="md:col-span-2">
               <Input
                 id="slogan"
                 value={entreprise.slogan}
                 onChange={(e) => setEntreprise({ ...entreprise, slogan: e.target.value })}
+                invalid={!!erreursEntreprise.slogan}
               />
             </Field>
             <div className="flex justify-end md:col-span-2">
-              <Button variant="sun" icon="check" onClick={enregistrerEntreprise}>
-                Enregistrer
+              <Button
+                variant="sun"
+                icon="check"
+                disabled={sectionEnCours === "coordonnees"}
+                onClick={() =>
+                  enregistrer("coordonnees", entreprise, verifierCoordonnees, enregistrerCoordonnees, "Coordonnées enregistrées")
+                }
+              >
+                {sectionEnCours === "coordonnees" ? "Enregistrement…" : "Enregistrer"}
               </Button>
             </div>
           </CardBody>
@@ -209,7 +244,12 @@ export default function Parametres() {
             </div>
 
             <div className="grid grid-cols-2 gap-5 xl:grid-cols-5">
-              <Field label="Installations réalisées" htmlFor="installations" hint={chiffres.calculAuto ? "Calculé" : undefined}>
+              <Field
+                label="Installations réalisées"
+                htmlFor="installations"
+                hint={chiffres.calculAuto ? "Calculé" : undefined}
+                error={erreursChiffres.installations}
+              >
                 {/* key : recrée le champ quand on change de mode, pour afficher la bonne valeur */}
                 <NumberInput
                   key={`inst-${chiffres.calculAuto}`}
@@ -224,6 +264,7 @@ export default function Parametres() {
                 label="Puissance cumulée (kWc)"
                 htmlFor="puissance"
                 hint={chiffres.calculAuto ? "Calculé" : `Affichée : ${formatPuissance(puissanceKwc)}`}
+                error={erreursChiffres.puissanceKwc}
               >
                 <NumberInput
                   key={`puis-${chiffres.calculAuto}`}
@@ -235,7 +276,7 @@ export default function Parametres() {
                   className="input-class disabled:bg-(--cream-2) disabled:text-(--slate)"
                 />
               </Field>
-              <Field label="Années d'expérience" htmlFor="experience">
+              <Field label="Années d'expérience" htmlFor="experience" error={erreursChiffres.anneesExperience}>
                 <NumberInput
                   id="experience"
                   value={chiffres.anneesExperience}
@@ -243,7 +284,7 @@ export default function Parametres() {
                   className="input-class"
                 />
               </Field>
-              <Field label="Garantie modules (ans)" htmlFor="garantie">
+              <Field label="Garantie modules (ans)" htmlFor="garantie" error={erreursChiffres.garantiePanneaux}>
                 <NumberInput
                   id="garantie"
                   value={chiffres.garantiePanneaux}
@@ -251,7 +292,7 @@ export default function Parametres() {
                   className="input-class"
                 />
               </Field>
-              <Field label="Clients satisfaits (%)" htmlFor="satisfaits">
+              <Field label="Clients satisfaits (%)" htmlFor="satisfaits" error={erreursChiffres.clientsSatisfaits}>
                 <NumberInput
                   id="satisfaits"
                   value={chiffres.clientsSatisfaits}
@@ -288,8 +329,15 @@ export default function Parametres() {
             </div>
 
             <div className="flex justify-end">
-              <Button variant="sun" icon="check" onClick={() => toast("Chiffres enregistrés (démo)")}>
-                Enregistrer
+              <Button
+                variant="sun"
+                icon="check"
+                disabled={sectionEnCours === "chiffres"}
+                onClick={() =>
+                  enregistrer("chiffres", chiffres, verifierChiffres, enregistrerChiffres, "Chiffres de l'accueil enregistrés")
+                }
+              >
+                {sectionEnCours === "chiffres" ? "Enregistrement…" : "Enregistrer"}
               </Button>
             </div>
           </CardBody>
@@ -319,6 +367,9 @@ export default function Parametres() {
                     <li className="text-sm text-(--terracotta)">Aucune adresse : personne ne sera prévenu.</li>
                   )}
                 </ul>
+                {erreursNotifs.destinataires && (
+                  <p className="mt-2 text-xs text-(--terracotta)">{erreursNotifs.destinataires}</p>
+                )}
 
                 {/* Ajout d'une adresse (touche Entrée ou bouton) */}
                 <Field error={erreurEmail} className="mt-3">
@@ -361,8 +412,15 @@ export default function Parametres() {
               </div>
 
               <div className="flex justify-end">
-                <Button variant="sun" icon="check" onClick={enregistrerNotifs}>
-                  Enregistrer
+                <Button
+                  variant="sun"
+                  icon="check"
+                  disabled={sectionEnCours === "notifications"}
+                  onClick={() =>
+                    enregistrer("notifications", notifs, verifierNotifications, enregistrerNotifications, "Notifications enregistrées")
+                  }
+                >
+                  {sectionEnCours === "notifications" ? "Enregistrement…" : "Enregistrer"}
                 </Button>
               </div>
             </CardBody>
@@ -373,17 +431,17 @@ export default function Parametres() {
             <CardHeader title="Devis & stock" description="Valeurs proposées par défaut, modifiables au cas par cas." />
             <CardBody className="space-y-5">
               <div className="grid gap-5 sm:grid-cols-3">
-                <Field label="TVA par défaut (%)" htmlFor="tva">
+                <Field label="TVA par défaut (%)" htmlFor="tva" error={erreursDevis.tauxTva}>
                   <NumberInput
                     id="tva"
                     value={devis.tauxTva}
                     onChange={(n) => setDevis({ ...devis, tauxTva: n })}
-                    decimales={2}
+                    // Taux entier (7, 13, 19…) : c'est un nombre entier dans la base
                     max={100} // un taux de TVA ne dépasse pas 100 %
                     className="input-class"
                   />
                 </Field>
-                <Field label="Validité (jours)" htmlFor="validite">
+                <Field label="Validité (jours)" htmlFor="validite" error={erreursDevis.validiteJours}>
                   <NumberInput
                     id="validite"
                     value={devis.validiteJours}
@@ -391,7 +449,7 @@ export default function Parametres() {
                     className="input-class"
                   />
                 </Field>
-                <Field label="Seuil alerte stock" htmlFor="seuil" hint="Nouveaux produits">
+                <Field label="Seuil alerte stock" htmlFor="seuil" hint="Nouveaux produits" error={erreursDevis.seuilAlerteStock}>
                   <NumberInput
                     id="seuil"
                     value={devis.seuilAlerteStock}
@@ -401,12 +459,13 @@ export default function Parametres() {
                 </Field>
               </div>
 
-              <Field label="Texte de bas de devis" htmlFor="texte">
+              <Field label="Texte de bas de devis" htmlFor="texte" error={erreursDevis.texteBasDePage}>
                 <Textarea
                   id="texte"
                   rows={3}
                   value={devis.texteBasDePage}
                   onChange={(e) => setDevis({ ...devis, texteBasDePage: e.target.value })}
+                  invalid={!!erreursDevis.texteBasDePage}
                 />
               </Field>
 
@@ -419,8 +478,15 @@ export default function Parametres() {
               </div>
 
               <div className="flex justify-end">
-                <Button variant="sun" icon="check" onClick={enregistrerDevis}>
-                  Enregistrer
+                <Button
+                  variant="sun"
+                  icon="check"
+                  disabled={sectionEnCours === "devis"}
+                  onClick={() =>
+                    enregistrer("devis", devis, verifierDevisStock, enregistrerDevisStock, "Réglages des devis et du stock enregistrés")
+                  }
+                >
+                  {sectionEnCours === "devis" ? "Enregistrement…" : "Enregistrer"}
                 </Button>
               </div>
             </CardBody>

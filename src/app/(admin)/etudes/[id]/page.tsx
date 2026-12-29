@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import EtudeDetail from "@/components/etudes/EtudeDetail";
+import { lireParametres } from "@/lib/donnees/parametres";
 import { etudes } from "@/mocks/etudes";
 
 // Titre de l'onglet : « ET-2026-016 — Admin Sun Solution »
@@ -17,5 +18,8 @@ export default async function EtudePage({ params }: PageProps<"/etudes/[id]">) {
   // Identifiant inconnu → page 404
   if (!etude) notFound();
 
-  return <EtudeDetail etude={etude} />;
+  // Coordonnées et réglages des devis (page Paramètres), pour l'éditeur de devis
+  const { entreprise, devis } = await lireParametres();
+
+  return <EtudeDetail etude={etude} reglagesDevis={{ entreprise, devis }} />;
 }

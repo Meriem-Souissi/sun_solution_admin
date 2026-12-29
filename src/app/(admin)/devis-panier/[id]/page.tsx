@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import DevisPanierDetail from "@/components/devisPanier/DevisPanierDetail";
+import { lireParametres } from "@/lib/donnees/parametres";
 import { devisPanier } from "@/mocks/devisPanier";
 
 export async function generateMetadata({ params }: PageProps<"/devis-panier/[id]">) {
@@ -15,5 +16,8 @@ export default async function DevisPanierPage({ params }: PageProps<"/devis-pani
   // Identifiant inconnu → page 404
   if (!demande) notFound();
 
-  return <DevisPanierDetail demande={demande} />;
+  // Coordonnées et réglages des devis (page Paramètres), pour l'éditeur de devis
+  const { entreprise, devis } = await lireParametres();
+
+  return <DevisPanierDetail demande={demande} reglagesDevis={{ entreprise, devis }} />;
 }

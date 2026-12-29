@@ -1,10 +1,35 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import { parametres } from "@/mocks/parametres";
+import { unstable_rethrow } from "next/navigation";
+import { connection } from "next/server";
+import { lireParametres } from "@/lib/donnees/parametres";
+import { PARAMETRES_DEFAUT } from "@/lib/parametresDefaut";
 import LoginForm from "./LoginForm";
 
-// Mêmes chiffres que la page d'accueil du site (réglés dans Paramètres)
-const chiffres = parametres.chiffres;
+/**
+ * Les 3 chiffres affichés à gauche (mêmes que la page d'accueil du site, réglés dans Paramètres).
+ * C'est la porte d'entrée de l'admin : si la base ne répond pas, on affiche les valeurs
+ * par défaut plutôt qu'une page d'erreur (ce ne sont que des chiffres décoratifs).
+ */
+async function lireChiffres() {
+  // Page lue à CHAQUE visite (et jamais pendant le build) : appelé AVANT le try,
+  // pour que le catch ne puisse pas « avaler » le signal interne de Next.
+  await connection();
+
+  try {
+    const { chiffres } = await lireParametres();
+    return chiffres;
+  } catch (erreur) {
+    // Les erreurs internes de Next (redirection, 404…) doivent continuer leur chemin
+    unstable_rethrow(erreur);
+    console.error("Connexion : paramètres illisibles, valeurs par défaut affichées :", erreur);
+    return {
+      anneesExperience: PARAMETRES_DEFAUT.anneesExperience,
+      garantiePanneaux: PARAMETRES_DEFAUT.garantiePanneaux,
+      clientsSatisfaits: PARAMETRES_DEFAUT.clientsSatisfaits,
+    };
+  }
+}
 
 export const metadata: Metadata = { title: "Connexion" };
 
@@ -14,7 +39,9 @@ export const metadata: Metadata = { title: "Connexion" };
   Grand écran : photo à gauche + formulaire à droite.
   Mobile : formulaire seul.
 */
-export default function ConnexionPage() {
+export default async function ConnexionPage() {
+  const chiffres = await lireChiffres();
+
   return (
     <div className="flex min-h-screen">
       {/* ----- Panneau visuel (caché sur mobile) ----- */}

@@ -23,7 +23,7 @@ import {
   TYPE_PROJET_LABELS,
 } from "@/lib/statuts";
 import { MAINTENANT } from "@/mocks/maintenant";
-import type { Etude, EtudeStatut, InfoLigne } from "@/types";
+import type { Etude, EtudeStatut, InfoLigne, ReglagesDevis } from "@/types";
 
 /*
   Fiche détaillée d'une demande d'étude.
@@ -33,7 +33,13 @@ import type { Etude, EtudeStatut, InfoLigne } from "@/types";
   au rechargement, puisqu'il n'y a pas encore de base de données.
 */
 
-export default function EtudeDetail({ etude }: { etude: Etude }) {
+export default function EtudeDetail({
+  etude,
+  reglagesDevis,
+}: {
+  etude: Etude;
+  reglagesDevis: ReglagesDevis; // lus dans la base par la page, transmis à l'éditeur de devis
+}) {
   const toast = useToast();
 
   // Données modifiables du dossier
@@ -235,6 +241,7 @@ export default function EtudeDetail({ etude }: { etude: Etude }) {
             <CardBody>
               <DevisEditor
                 lignesInitiales={etude.devis}
+                reglages={reglagesDevis}
                 // « DV- » + référence de l'étude : DV-ET-2026-006 (jamais le même qu'un devis panier)
                 numero={`DV-${etude.reference}`}
                 client={{

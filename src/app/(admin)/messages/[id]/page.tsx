@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import MessageDetail from "@/components/messages/MessageDetail";
+import { lireParametres } from "@/lib/donnees/parametres";
 import { messages } from "@/mocks/messages";
 
 export async function generateMetadata({ params }: PageProps<"/messages/[id]">) {
@@ -15,5 +16,8 @@ export default async function MessagePage({ params }: PageProps<"/messages/[id]"
   // Identifiant inconnu → page 404
   if (!message) notFound();
 
-  return <MessageDetail message={message} />;
+  // Téléphone de l'entreprise (signature des modèles de réponse)
+  const { entreprise } = await lireParametres();
+
+  return <MessageDetail message={message} telephone={entreprise.telephone} />;
 }

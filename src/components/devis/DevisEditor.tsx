@@ -12,8 +12,7 @@ import { formatDate, formatPrice } from "@/lib/format";
 import { etatStock, infoStockDesignation } from "@/lib/stock";
 import { produits } from "@/mocks/equipements";
 import { MAINTENANT } from "@/mocks/maintenant";
-import { parametres } from "@/mocks/parametres";
-import type { LigneDevis } from "@/types";
+import type { LigneDevis, ReglagesDevis } from "@/types";
 
 /*
   Préparation d'un devis : lignes (désignation, quantité, prix unitaire HT),
@@ -44,16 +43,18 @@ export default function DevisEditor({
   lignesInitiales,
   client,
   numero,
+  reglages,
   lectureSeule = false,
 }: {
   lignesInitiales: LigneDevis[];
   client: Client;
   numero: string; // numéro affiché sur le devis
+  reglages: ReglagesDevis; // coordonnées et réglages des devis (page Paramètres, lus dans la base)
   lectureSeule?: boolean; // devis verrouillé (commande confirmée ou terminée) : on peut seulement le consulter
 }) {
   const toast = useToast();
   const [lignes, setLignes] = useState(lignesInitiales);
-  const [tauxTva, setTauxTva] = useState(parametres.devis.tauxTva); // TVA par défaut (Paramètres)
+  const [tauxTva, setTauxTva] = useState(reglages.devis.tauxTva); // TVA par défaut (Paramètres)
   const [apercuOuvert, setApercuOuvert] = useState(false);
   const [erreur, setErreur] = useState(""); // message si le devis est incomplet
 
@@ -324,6 +325,7 @@ export default function DevisEditor({
           client={client}
           lignes={lignes}
           tauxTva={tauxTva}
+          reglages={reglages}
         />
       </Modal>
 
@@ -338,6 +340,7 @@ export default function DevisEditor({
               client={client}
               lignes={lignes}
               tauxTva={tauxTva}
+              reglages={reglages}
             />
           </div>,
           document.body,
@@ -352,11 +355,13 @@ function DocumentDevis({
   client,
   lignes,
   tauxTva,
+  reglages,
 }: {
   numero: string;
   client: Client;
   lignes: LigneDevis[];
   tauxTva: number;
+  reglages: ReglagesDevis;
 }) {
   const totalHT = lignes.reduce(
     (somme, l) => somme + l.quantite * l.prixUnitaire,
@@ -377,9 +382,9 @@ function DocumentDevis({
           />
           <div className="text-xs leading-relaxed text-(--slate)">
             <p className="text-sm font-bold text-(--forest)">SUN SOLUTION</p>
-            <p>{parametres.entreprise.adresse}</p>
+            <p>{reglages.entreprise.adresse}</p>
             <p>
-              {parametres.entreprise.telephone} · {parametres.entreprise.email}
+              {reglages.entreprise.telephone} · {reglages.entreprise.email}
             </p>
           </div>
         </div>
@@ -450,7 +455,7 @@ function DocumentDevis({
 
       <p className="mt-8 text-[11px] text-(--slate)">
         {/* Validité et texte réglés dans Paramètres > Devis */}
-        Devis valable {parametres.devis.validiteJours} jour{parametres.devis.validiteJours > 1 ? "s" : ""}. {parametres.devis.texteBasDePage}
+        Devis valable {reglages.devis.validiteJours} jour{reglages.devis.validiteJours > 1 ? "s" : ""}. {reglages.devis.texteBasDePage}
       </p>
     </div>
   );

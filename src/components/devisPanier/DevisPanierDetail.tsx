@@ -15,7 +15,7 @@ import { DEVIS_PANIER_STATUTS } from "@/lib/statuts";
 import { produits } from "@/mocks/equipements";
 import { PRIX_DEMO } from "@/mocks/devisPanier";
 import { mouvementsStock } from "@/mocks/mouvementsStock";
-import type { DevisPanier, DevisPanierStatut, MouvementStock } from "@/types";
+import type { DevisPanier, DevisPanierStatut, MouvementStock, ReglagesDevis } from "@/types";
 import LivraisonStock from "./LivraisonStock";
 
 /*
@@ -34,7 +34,13 @@ const ETAPE_SUIVANTE: Partial<Record<DevisPanierStatut, { statut: DevisPanierSta
   // « livree » et « annulee » : pas d'étape suivante
 };
 
-export default function DevisPanierDetail({ demande }: { demande: DevisPanier }) {
+export default function DevisPanierDetail({
+  demande,
+  reglagesDevis,
+}: {
+  demande: DevisPanier;
+  reglagesDevis: ReglagesDevis; // lus dans la base par la page, transmis à l'éditeur de devis
+}) {
   const toast = useToast();
   const [statut, setStatut] = useState<DevisPanierStatut>(demande.statut);
   const [confirmerAnnulation, setConfirmerAnnulation] = useState(false);
@@ -158,6 +164,7 @@ export default function DevisPanierDetail({ demande }: { demande: DevisPanier })
             <CardBody>
               <DevisEditor
                 lignesInitiales={lignesDevis}
+                reglages={reglagesDevis}
                 lectureSeule={devisVerrouille}
                 // « DV- » + référence de la demande : DV-DP-2026-006 (jamais le même qu'une étude)
                 numero={`DV-${demande.reference}`}

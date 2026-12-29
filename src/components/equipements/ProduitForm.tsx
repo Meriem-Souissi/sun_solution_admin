@@ -18,7 +18,6 @@ import { ajouterProduit, modifierProduit, supprimerProduit, type ResultatAction 
 import { ETAT_STOCK, etatStock } from "@/lib/stock";
 import { envoyerVersCloudinary, type FichierEnvoye } from "@/lib/envoiCloudinary";
 import { type DonneesProduit, verifierProduit } from "@/lib/validationProduit";
-import { parametres } from "@/mocks/parametres";
 import { BADGES, CALCULATEUR_LABELS } from "@/mocks/equipements"; // constantes fixes (pas dans la base)
 import type { Calculateur, Produit } from "@/types";
 
@@ -43,7 +42,7 @@ const PRODUIT_VIDE: Produit = {
   unitePuissance: "kW",
   modeles: [],
   stock: 0,
-  seuilAlerte: parametres.devis.seuilAlerteStock, // valeur réglée dans Paramètres
+  seuilAlerte: 0, // remplacé par `seuilAlerteDefaut` (réglé dans Paramètres, reçu de la page)
   visibilite: "en_ligne",
   ordre: 0, // remplacé par `ordreNouveau` (reçu de la page)
 };
@@ -66,6 +65,7 @@ export default function ProduitForm({
   marques,
   unites,
   ordreNouveau = 1,
+  seuilAlerteDefaut = 0,
 }: {
   produitInitial?: Produit;
   // Listes des menus déroulants, lues dans la base par la page
@@ -73,6 +73,7 @@ export default function ProduitForm({
   marques: string[];
   unites: string[];
   ordreNouveau?: number; // ajout seulement : position du nouveau produit (en dernier)
+  seuilAlerteDefaut?: number; // ajout seulement : seuil d'alerte proposé (page Paramètres)
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -80,7 +81,7 @@ export default function ProduitForm({
 
   // Toutes les valeurs du formulaire dans un seul objet
   const [produit, setProduit] = useState<Produit>(
-    produitInitial ?? { ...PRODUIT_VIDE, ordre: ordreNouveau },
+    produitInitial ?? { ...PRODUIT_VIDE, ordre: ordreNouveau, seuilAlerte: seuilAlerteDefaut },
   );
   const [modeles, setModeles] = useState<ModeleForm[]>(
     (produitInitial?.modeles ?? []).map((m) => ({ ...m, cle: prochaineCle++ })),

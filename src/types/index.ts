@@ -257,3 +257,6 @@ export interface Parametres {
     seuilAlerteStock: number;
   };
 }
+
+/** Ce dont l'éditeur de devis a besoin : les coordonnées et les réglages des devis (pas les notifications). */
+export type ReglagesDevis = Pick<Parametres, "entreprise" | "devis">;
