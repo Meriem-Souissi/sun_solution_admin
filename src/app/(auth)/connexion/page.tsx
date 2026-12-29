@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import { unstable_rethrow } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { connection } from "next/server";
-import { lireParametres } from "@/lib/donnees/parametres";
+import { lireChiffresConnexion } from "@/lib/donnees/parametres";
 import { PARAMETRES_DEFAUT } from "@/lib/parametresDefaut";
+import { adminConnecte } from "@/lib/session";
 import LoginForm from "./LoginForm";
 
 /**
@@ -17,8 +18,8 @@ async function lireChiffres() {
   await connection();
 
   try {
-    const { chiffres } = await lireParametres();
-    return chiffres;
+    // Fonction sans contrôle de session : on n'est pas encore connecté sur cette page
+    return await lireChiffresConnexion();
   } catch (erreur) {
     // Les erreurs internes de Next (redirection, 404…) doivent continuer leur chemin
     unstable_rethrow(erreur);
@@ -31,6 +32,22 @@ async function lireChiffres() {
   }
 }
 
+/**
+ * Vrai si une session VALIDE existe déjà (vérifiée dans la base, pas seulement le cookie).
+ * Si la base ne répond pas : on affiche le formulaire (la connexion affichera l'erreur).
+ */
+async function estDejaConnecte() {
+  await connection(); // avant le try, pour la même raison que plus haut
+
+  try {
+    return (await adminConnecte()) !== null;
+  } catch (erreur) {
+    unstable_rethrow(erreur);
+    console.error("Connexion : session illisible, formulaire affiché :", erreur);
+    return false;
+  }
+}
+
 export const metadata: Metadata = { title: "Connexion" };
 
 /*
@@ -39,7 +56,12 @@ export const metadata: Metadata = { title: "Connexion" };
   Grand écran : photo à gauche + formulaire à droite.
   Mobile : formulaire seul.
 */
-export default async function ConnexionPage() {
+export default async function ConnexionPage({ searchParams }: PageProps<"/connexion">) {
+  // Déjà connecté → tableau de bord (redirect() en dehors de tout try/catch)
+  if (await estDejaConnecte()) redirect("/");
+
+  // Page demandée avant d'arriver ici (ajoutée par proxy.ts), revérifiée par seConnecter
+  const { suite } = await searchParams;
   const chiffres = await lireChiffres();
 
   return (
@@ -103,7 +125,7 @@ export default async function ConnexionPage() {
           <div className="mb-8 flex justify-center lg:hidden">
             <Image src="/images/logo.png" alt="Sun Solution" width={110} height={110} priority />
           </div>
-          <LoginForm />
+          <LoginForm suite={typeof suite === "string" ? suite : undefined} />
         </div>
       </div>
     </div>

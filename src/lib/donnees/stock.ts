@@ -10,6 +10,7 @@ import "server-only"; // ce fichier ne doit jamais partir dans le navigateur
 
 import { connection } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { verifierSession } from "@/lib/session";
 import type { MouvementStock } from "@/types";
 
 /** Champs lus pour un mouvement (utilisé aussi par les Server Actions du stock). */
@@ -56,7 +57,8 @@ export function versMouvement(ligne: LigneMouvement): MouvementStock {
 
 /** Tous les mouvements de stock, du plus récent au plus ancien. */
 export async function listerMouvements(): Promise<MouvementStock[]> {
-  // TODO (connexion admin) : vérifier ici que l'admin est connecté
+  // Seul l'admin connecté lit ces données (sinon → /connexion)
+  await verifierSession();
 
   // Lire la base à CHAQUE visite, jamais pendant le build
   await connection();

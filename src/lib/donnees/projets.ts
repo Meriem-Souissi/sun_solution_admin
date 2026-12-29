@@ -12,6 +12,7 @@ import { connection } from "next/server";
 import { cache } from "react";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { verifierSession } from "@/lib/session";
 import type { Projet } from "@/types";
 
 /**
@@ -19,7 +20,8 @@ import type { Projet } from "@/types";
  * Fonction interne : les pages utilisent listerProjets() et trouverProjet().
  */
 async function lireProjets(filtre: Prisma.ProjetWhereInput): Promise<Projet[]> {
-  // TODO (connexion admin) : vérifier ici que l'admin est connecté
+  // Seul l'admin connecté lit ces données (sinon → /connexion)
+  await verifierSession();
 
   // Lire la base à CHAQUE visite, jamais pendant le build
   await connection();
@@ -70,6 +72,7 @@ export const trouverProjet = cache(async (id: string) => {
 
 /** Les noms des catégories de projets, de A à Z : ["Agriculture", "Centrale", ...] */
 export async function listerCategoriesProjet() {
+  await verifierSession(); // seul l'admin connecté lit ces données (sinon → /connexion)
   await connection(); // lecture à chaque visite (voir lireProjets)
   const lignes = await prisma.categorieProjet.findMany({ orderBy: { nom: "asc" }, select: { nom: true } });
   return lignes.map((ligne) => ligne.nom);

@@ -1,4 +1,4 @@
-import type { AdminNotification, AdminUser, NavCounters } from "@/types";
+import type { AdminNotification, NavCounters } from "@/types";
 import { etatStock, lignesStock } from "@/lib/stock";
 import { devisPanier } from "./devisPanier";
 import { produits } from "./equipements";
@@ -6,13 +6,6 @@ import { etudes } from "./etudes";
 import { messages } from "./messages";
 
 /* Données fictives — aucune base de données n'est branchée. */
-
-export const adminUser: AdminUser = {
-  id: "adm-1",
-  nom: "Administrateur Sun Solution",
-  email: "info@sun-sol.tn",
-  role: "administrateur",
-};
 
 // Compteurs des badges du menu : calculés à partir des données fictives
 export const navCounters: NavCounters = {

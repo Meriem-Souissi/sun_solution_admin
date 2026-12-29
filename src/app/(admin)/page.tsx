@@ -21,10 +21,15 @@ import { etudes } from "@/mocks/etudes";
 import { MAINTENANT } from "@/mocks/maintenant";
 import { messages } from "@/mocks/messages";
 import type { TypeProjet } from "@/types";
+import { verifierSession } from "@/lib/session";
 
 /* Tableau de bord : vue d'ensemble calculée à partir des données fictives. */
 
-export default function DashboardPage() {
+export default async function DashboardPage() {
+  // Données de démo (pas encore dans la base) : contrôle de session ici.
+  // Il passera dans src/lib/donnees/ avec le back-end de cette page.
+  await verifierSession();
+
   /* ---------- 1. Chiffres clés ---------- */
   const etudesATraiter = etudes.filter((e) => e.statut === "nouveau").length;
 

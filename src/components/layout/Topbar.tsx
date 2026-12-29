@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { seDeconnecter } from "@/actions/connexion";
 import Icon, { type IconName } from "@/components/ui/Icon";
 import { cn } from "@/lib/cn";
 import { formatRelative, initials } from "@/lib/format";
-import { adminUser, notifications as notificationsMock } from "@/mocks/admin";
+import { notifications as notificationsMock } from "@/mocks/admin";
 import { MAINTENANT } from "@/mocks/maintenant";
+import type { AdminUser } from "@/types";
 import RechercheGlobale from "./RechercheGlobale";
 
 // Icône affichée selon le type de notification
@@ -20,7 +22,8 @@ const NOTIF_ICONS: Record<string, IconName> = {
 const DROPDOWN_CLASS =
   "animate-step-in absolute right-0 top-[calc(100%+8px)] z-40 overflow-hidden rounded-2xl border border-(--line) bg-white shadow-[0_20px_40px_-20px_rgba(23,36,46,0.4)]";
 
-export default function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
+// admin : l'admin connecté (nom + e-mail), lu par le layout (admin)
+export default function Topbar({ admin, onMenuClick }: { admin: AdminUser; onMenuClick: () => void }) {
   // Menu ouvert : "notifs", "user" ou null (aucun)
   const [openMenu, setOpenMenu] = useState<"notifs" | "user" | null>(null);
   // Copie locale des notifications pour pouvoir les marquer comme lues
@@ -139,11 +142,11 @@ export default function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
               className="flex items-center gap-2 rounded-full border border-(--line) bg-white py-1 pl-1 pr-2.5 hover:border-(--forest) cursor-pointer"
             >
               <span className="flex h-8 w-8 items-center justify-center rounded-full bg-(--forest) text-xs font-bold text-(--cream)">
-                {initials(adminUser.nom)}
+                {initials(admin.nom)}
               </span>
               <span className="hidden text-left leading-tight md:block">
                 <span className="block text-[13px] font-semibold text-(--ink)">Administrateur</span>
-                <span className="block text-[11px] text-(--slate)">{adminUser.email}</span>
+                <span className="block text-[11px] text-(--slate)">{admin.email}</span>
               </span>
               <Icon name="chevron-down" size={15} className="text-(--slate)" />
             </button>
@@ -157,9 +160,16 @@ export default function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
                   Paramètres
                 </MenuLink>
                 <div className="my-1.5 border-t border-(--line)" />
-                <MenuLink href="/connexion" icon="logout" onClick={() => setOpenMenu(null)} danger>
-                  Déconnexion
-                </MenuLink>
+                {/* Formulaire → Server Action : supprime la session (base + cookie) puis va sur /connexion */}
+                <form action={seDeconnecter}>
+                  <button
+                    type="submit"
+                    className="mx-1.5 flex w-[calc(100%-0.75rem)] cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-(--terracotta) hover:bg-(--danger-bg)"
+                  >
+                    <Icon name="logout" size={16} />
+                    Déconnexion
+                  </button>
+                </form>
               </div>
             )}
           </div>
@@ -174,25 +184,18 @@ function MenuLink({
   href,
   icon,
   onClick,
-  danger = false,
   children,
 }: {
   href: string;
   icon: IconName;
   onClick: () => void;
-  danger?: boolean;
   children: ReactNode;
 }) {
   return (
     <Link
       href={href}
       onClick={onClick}
-      className={cn(
-        "mx-1.5 flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm",
-        danger
-          ? "text-(--terracotta) hover:bg-(--danger-bg)"
-          : "text-(--ink) hover:bg-(--sage) hover:text-(--forest)",
-      )}
+      className="mx-1.5 flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-(--ink) hover:bg-(--sage) hover:text-(--forest)"
     >
       <Icon name={icon} size={16} />
       {children}

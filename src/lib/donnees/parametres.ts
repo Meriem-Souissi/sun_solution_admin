@@ -11,6 +11,7 @@ import { connection } from "next/server";
 import { cache } from "react";
 import { PARAMETRES_DEFAUT } from "@/lib/parametresDefaut";
 import { prisma } from "@/lib/prisma";
+import { verifierSession } from "@/lib/session";
 import type { Parametres } from "@/types";
 
 /**
@@ -19,8 +20,8 @@ import type { Parametres } from "@/types";
  * - cache() : plusieurs demandes pendant la même visite = une seule lecture de la base.
  */
 export const lireParametres = cache(async (): Promise<Parametres> => {
-  // TODO (connexion admin) : vérifier ici que l'admin est connecté
-  //   (sauf pour la page de connexion, qui lit seulement 3 chiffres)
+  // Seul l'admin connecté lit ces données (sinon → /connexion)
+  await verifierSession();
 
   // Lire la base à CHAQUE visite, jamais pendant le build
   await connection();
@@ -60,11 +61,33 @@ export const lireParametres = cache(async (): Promise<Parametres> => {
 });
 
 /**
+ * EXCEPTION : les 3 chiffres affichés sur la page de connexion, lisibles SANS être connecté.
+ * Seulement ces 3 colonnes (déjà publiques sur le site) : le reste des paramètres
+ * (adresse, TVA, destinataires…) reste réservé à l'admin connecté (lireParametres).
+ */
+export async function lireChiffresConnexion() {
+  await connection(); // lecture à chaque visite, jamais pendant le build
+
+  const ligne = await prisma.parametres.findUnique({
+    where: { id: "principal" },
+    select: { anneesExperience: true, garantiePanneaux: true, clientsSatisfaits: true },
+  });
+  return (
+    ligne ?? {
+      anneesExperience: PARAMETRES_DEFAUT.anneesExperience,
+      garantiePanneaux: PARAMETRES_DEFAUT.garantiePanneaux,
+      clientsSatisfaits: PARAMETRES_DEFAUT.clientsSatisfaits,
+    }
+  );
+}
+
+/**
  * Chiffres « automatiques » de la page d'accueil, calculés depuis les projets PUBLIÉS :
  * nombre d'installations et puissance totale (en kWc).
  * C'est PostgreSQL qui compte et additionne (aggregate) : les projets ne sont pas chargés un par un.
  */
 export async function calculerChiffresAuto() {
+  await verifierSession(); // seul l'admin connecté lit ces données (sinon → /connexion)
   await connection(); // lecture à chaque visite (voir lireParametres)
 
   const resultat = await prisma.projet.aggregate({

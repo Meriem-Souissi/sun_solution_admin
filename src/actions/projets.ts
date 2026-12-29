@@ -4,7 +4,7 @@
    Server Actions des projets (écritures dans la base).
 
    Mêmes étapes que src/actions/equipements.ts :
-   1. (plus tard) vérifier que l'admin est connecté
+   1. vérifier que l'admin est connecté (adminDeLAction)
    2. revérifier les données reçues (elles viennent du navigateur)
    3. écrire dans la base
    4. revalidatePath() → Next réaffiche les pages avec les données à jour
@@ -17,6 +17,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { supprimerFichiersCloudinary } from "@/lib/cloudinary";
 import type { FichierEnvoye } from "@/lib/envoiCloudinary";
 import { prisma } from "@/lib/prisma";
+import { adminDeLAction, SESSION_EXPIREE } from "@/lib/session";
 import { type DonneesProjet, verifierProjet } from "@/lib/validationProjet";
 import { verifierFichierEnvoye } from "@/lib/verificationCloudinary";
 import type { PublicationStatut } from "@/types";
@@ -29,7 +30,8 @@ const MESSAGE_ERREUR = "Enregistrement impossible. Réessayez dans un instant.";
  * On envoie le statut VOULU (et pas « inverse ») : deux envois de suite donnent le même résultat.
  */
 export async function changerStatut(id: string, statut: PublicationStatut): Promise<ResultatAction> {
-  // 1. TODO (connexion admin) : vérifier ici que l'admin est connecté
+  // 1. Seul l'admin connecté peut modifier (sinon : message d'erreur, le formulaire garde la saisie)
+  if (!(await adminDeLAction())) return SESSION_EXPIREE;
 
   // 2. Vérifier les données reçues
   if (typeof id !== "string" || id === "" || (statut !== "publie" && statut !== "brouillon")) {
@@ -60,7 +62,8 @@ export async function changerStatut(id: string, statut: PublicationStatut): Prom
  * Pas de refus possible (contrairement aux produits) : un projet n'a aucune donnée liée.
  */
 export async function supprimerProjet(id: string): Promise<ResultatAction> {
-  // 1. TODO (connexion admin) : vérifier ici que l'admin est connecté
+  // 1. Seul l'admin connecté peut modifier (sinon : message d'erreur, le formulaire garde la saisie)
+  if (!(await adminDeLAction())) return SESSION_EXPIREE;
 
   // 2. Vérifier les données reçues
   if (typeof id !== "string" || id === "") {
@@ -106,7 +109,8 @@ export async function supprimerProjet(id: string): Promise<ResultatAction> {
  * - Succès → l'ancienne photo est supprimée de Cloudinary (elle est remplacée).
  */
 export async function modifierProjet(id: string, donnees: DonneesProjet, photo?: FichierEnvoye): Promise<ResultatAction> {
-  // 1. TODO (connexion admin) : vérifier ici que l'admin est connecté
+  // 1. Seul l'admin connecté peut modifier (sinon : message d'erreur, le formulaire garde la saisie)
+  if (!(await adminDeLAction())) return SESSION_EXPIREE;
 
   // 2. Vérifier les données reçues (mêmes règles que le formulaire) et la photo
   const erreurs = verifierProjet(donnees);
@@ -186,7 +190,8 @@ async function enregistrerProjet(
  * - Échec → la photo est supprimée de Cloudinary (elle ne sert à rien).
  */
 export async function ajouterProjet(donnees: DonneesProjet, photo: FichierEnvoye): Promise<ResultatAction> {
-  // 1. TODO (connexion admin) : vérifier ici que l'admin est connecté
+  // 1. Seul l'admin connecté peut modifier (sinon : message d'erreur, le formulaire garde la saisie)
+  if (!(await adminDeLAction())) return SESSION_EXPIREE;
 
   // 2. Vérifier les données reçues et la photo (obligatoire pour un nouveau projet)
   const erreurs = verifierProjet(donnees);
@@ -249,7 +254,8 @@ const NOM_MAX = 60;
 
 /** Ajoute une catégorie de projet. Refusé si le nom existe déjà (sans tenir compte des majuscules). */
 export async function ajouterCategorieProjet(nom: string): Promise<ResultatAction> {
-  // 1. TODO (connexion admin) : vérifier ici que l'admin est connecté
+  // 1. Seul l'admin connecté peut modifier (sinon : message d'erreur, le formulaire garde la saisie)
+  if (!(await adminDeLAction())) return SESSION_EXPIREE;
 
   // 2. Vérifier les données reçues
   if (typeof nom !== "string") {
@@ -290,7 +296,8 @@ export async function ajouterCategorieProjet(nom: string): Promise<ResultatActio
 
 /** Supprime une catégorie de projet. Refusé si un projet l'utilise encore. */
 export async function supprimerCategorieProjet(nom: string): Promise<ResultatAction> {
-  // 1. TODO (connexion admin) : vérifier ici que l'admin est connecté
+  // 1. Seul l'admin connecté peut modifier (sinon : message d'erreur, le formulaire garde la saisie)
+  if (!(await adminDeLAction())) return SESSION_EXPIREE;
 
   // 2. Vérifier les données reçues
   if (typeof nom !== "string" || nom === "") {

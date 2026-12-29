@@ -12,6 +12,7 @@ import { connection } from "next/server";
 import { cache } from "react";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { verifierSession } from "@/lib/session";
 import type { Nouveaute } from "@/types";
 
 /**
@@ -19,7 +20,8 @@ import type { Nouveaute } from "@/types";
  * Fonction interne : les pages utilisent listerNouveautes() et trouverNouveaute().
  */
 async function lireNouveautes(filtre: Prisma.NouveauteWhereInput): Promise<Nouveaute[]> {
-  // TODO (connexion admin) : vérifier ici que l'admin est connecté
+  // Seul l'admin connecté lit ces données (sinon → /connexion)
+  await verifierSession();
 
   // Lire la base à CHAQUE visite, jamais pendant le build
   await connection();
@@ -70,6 +72,7 @@ export const trouverNouveaute = cache(async (id: string) => {
 
 /** Badges déjà utilisés (suggestions du formulaire), sans doublon, de A à Z. */
 export async function listerBadgesNouveautes() {
+  await verifierSession(); // seul l'admin connecté lit ces données (sinon → /connexion)
   await connection(); // lecture à chaque visite (voir lireNouveautes)
   const lignes = await prisma.nouveaute.findMany({
     where: { badge: { not: "" } }, // un badge vide n'est pas une suggestion

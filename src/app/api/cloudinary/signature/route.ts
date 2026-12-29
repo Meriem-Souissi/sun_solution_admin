@@ -9,9 +9,14 @@
    La clé secrète sert à calculer la signature, mais n'est jamais envoyée.
 ------------------------------------------------------------------ */
 import { cloudinary, DOSSIERS, type TypeFichier } from "@/lib/cloudinary";
+import { adminDeLAction } from "@/lib/session";
 
 export async function POST(request: Request) {
-  // 1. TODO (connexion admin) : vérifier ici que l'admin est connecté (sinon → 401)
+  // 1. Seul l'admin connecté peut envoyer des fichiers sur Cloudinary.
+  //    401 = « non authentifié » (une route d'API répond un code, elle ne redirige pas vers une page)
+  if (!(await adminDeLAction())) {
+    return Response.json({ erreur: "Session expirée : reconnectez-vous." }, { status: 401 });
+  }
 
   // 2. Lire et vérifier le corps de la requête
   let corps: unknown;

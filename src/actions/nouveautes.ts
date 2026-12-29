@@ -4,7 +4,7 @@
    Server Actions des nouveautés (carrousel « À la Une » du site).
 
    Mêmes étapes que src/actions/projets.ts :
-   1. (plus tard) vérifier que l'admin est connecté
+   1. vérifier que l'admin est connecté (adminDeLAction)
    2. revérifier les données reçues (elles viennent du navigateur)
    3. écrire dans la base
    4. revalidatePath() → Next réaffiche les pages avec les données à jour
@@ -21,6 +21,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { supprimerFichiersCloudinary } from "@/lib/cloudinary";
 import type { FichierEnvoye } from "@/lib/envoiCloudinary";
 import { prisma } from "@/lib/prisma";
+import { adminDeLAction, SESSION_EXPIREE } from "@/lib/session";
 import { type DonneesNouveaute, verifierNouveaute } from "@/lib/validationNouveaute";
 import { verifierFichierEnvoye } from "@/lib/verificationCloudinary";
 import type { PublicationStatut } from "@/types";
@@ -47,7 +48,8 @@ async function verrouillerOrdre(tx: Prisma.TransactionClient) {
  * On envoie le statut VOULU (et pas « inverse ») : deux envois de suite donnent le même résultat.
  */
 export async function changerStatutNouveaute(id: string, statut: PublicationStatut): Promise<ResultatAction> {
-  // 1. TODO (connexion admin) : vérifier ici que l'admin est connecté
+  // 1. Seul l'admin connecté peut modifier (sinon : message d'erreur, le formulaire garde la saisie)
+  if (!(await adminDeLAction())) return SESSION_EXPIREE;
 
   // 2. Vérifier les données reçues
   if (typeof id !== "string" || id === "" || (statut !== "publie" && statut !== "brouillon")) {
@@ -78,7 +80,8 @@ export async function changerStatutNouveaute(id: string, statut: PublicationStat
  * Exemple : on supprime la n° 3 sur 6 → les n° 4, 5, 6 deviennent 3, 4, 5 (pas de trou).
  */
 export async function supprimerNouveaute(id: string): Promise<ResultatAction> {
-  // 1. TODO (connexion admin) : vérifier ici que l'admin est connecté
+  // 1. Seul l'admin connecté peut modifier (sinon : message d'erreur, le formulaire garde la saisie)
+  if (!(await adminDeLAction())) return SESSION_EXPIREE;
 
   // 2. Vérifier les données reçues
   if (typeof id !== "string" || id === "") {
@@ -144,7 +147,8 @@ const MESSAGE_LISTE_CHANGEE = "La liste a changé (ajout ou suppression entre-te
  * Le serveur vérifie qu'il s'agit exactement des nouveautés de la base, puis renumérote 1, 2, 3…
  */
 export async function reordonnerNouveautes(ids: string[]): Promise<ResultatAction> {
-  // 1. TODO (connexion admin) : vérifier ici que l'admin est connecté
+  // 1. Seul l'admin connecté peut modifier (sinon : message d'erreur, le formulaire garde la saisie)
+  if (!(await adminDeLAction())) return SESSION_EXPIREE;
 
   // 2. Vérifier les données reçues : un tableau de textes non vides, sans doublon
   if (
@@ -253,7 +257,8 @@ export async function modifierNouveaute(
   image?: FichierEnvoye,
   document?: FichierEnvoye,
 ): Promise<ResultatAction> {
-  // 1. TODO (connexion admin) : vérifier ici que l'admin est connecté
+  // 1. Seul l'admin connecté peut modifier (sinon : message d'erreur, le formulaire garde la saisie)
+  if (!(await adminDeLAction())) return SESSION_EXPIREE;
 
   // Les fichiers envoyés pour cet enregistrement (à supprimer de Cloudinary en cas d'échec)
   const nouveauxFichiers = fichiersANous(image, document);
@@ -335,7 +340,8 @@ export async function ajouterNouveaute(
   image: FichierEnvoye,
   document?: FichierEnvoye,
 ): Promise<ResultatAction> {
-  // 1. TODO (connexion admin) : vérifier ici que l'admin est connecté
+  // 1. Seul l'admin connecté peut modifier (sinon : message d'erreur, le formulaire garde la saisie)
+  if (!(await adminDeLAction())) return SESSION_EXPIREE;
 
   // Les fichiers envoyés pour cet enregistrement (à supprimer de Cloudinary en cas d'échec)
   const nouveauxFichiers = fichiersANous(image, document);

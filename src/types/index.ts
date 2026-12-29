@@ -179,11 +179,11 @@ export type Projet = {
 
 /* ---------------- Admin ---------------- */
 
+// L'admin connecté, tel qu'il est envoyé au navigateur (barre du haut, Mon compte) :
+// seulement le nom et l'e-mail (jamais l'identifiant de session ni le hash du mot de passe).
 export interface AdminUser {
-  id: string;
   nom: string;
   email: string;
-  role: "administrateur";
 }
 
 export interface AdminNotification {

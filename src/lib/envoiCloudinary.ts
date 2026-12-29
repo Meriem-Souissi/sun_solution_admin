@@ -44,6 +44,10 @@ export async function envoyerVersCloudinary(fichier: File, type: TypeEnvoi): Pro
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ type }),
   });
+  // 401 : session expirée → ne pas conseiller d'actualiser (la saisie serait perdue)
+  if (reponseSignature.status === 401) {
+    throw new Error("Votre session a expiré. Reconnectez-vous dans un autre onglet, puis réessayez.");
+  }
   if (!reponseSignature.ok) {
     throw new Error("Autorisation d'envoi refusée. Actualisez la page et réessayez.");
   }

@@ -14,6 +14,7 @@ import { cache } from "react";
 import type { Prisma } from "@/generated/prisma/client";
 import type { LienSuggere } from "@/lib/liensSite";
 import { prisma } from "@/lib/prisma";
+import { verifierSession } from "@/lib/session";
 import type { Produit } from "@/types";
 
 /**
@@ -22,7 +23,8 @@ import type { Produit } from "@/types";
  * Fonction interne : les pages utilisent listerProduits() et trouverProduit().
  */
 async function lireProduits(filtre: Prisma.ProduitWhereInput): Promise<Produit[]> {
-  // TODO (connexion admin) : vérifier ici que l'admin est connecté
+  // Seul l'admin connecté lit ces données (sinon → /connexion)
+  await verifierSession();
 
   // Lire la base à CHAQUE visite, jamais pendant le build (sinon les données seraient figées)
   await connection();
@@ -94,6 +96,7 @@ export const trouverProduit = cache(async (id: string) => {
 
 /** Nombre de produits (le nouveau produit sera placé après le dernier). */
 export async function compterProduits() {
+  await verifierSession(); // seul l'admin connecté lit ces données (sinon → /connexion)
   await connection(); // lecture à chaque visite (voir lireProduits)
   return prisma.produit.count();
 }
@@ -103,18 +106,21 @@ export async function compterProduits() {
 // ["Jonsol", "Huawei", ...]
 
 export async function listerCategories() {
+  await verifierSession(); // seul l'admin connecté lit ces données (sinon → /connexion)
   await connection(); // lecture à chaque visite (voir lireProduits)
   const lignes = await prisma.categorie.findMany({ orderBy: { nom: "asc" }, select: { nom: true } });
   return lignes.map((ligne) => ligne.nom);
 }
 
 export async function listerMarques() {
+  await verifierSession(); // seul l'admin connecté lit ces données (sinon → /connexion)
   await connection(); // lecture à chaque visite (voir lireProduits)
   const lignes = await prisma.marque.findMany({ orderBy: { nom: "asc" }, select: { nom: true } });
   return lignes.map((ligne) => ligne.nom);
 }
 
 export async function listerUnites() {
+  await verifierSession(); // seul l'admin connecté lit ces données (sinon → /connexion)
   await connection(); // lecture à chaque visite (voir lireProduits)
   const lignes = await prisma.unite.findMany({ orderBy: { nom: "asc" }, select: { nom: true } });
   return lignes.map((ligne) => ligne.nom);
@@ -125,6 +131,7 @@ export async function listerUnites() {
  * Seulement les produits qui ont une fiche, dans l'ordre de la page Équipements.
  */
 export async function listerFichesTechniques(): Promise<LienSuggere[]> {
+  await verifierSession(); // seul l'admin connecté lit ces données (sinon → /connexion)
   await connection(); // lecture à chaque visite (voir lireProduits)
   const lignes = await prisma.produit.findMany({
     where: { ficheTechnique: { not: null } },

@@ -4,7 +4,7 @@
    Server Actions de la page Stock (réception fournisseur, correction d'inventaire).
 
    Mêmes étapes que src/actions/equipements.ts :
-   1. (plus tard) vérifier que l'admin est connecté
+   1. vérifier que l'admin est connecté (adminDeLAction)
    2. revérifier les données reçues
    3. écrire dans la base (stock + mouvement, dans une transaction)
    4. revalidatePath()
@@ -16,6 +16,7 @@
 import { revalidatePath } from "next/cache";
 import { SELECTION_MOUVEMENT, versMouvement } from "@/lib/donnees/stock";
 import { prisma } from "@/lib/prisma";
+import { adminDeLAction, SESSION_EXPIREE } from "@/lib/session";
 import type { MouvementStock } from "@/types";
 
 /** Réponse d'une action du stock : le mouvement créé (pour l'afficher tout de suite), ou une erreur. */
@@ -41,7 +42,8 @@ function estTexteCourt(valeur: unknown) {
 
 /** Réception fournisseur : ajoute des pièces au stock et crée le mouvement « reception ». */
 export async function enregistrerReception(donnees: DonneesReception): Promise<ResultatMouvement> {
-  // 1. TODO (connexion admin) : vérifier ici que l'admin est connecté
+  // 1. Seul l'admin connecté peut modifier (sinon : message d'erreur, le formulaire garde la saisie)
+  if (!(await adminDeLAction())) return SESSION_EXPIREE;
 
   // 2. Vérifier les données reçues
   if (
@@ -133,7 +135,8 @@ const MOTIF_MAX = 200;
  * (autre onglet, autre admin), remplacer le stock par un chiffre calculé à l'écran l'effacerait.
  */
 export async function enregistrerCorrection(donnees: DonneesCorrection): Promise<ResultatMouvement> {
-  // 1. TODO (connexion admin) : vérifier ici que l'admin est connecté
+  // 1. Seul l'admin connecté peut modifier (sinon : message d'erreur, le formulaire garde la saisie)
+  if (!(await adminDeLAction())) return SESSION_EXPIREE;
 
   // 2. Vérifier les données reçues
   if (

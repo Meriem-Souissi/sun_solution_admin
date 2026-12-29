@@ -4,7 +4,7 @@
    Server Actions des équipements (écritures dans la base).
 
    Chaque action suit toujours les mêmes étapes :
-   1. (plus tard) vérifier que l'admin est connecté
+   1. vérifier que l'admin est connecté (adminDeLAction)
    2. revérifier les données reçues (elles viennent du navigateur)
    3. écrire dans la base
    4. revalidatePath() → Next réaffiche les pages avec les données à jour
@@ -19,6 +19,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { supprimerFichiersCloudinary } from "@/lib/cloudinary";
 import type { FichierEnvoye } from "@/lib/envoiCloudinary";
 import { prisma } from "@/lib/prisma";
+import { adminDeLAction, SESSION_EXPIREE } from "@/lib/session";
 import { verifierFichierEnvoye } from "@/lib/verificationCloudinary";
 import { type DonneesProduit, verifierProduit } from "@/lib/validationProduit";
 
@@ -27,7 +28,8 @@ export type ResultatAction = { ok: true } | { ok: false; erreur: string };
 
 /** Interrupteur « En ligne » : affiche (true) ou masque (false) un produit sur le site. */
 export async function changerVisibilite(id: string, enLigne: boolean): Promise<ResultatAction> {
-  // 1. TODO (connexion admin) : vérifier ici que l'admin est connecté
+  // 1. Seul l'admin connecté peut modifier (sinon : message d'erreur, le formulaire garde la saisie)
+  if (!(await adminDeLAction())) return SESSION_EXPIREE;
 
   // 2. Vérifier les données reçues
   if (typeof id !== "string" || id === "" || typeof enLigne !== "boolean") {
@@ -62,7 +64,8 @@ export async function changerVisibilite(id: string, enLigne: boolean): Promise<R
  * Refusé si le produit a un historique de stock : on ne perd jamais l'historique.
  */
 export async function supprimerProduit(id: string): Promise<ResultatAction> {
-  // 1. TODO (connexion admin) : vérifier ici que l'admin est connecté
+  // 1. Seul l'admin connecté peut modifier (sinon : message d'erreur, le formulaire garde la saisie)
+  if (!(await adminDeLAction())) return SESSION_EXPIREE;
 
   // 2. Vérifier les données reçues
   if (typeof id !== "string" || id === "") {
@@ -136,7 +139,8 @@ export async function modifierProduit(
   donnees: DonneesProduit,
   fichiers: FichiersProduit = {},
 ): Promise<ResultatAction> {
-  // 1. TODO (connexion admin) : vérifier ici que l'admin est connecté
+  // 1. Seul l'admin connecté peut modifier (sinon : message d'erreur, le formulaire garde la saisie)
+  if (!(await adminDeLAction())) return SESSION_EXPIREE;
 
   // 2. Les nouveaux fichiers viennent-ils bien de notre Cloudinary ?
   if (typeof fichiers !== "object" || fichiers === null) {
@@ -331,7 +335,8 @@ export async function ajouterProduit(
   stockInitial: StockInitial,
   fichiers: FichiersProduit,
 ): Promise<ResultatAction> {
-  // 1. TODO (connexion admin) : vérifier ici que l'admin est connecté
+  // 1. Seul l'admin connecté peut modifier (sinon : message d'erreur, le formulaire garde la saisie)
+  if (!(await adminDeLAction())) return SESSION_EXPIREE;
 
   // 2a. Fichiers : l'image est obligatoire, et doit venir de notre Cloudinary
   if (typeof fichiers !== "object" || fichiers === null) {
@@ -492,7 +497,8 @@ function estListeValide(liste: unknown): liste is ListeEquipements {
 
 /** Ajoute un nom à une liste (catégories, marques ou unités). */
 export async function ajouterElementListe(liste: ListeEquipements, nom: string): Promise<ResultatAction> {
-  // 1. TODO (connexion admin) : vérifier ici que l'admin est connecté
+  // 1. Seul l'admin connecté peut modifier (sinon : message d'erreur, le formulaire garde la saisie)
+  if (!(await adminDeLAction())) return SESSION_EXPIREE;
 
   // 2. Vérifier les données reçues
   if (!estListeValide(liste) || typeof nom !== "string") {
@@ -538,7 +544,8 @@ export async function ajouterElementListe(liste: ListeEquipements, nom: string):
 
 /** Supprime un nom d'une liste. Refusé s'il est encore utilisé par un produit. */
 export async function supprimerElementListe(liste: ListeEquipements, nom: string): Promise<ResultatAction> {
-  // 1. TODO (connexion admin) : vérifier ici que l'admin est connecté
+  // 1. Seul l'admin connecté peut modifier (sinon : message d'erreur, le formulaire garde la saisie)
+  if (!(await adminDeLAction())) return SESSION_EXPIREE;
 
   // 2. Vérifier les données reçues
   if (!estListeValide(liste) || typeof nom !== "string" || nom === "") {

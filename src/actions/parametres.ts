@@ -7,7 +7,7 @@
    enregistre une autre section, il ne peut pas effacer ce qu'on vient d'enregistrer.
 
    Mêmes étapes que les autres actions :
-   1. (plus tard) vérifier que l'admin est connecté
+   1. vérifier que l'admin est connecté (adminDeLAction)
    2. revérifier les données reçues (elles viennent du navigateur)
    3. écrire dans la base
    4. revalidatePath() → Next réaffiche les pages avec les données à jour
@@ -19,6 +19,7 @@ import type { ResultatAction } from "@/actions/equipements";
 import type { Prisma } from "@/generated/prisma/client";
 import { PARAMETRES_DEFAUT } from "@/lib/parametresDefaut";
 import { prisma } from "@/lib/prisma";
+import { adminDeLAction, SESSION_EXPIREE } from "@/lib/session";
 import {
   verifierChiffres,
   verifierCoordonnees,
@@ -61,7 +62,8 @@ function premiereErreur(erreurs: Record<string, string>) {
 
 /** a) Coordonnées de l'entreprise. */
 export async function enregistrerCoordonnees(d: Parametres["entreprise"]): Promise<ResultatAction> {
-  // 1. TODO (connexion admin) : vérifier ici que l'admin est connecté
+  // 1. Seul l'admin connecté peut modifier (sinon : message d'erreur, le formulaire garde la saisie)
+  if (!(await adminDeLAction())) return SESSION_EXPIREE;
 
   // 2. Vérifier les données reçues (mêmes règles que le formulaire)
   const erreur = premiereErreur(verifierCoordonnees(d));
@@ -83,7 +85,8 @@ export async function enregistrerCoordonnees(d: Parametres["entreprise"]): Promi
 
 /** b) Chiffres de la page d'accueil. */
 export async function enregistrerChiffres(d: Parametres["chiffres"]): Promise<ResultatAction> {
-  // 1. TODO (connexion admin) : vérifier ici que l'admin est connecté
+  // 1. Seul l'admin connecté peut modifier (sinon : message d'erreur, le formulaire garde la saisie)
+  if (!(await adminDeLAction())) return SESSION_EXPIREE;
 
   // 2. Vérifier les données reçues
   const erreur = premiereErreur(verifierChiffres(d));
@@ -106,7 +109,8 @@ export async function enregistrerChiffres(d: Parametres["chiffres"]): Promise<Re
 
 /** c) Notifications par e-mail (l'envoi des e-mails viendra avec la partie Messages). */
 export async function enregistrerNotifications(d: Parametres["notifications"]): Promise<ResultatAction> {
-  // 1. TODO (connexion admin) : vérifier ici que l'admin est connecté
+  // 1. Seul l'admin connecté peut modifier (sinon : message d'erreur, le formulaire garde la saisie)
+  if (!(await adminDeLAction())) return SESSION_EXPIREE;
 
   // 2. Vérifier les données reçues
   const erreur = premiereErreur(verifierNotifications(d));
@@ -127,7 +131,8 @@ export async function enregistrerNotifications(d: Parametres["notifications"]): 
 
 /** d) Devis et stock (valeurs proposées par défaut). */
 export async function enregistrerDevisStock(d: Parametres["devis"]): Promise<ResultatAction> {
-  // 1. TODO (connexion admin) : vérifier ici que l'admin est connecté
+  // 1. Seul l'admin connecté peut modifier (sinon : message d'erreur, le formulaire garde la saisie)
+  if (!(await adminDeLAction())) return SESSION_EXPIREE;
 
   // 2. Vérifier les données reçues
   const erreur = premiereErreur(verifierDevisStock(d));

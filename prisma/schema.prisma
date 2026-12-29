@@ -11,6 +11,7 @@
 //  Partie 2 : projets et catégories de projets.
 //  Partie 3 : nouveautés (carrousel de la page d'accueil).
 //  Partie 4 : paramètres (une seule ligne).
+//  Partie 5 : connexion (comptes admin et sessions).
 //  Les autres tables (études, devis panier, messages…) viendront ensuite.
 // =====================================================================
 
@@ -294,4 +295,47 @@ model Parametres {
   dateModification DateTime @updatedAt
 
   @@map("parametres")
+}
+
+// =====================================================================
+//  Partie 5 : connexion à l'espace admin (comptes et sessions)
+// =====================================================================
+
+// ---------------------------------------------------------------------
+//  Compte administrateur.
+//  Le mot de passe n'est JAMAIS enregistré : seulement son « hash » bcrypt
+//  (une empreinte qui permet de VÉRIFIER un mot de passe, pas de le retrouver).
+//  Créé avec « npm run admin:creer » (jamais dans le seed ni dans le code).
+// ---------------------------------------------------------------------
+model Admin {
+  id                 String    @id @default(cuid())
+  nom                String
+  email              String    @unique // toujours enregistré en minuscules
+  motDePasseHash     String
+  tentativesEchouees Int       @default(0) // échecs de connexion à la suite
+  bloqueJusqua       DateTime? // après 5 échecs : connexion refusée jusqu'à cette date
+  dateCreation       DateTime  @default(now())
+  dateModification   DateTime  @updatedAt
+  sessions           Session[]
+
+  @@map("admins")
+}
+
+// ---------------------------------------------------------------------
+//  Session de connexion (un appareil connecté = une ligne).
+//  Le cookie du navigateur contient un jeton aléatoire ; la base n'en garde que
+//  l'EMPREINTE (SHA-256) : si la base fuitait, les jetons seraient inutilisables.
+//  Supprimer la ligne = déconnecter cet appareil.
+// ---------------------------------------------------------------------
+model Session {
+  id           String   @id @default(cuid())
+  jetonHash    String   @unique // empreinte SHA-256 du jeton du cookie
+  adminId      String
+  admin        Admin    @relation(fields: [adminId], references: [id], onDelete: Cascade) // compte supprimé → ses sessions aussi
+  expireLe     DateTime // au-delà : session refusée
+  seSouvenir   Boolean  @default(false) // case « Se souvenir de moi » : 7 jours prolongés à chaque visite (sinon 12 h)
+  dateCreation DateTime @default(now())
+
+  @@index([adminId]) // « déconnecter les autres appareils » d'un admin
+  @@map("sessions")
 }
