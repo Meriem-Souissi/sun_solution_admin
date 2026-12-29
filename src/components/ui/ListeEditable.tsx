@@ -14,7 +14,7 @@ import type { ResultatAction } from "@/actions/equipements";
   Un nom encore utilisé (par un produit, un projet…) ne peut pas être supprimé.
 
   - Avec `onAjouter` / `onSupprimer` (Server Actions) : enregistré dans la base.
-  - Sans eux (catégories de projets, pour l'instant) : simulation (démo).
+  - Sans eux : simulation (démo). Toutes les listes de l'admin utilisent maintenant la base.
 */
 
 export default function ListeEditable({

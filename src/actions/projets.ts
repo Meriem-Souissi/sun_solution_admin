@@ -242,3 +242,84 @@ async function creerProjet(donnees: DonneesProjet, photo: FichierEnvoye): Promis
     return MESSAGE_ERREUR;
   }
 }
+
+/* ---------------- Catégories de projets (page /projets/categories) ---------------- */
+
+const NOM_MAX = 60;
+
+/** Ajoute une catégorie de projet. Refusé si le nom existe déjà (sans tenir compte des majuscules). */
+export async function ajouterCategorieProjet(nom: string): Promise<ResultatAction> {
+  // 1. TODO (connexion admin) : vérifier ici que l'admin est connecté
+
+  // 2. Vérifier les données reçues
+  if (typeof nom !== "string") {
+    return { ok: false, erreur: "Données invalides." };
+  }
+  const nomPropre = nom.trim();
+  if (nomPropre === "" || nomPropre.length > NOM_MAX) {
+    return { ok: false, erreur: `Le nom doit contenir entre 1 et ${NOM_MAX} caractères.` };
+  }
+
+  try {
+    // 3a. Doublon sans tenir compte des majuscules (« agriculture » = « Agriculture »)
+    //     @unique dans la base, lui, fait la différence : on vérifie donc ici
+    const existe = await prisma.categorieProjet.findFirst({
+      where: { nom: { equals: nomPropre, mode: "insensitive" } },
+    });
+    if (existe) {
+      return { ok: false, erreur: `« ${nomPropre} » existe déjà.` };
+    }
+
+    // 3b. Ajout
+    await prisma.categorieProjet.create({ data: { nom: nomPropre } });
+  } catch (erreur) {
+    // P2002 = même nom ajouté au même moment par quelqu'un d'autre (@unique)
+    if (erreur instanceof Prisma.PrismaClientKnownRequestError && erreur.code === "P2002") {
+      return { ok: false, erreur: `« ${nomPropre} » existe déjà.` };
+    }
+    console.error("ajouterCategorieProjet :", erreur);
+    return { ok: false, erreur: "Ajout impossible. Réessayez dans un instant." };
+  }
+
+  // 4. Le filtre de la liste et le formulaire seront relus dans la base
+  revalidatePath("/projets");
+
+  // 5. Tout s'est bien passé
+  return { ok: true };
+}
+
+/** Supprime une catégorie de projet. Refusé si un projet l'utilise encore. */
+export async function supprimerCategorieProjet(nom: string): Promise<ResultatAction> {
+  // 1. TODO (connexion admin) : vérifier ici que l'admin est connecté
+
+  // 2. Vérifier les données reçues
+  if (typeof nom !== "string" || nom === "") {
+    return { ok: false, erreur: "Données invalides." };
+  }
+
+  // 3. Suppression. Pas besoin de compter les projets avant :
+  //    onDelete: Restrict → PostgreSQL refuse lui-même si un projet l'utilise (erreur P2003),
+  //    même si un projet a été ajouté une seconde avant.
+  try {
+    await prisma.categorieProjet.delete({ where: { nom } });
+  } catch (erreur) {
+    if (erreur instanceof Prisma.PrismaClientKnownRequestError) {
+      // P2003 = encore utilisée par au moins un projet
+      if (erreur.code === "P2003") {
+        return { ok: false, erreur: `La catégorie « ${nom} » est utilisée par des projets : modifiez-les d'abord.` };
+      }
+      // P2025 = déjà supprimée (autre onglet…)
+      if (erreur.code === "P2025") {
+        return { ok: false, erreur: "Cette catégorie n'existe plus. Actualisez la page." };
+      }
+    }
+    console.error("supprimerCategorieProjet :", erreur);
+    return { ok: false, erreur: "Suppression impossible. Réessayez dans un instant." };
+  }
+
+  // 4. Le filtre de la liste et le formulaire seront relus dans la base
+  revalidatePath("/projets");
+
+  // 5. Tout s'est bien passé
+  return { ok: true };
+}

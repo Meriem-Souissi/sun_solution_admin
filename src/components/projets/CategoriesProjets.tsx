@@ -1,11 +1,13 @@
 "use client"; // nécessaire : on passe une fonction (nbUtilisations) à ListeEditable
 
+import { ajouterCategorieProjet, supprimerCategorieProjet } from "@/actions/projets";
 import ListeEditable from "@/components/ui/ListeEditable";
 import PageHeader from "@/components/ui/PageHeader";
 import type { Projet } from "@/types";
 
 /*
   Gestion des catégories de projets (filtres de la page /projets du site).
+  Ajout et suppression enregistrés dans la base (Server Actions).
   Une catégorie encore utilisée par un projet ne peut pas être supprimée.
 */
 
@@ -37,6 +39,8 @@ export default function CategoriesProjets({
           initiaux={categories}
           nbUtilisations={(nom) => projets.filter((p) => p.categorie === nom).length}
           motUtilisation="projet"
+          onAjouter={ajouterCategorieProjet}
+          onSupprimer={supprimerCategorieProjet}
         />
       </div>
     </>
