@@ -78,7 +78,7 @@ export const NOUVEAUTE_STATUTS: Record<PublicationStatut, StatutInfo> = {
   publie: { label: "Publiée", tone: "success" },
 };
 
-/* ---------- Libellés des types (formulaire /devis du site) ---------- */
+/* ---------- Libellés des types (formulaire /etude du site) ---------- */
 
 export const TYPE_PROJET_LABELS: Record<TypeProjet, string> = {
   autorisation: "Autorisation",
