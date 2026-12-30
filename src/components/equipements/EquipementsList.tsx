@@ -14,7 +14,7 @@ import Icon from "@/components/ui/Icon";
 import { ConfirmDialog } from "@/components/ui/Modal";
 import PageHeader from "@/components/ui/PageHeader";
 import { useToast } from "@/components/ui/Toast";
-import { correspond } from "@/lib/recherche";
+import { champsProduit, correspond } from "@/lib/recherche";
 import { ETAT_STOCK, etatProduit, nbEnRupture, nbStockFaible, stockTotal, type EtatStock } from "@/lib/stock";
 import type { Produit } from "@/types";
 
@@ -53,7 +53,7 @@ export default function EquipementsList({
   const resultats = produits
     .filter((p) => {
       // Recherche : nom du produit, catégorie, marque (sans tenir compte des accents)
-      if (!correspond([p.nom, p.categorie, p.marque], recherche)) return false;
+      if (!correspond(champsProduit(p), recherche)) return false;
       if (categorie && p.categorie !== categorie) return false;
       if (marque && p.marque !== marque) return false;
       if (visibilite && p.visibilite !== visibilite) return false;

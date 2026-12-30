@@ -16,7 +16,7 @@ import PageHeader from "@/components/ui/PageHeader";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/cn";
 import { formatPuissance } from "@/lib/format";
-import { correspond } from "@/lib/recherche";
+import { champsProjet, correspond } from "@/lib/recherche";
 import { PUBLICATION_STATUTS } from "@/lib/statuts";
 import type { CategorieProjet, Projet } from "@/types";
 
@@ -51,7 +51,7 @@ export default function ProjetsList({
   const resultats = projets.filter((p) => {
     if (categorie !== "toutes" && p.categorie !== categorie) return false;
     // Recherche : titre, gouvernorat, catégorie (sans tenir compte des accents)
-    return correspond([p.titre, p.gouvernorat, p.categorie], recherche);
+    return correspond(champsProjet(p), recherche);
   });
 
   /* ---------- Actions ---------- */

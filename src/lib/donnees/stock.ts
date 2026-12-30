@@ -3,7 +3,7 @@
 
    Mêmes règles que equipements.ts :
    - lecture seulement ;
-   - même format que les mocks (type MouvementStock de src/types) ;
+   - format des types de src/types (type MouvementStock de src/types) ;
    - seulement les champs utiles.
 ------------------------------------------------------------------ */
 import "server-only"; // ce fichier ne doit jamais partir dans le navigateur

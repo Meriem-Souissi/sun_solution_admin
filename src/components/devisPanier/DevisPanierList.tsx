@@ -13,7 +13,7 @@ import PageHeader from "@/components/ui/PageHeader";
 import { cn } from "@/lib/cn";
 import { telechargerCSV } from "@/lib/csv";
 import { formatDate } from "@/lib/format";
-import { correspond } from "@/lib/recherche";
+import { champsDevisPanier, correspond } from "@/lib/recherche";
 import { DEVIS_PANIER_STATUTS } from "@/lib/statuts";
 import type { DevisPanier, DevisPanierStatut } from "@/types";
 
@@ -69,8 +69,9 @@ export default function DevisPanierList({
   /* ---------- Filtrage : onglet + recherche ---------- */
   const resultats = demandes.filter((d) => {
     if (onglet !== "toutes" && d.statut !== onglet) return false;
-    // Recherche : nom, téléphone, e-mail, n° du bon de livraison (sans tenir compte des accents)
-    return correspond([d.nom, d.telephone, d.email, bonLivraison(d)], recherche);
+    // Recherche : référence, nom, téléphone, e-mail, n° du bon de livraison (sans tenir compte des accents) ;
+    // mêmes champs que la barre du haut
+    return correspond(champsDevisPanier(d), recherche);
   });
 
   function exporter() {
@@ -217,7 +218,7 @@ export default function DevisPanierList({
           </div>
           <SearchInput
             className="xl:w-64 xl:shrink-0" // largeur fixe : la recherche ne rétrécit pas
-            placeholder="Nom, téléphone, e-mail, bon de livraison…"
+            placeholder="Référence, nom, téléphone, e-mail, bon de livraison…"
             value={recherche}
             onChange={(e) => setRecherche(e.target.value)}
           />

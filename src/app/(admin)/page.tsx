@@ -14,33 +14,31 @@ import {
   TYPE_CLIENT_LABELS,
   TYPE_PROJET_LABELS,
 } from "@/lib/statuts";
-import { ETAT_STOCK, etatStock, lignesStock } from "@/lib/stock";
-import { produits } from "@/mocks/equipements";
+import { ETAT_STOCK, alertesStock } from "@/lib/stock";
 import { lireResumeDevisPanier } from "@/lib/donnees/devisPanier";
+import { listerProduits } from "@/lib/donnees/equipements";
 import { lireResumeEtudes } from "@/lib/donnees/etudes";
 import { lireResumeMessages } from "@/lib/donnees/messages";
 import type { TypeProjet } from "@/types";
-import { verifierSession } from "@/lib/session";
 
 /*
   Tableau de bord : vue d'ensemble.
-  Les études, les devis panier et les messages viennent de la base ;
-  les produits et le stock sont encore calculés à partir des données fictives.
+  Toutes les données viennent de la base (études, devis panier, messages, produits et stock).
+  Le contrôle de session est fait par chaque lecture (src/lib/donnees/).
 */
 
 export default async function DashboardPage() {
-  // Produits et stock encore fictifs (pas encore lus dans src/lib/donnees/) : contrôle de session ici.
-  await verifierSession();
-
   /* ---------- 1. Chiffres clés ---------- */
   // Lus dans la base, en même temps :
   // - études : à traiter, reçues ce mois-ci, répartitions, 5 dernières, données du graphique ;
   // - messages : non lus, ceux en retard (+48h, NON LUS seulement), 5 derniers ;
-  // - devis panier : demandes « Nouvelle » et total.
-  const [resumeEtudes, resumeMessages, resumeDevisPanier] = await Promise.all([
+  // - devis panier : demandes « Nouvelle » et total ;
+  // - produits : visibilité et stock (même lecture que les pages Équipements et Stock).
+  const [resumeEtudes, resumeMessages, resumeDevisPanier, produits] = await Promise.all([
     lireResumeEtudes(),
     lireResumeMessages(),
     lireResumeDevisPanier(),
+    listerProduits(),
   ]);
   const maintenant = new Date(); // heure réelle (« il y a 3 h », délais, date du jour)
 
@@ -48,19 +46,9 @@ export default async function DashboardPage() {
     (p) => p.visibilite === "en_ligne",
   ).length;
 
-  // Alertes stock : chaque modèle (ou produit sans modèle) en rupture ou sous le seuil
-  const alertesStock = produits
-    .flatMap((p) =>
-      lignesStock(p).map((l) => ({
-        produitId: p.id,
-        nom: l.nom,
-        stock: l.stock,
-        seuil: p.seuilAlerte,
-        etat: etatStock(l.stock, p.seuilAlerte),
-      })),
-    )
-    .filter((a) => a.etat !== "ok")
-    .sort((a, b) => a.stock - b.stock); // les ruptures (0) en premier
+  // Alertes stock : chaque modèle (ou produit sans modèle) en rupture ou au seuil,
+  // produits masqués compris (même règle que la pastille « Stock » du menu)
+  const alertes = alertesStock(produits);
 
   /* ---------- 2. Répartition par type de projet ---------- */
   const types: TypeProjet[] = ["autorisation", "autoproduction", "pompage"];
@@ -82,7 +70,7 @@ export default async function DashboardPage() {
       <PageHeader
         eyebrow={dateDuJour}
         title="Tableau de bord"
-        description="Vue d'ensemble de l'activité Sun Solution (produits et stock : données fictives)."
+        description="Vue d'ensemble de l'activité Sun Solution."
         actions={
           <>
             {/* Raccourcis vers les formulaires d'ajout */}
@@ -127,7 +115,7 @@ export default async function DashboardPage() {
           label="Produits en ligne"
           value={produitsEnLigne}
           icon="panel"
-          trend={`${alertesStock.length} alerte${alertesStock.length > 1 ? "s" : ""} stock · ${produits.length} au catalogue`}
+          trend={`${alertes.length} alerte${alertes.length > 1 ? "s" : ""} stock · ${produits.length} au catalogue`}
         />
       </div>
 
@@ -327,7 +315,7 @@ export default async function DashboardPage() {
             </Button>
           }
         />
-        {alertesStock.length === 0 ? (
+        {alertes.length === 0 ? (
           <CardBody>
             <p className="text-sm text-(--slate)">
               Aucune alerte : tous les modèles sont au-dessus du seuil.
@@ -335,8 +323,9 @@ export default async function DashboardPage() {
           </CardBody>
         ) : (
           <ul className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
-            {alertesStock.map((a) => (
-              <li key={a.nom} className="border-b border-(--line) sm:border-r">
+            {alertes.map((a) => (
+              // Clé : produit + modèle (deux produits peuvent avoir un modèle du même nom)
+              <li key={`${a.produitId}-${a.nom}`} className="border-b border-(--line) sm:border-r">
                 <Link
                   href={`/equipements/${a.produitId}`}
                   className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-(--sage)/60"

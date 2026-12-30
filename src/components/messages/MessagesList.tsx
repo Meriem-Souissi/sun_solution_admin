@@ -13,7 +13,7 @@ import { cn } from "@/lib/cn";
 import { telechargerCSV } from "@/lib/csv";
 import { delaiReponse } from "@/lib/delai";
 import { formatDateTime, formatRelative, initials } from "@/lib/format";
-import { correspond } from "@/lib/recherche";
+import { champsMessage, correspond } from "@/lib/recherche";
 import { MESSAGE_STATUTS } from "@/lib/statuts";
 import type { MessageResume } from "@/types";
 
@@ -46,7 +46,7 @@ export default function MessagesList({
   const resultats = messages
     .filter(ongletActif.garder)
     // Recherche : nom, e-mail, téléphone (sans tenir compte des accents)
-    .filter((m) => correspond([m.nom, m.email, m.telephone], recherche));
+    .filter((m) => correspond(champsMessage(m), recherche));
 
   const enRetard = messages.filter(
     (m) => (m.statut === "non_lu" || m.statut === "lu") && delaiReponse(m.dateCreation, reference).tone === "danger",

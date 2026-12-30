@@ -1,4 +1,4 @@
-import type { Calculateur, Produit } from "@/types";
+import type { Produit } from "@/types";
 
 /* Catalogue fictif — repris du fichier src/data/products.ts du site public. */
 
@@ -13,24 +13,8 @@ export const CATEGORIES = [
 
 export const MARQUES = ["Jonsol", "Huawei", "Sungrow", "INVT"];
 
-// Unités de puissance proposées dans le formulaire produit (Wc = watt-crête, HP = chevaux)
+// Unités de puissance créées par le seed (Wc = watt-crête, HP = chevaux) ; ensuite, elles se gèrent dans l'admin
 export const UNITES = ["Wc", "kW", "HP"];
-
-// Badges déjà utilisés sur le site (proposés en suggestion dans le formulaire)
-export const BADGES = [
-  "Top Vente",
-  "Résidentiel & Tertiaire",
-  "Gestion d'Énergie",
-  "Communication",
-  "Stockage Énergétique",
-];
-
-export const CALCULATEUR_LABELS: Record<Calculateur, string> = {
-  module: "Calculateur de modules",
-  onduleur: "Calculateur d'onduleur",
-  batterie: "Calculateur de batterie",
-  variateur: "Calculateur de variateur",
-};
 
 export const produits: Produit[] = [
   {

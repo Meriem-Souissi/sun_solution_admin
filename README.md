@@ -2,7 +2,8 @@
 
 Espace d'administration interne du site [sun-solution.vercel.app](https://sun-solution.vercel.app/).
 
-**État actuel : interface uniquement** (données fictives dans `src/mocks/`, aucun back-end ni base de données).
+**État actuel : back-end en cours** : les données sont dans une base PostgreSQL (via Prisma 7).
+Les formulaires du site public ne sont pas encore reliés à l'admin.
 
 ## Lancer le projet
 
@@ -38,13 +39,25 @@ src/
     layout/            Sidebar, Topbar, AdminShell
     ui/                composants réutilisables (Button, Field, Badge, DataTable, Modal, Toast…)
     <section>/         composants propres à chaque section (listes, détails, formulaires)
+  actions/             Server Actions : toutes les écritures dans la base
   lib/                 utilitaires (navigation, statuts, formats, stock, CSV…)
-  mocks/               données fictives (à remplacer par la base de données)
+    donnees/           lectures dans la base (serveur uniquement)
   types/               types TypeScript partagés
+prisma/
+  schema.prisma        tables de la base
+  migrations/          modifications de la base, dans l'ordre
+  seed.ts              remplit une base de DÉVELOPPEMENT avec la démo
+  demo/                données de démo (utilisées seulement par le seed)
+scripts/               outils en ligne de commande (créer un admin, mot de passe…)
 ```
 
-## Pour brancher le back-end plus tard
+## Base de données
 
-Toutes les données viennent de `src/mocks/`, et chaque enregistrement est aujourd'hui
-simulé par une notification (`toast(... "(démo)")`). Ce sont les deux endroits à remplacer
-par les appels à la base de données.
+- Le fichier `.env` (jamais commité) contient l'adresse de la base (`DATABASE_URL`) et les clés des services.
+- Appliquer les migrations : `npx prisma migrate deploy`
+- Créer un compte admin : `npm run admin:creer`
+- Données de démo : `npx prisma db seed`
+  ⚠️ **Base de développement uniquement** : le seed commence par VIDER les tables.
+
+Les données de démo (`prisma/demo/`) ne doivent jamais être importées par l'application :
+une règle ESLint le refuse (`npm run lint`).

@@ -13,7 +13,7 @@ import { SearchInput, Select } from "@/components/ui/Field";
 import PageHeader from "@/components/ui/PageHeader";
 import { telechargerCSV } from "@/lib/csv";
 import { formatDate } from "@/lib/format";
-import { correspond } from "@/lib/recherche";
+import { champsEtude, correspond } from "@/lib/recherche";
 import {
   ETUDE_STATUTS,
   TYPE_CLIENT_LABELS,
@@ -44,8 +44,8 @@ export default function EtudesList({
 
   /* ---------- Application des filtres ---------- */
   const resultats = etudes.filter((e) => {
-    // Recherche : nom, téléphone, e-mail (sans tenir compte des accents)
-    if (!correspond([e.nom, e.telephone, e.email], recherche)) return false;
+    // Recherche : référence, nom, téléphone, e-mail (sans tenir compte des accents) ; mêmes champs que la barre du haut
+    if (!correspond(champsEtude(e), recherche)) return false;
     if (typeProjet && e.typeProjet !== typeProjet) return false;
     if (typeClient && e.typeClient !== typeClient) return false;
     if (statut && e.statut !== statut) return false;
@@ -209,7 +209,7 @@ export default function EtudesList({
         <div className="grid gap-3 border-b border-(--line) p-4 md:grid-cols-2 xl:grid-cols-6">
           <SearchInput
             className="md:col-span-2"
-            placeholder="Nom, téléphone, e-mail…"
+            placeholder="Référence, nom, téléphone, e-mail…"
             value={recherche}
             onChange={(e) => setRecherche(e.target.value)}
           />

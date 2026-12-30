@@ -18,7 +18,7 @@ import { ajouterProduit, modifierProduit, supprimerProduit, type ResultatAction 
 import { ETAT_STOCK, etatStock } from "@/lib/stock";
 import { envoyerVersCloudinary, type FichierEnvoye } from "@/lib/envoiCloudinary";
 import { type DonneesProduit, verifierProduit } from "@/lib/validationProduit";
-import { BADGES, CALCULATEUR_LABELS } from "@/mocks/equipements"; // constantes fixes (pas dans la base)
+import { BADGES_SUGGERES, CALCULATEURS, CALCULATEUR_LABELS } from "@/lib/produits"; // constantes fixes (pas dans la base)
 import type { Calculateur, Produit } from "@/types";
 
 /*
@@ -379,9 +379,9 @@ export default function ProduitForm({
                   onChange={(e) => modifier("badge", e.target.value)}
                   placeholder="Ex. : Top Vente"
                 />
-                {/* Suggestions : badges déjà utilisés sur le site */}
+                {/* Suggestions : badges habituels du site (le champ reste libre) */}
                 <datalist id="badges-suggestions">
-                  {BADGES.map((b) => (
+                  {BADGES_SUGGERES.map((b) => (
                     <option key={b} value={b} />
                   ))}
                 </datalist>
@@ -716,9 +716,7 @@ export default function ProduitForm({
                     )
                   }
                   placeholder="Aucun calculateur"
-                  options={(
-                    Object.keys(CALCULATEUR_LABELS) as Calculateur[]
-                  ).map((c) => ({
+                  options={CALCULATEURS.map((c) => ({
                     value: c,
                     label: CALCULATEUR_LABELS[c],
                   }))}

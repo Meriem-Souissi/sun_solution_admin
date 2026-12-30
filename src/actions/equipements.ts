@@ -52,8 +52,9 @@ export async function changerVisibilite(id: string, enLigne: boolean): Promise<R
     return { ok: false, erreur: "Enregistrement impossible. Réessayez dans un instant." };
   }
 
-  // 4. Les pages Équipements seront relues dans la base à la prochaine visite
-  revalidatePath("/equipements");
+  // 4. Les pages qui montrent les produits seront relues dans la base
+  // (tableau de bord, Stock et pastille « Stock » du menu compris) : « layout » = toutes les pages de l'admin
+  revalidatePath("/", "layout");
 
   // 5. Tout s'est bien passé
   return { ok: true };
@@ -118,8 +119,9 @@ export async function supprimerProduit(id: string): Promise<ResultatAction> {
   // 3d. Le produit est supprimé : son image et sa fiche ne servent plus → suppression sur Cloudinary
   await supprimerFichiersCloudinary(fichiersDuProduit);
 
-  // 4. Les pages Équipements seront relues dans la base
-  revalidatePath("/equipements");
+  // 4. Les pages qui montrent les produits seront relues dans la base
+  // (tableau de bord, Stock et pastille « Stock » du menu compris) : « layout » = toutes les pages de l'admin
+  revalidatePath("/", "layout");
 
   // 5. Tout s'est bien passé
   return { ok: true };
@@ -163,8 +165,9 @@ export async function modifierProduit(
   // Succès : les ANCIENS fichiers ne sont plus utilisés → on les supprime
   await supprimerFichiersCloudinary(resultat.anciensPublicIds);
 
-  // 4. Les pages Équipements seront relues dans la base
-  revalidatePath("/equipements");
+  // 4. Les pages qui montrent les produits seront relues dans la base
+  // (tableau de bord, Stock et pastille « Stock » du menu compris) : « layout » = toutes les pages de l'admin
+  revalidatePath("/", "layout");
 
   // 5. Tout s'est bien passé
   return { ok: true };
@@ -359,9 +362,9 @@ export async function ajouterProduit(
     return resultat;
   }
 
-  // 4. Les pages Équipements (et Stock) seront relues dans la base
-  revalidatePath("/equipements");
-  revalidatePath("/stock");
+  // 4. Les pages qui montrent les produits seront relues dans la base
+  // (tableau de bord, Stock et pastille « Stock » du menu compris) : « layout » = toutes les pages de l'admin
+  revalidatePath("/", "layout");
 
   // 5. Tout s'est bien passé
   return { ok: true };

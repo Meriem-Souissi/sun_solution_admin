@@ -8,7 +8,7 @@
   Ce script, lui, n'ajoute que les demandes panier, et SEULEMENT si la table est vide :
   le relancer ne crée jamais de doublons.
 */
-import { creerDevisPanierDemo } from "../prisma/devisPanierDemo";
+import { creerDevisPanierDemo } from "../prisma/demo/devisPanierDemo";
 import { prisma, terminer } from "./outils-admin";
 
 async function main() {

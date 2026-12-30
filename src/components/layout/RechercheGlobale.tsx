@@ -2,26 +2,20 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import Icon, { type IconName } from "@/components/ui/Icon";
+import { rechercherPartout } from "@/actions/recherche";
+import Icon from "@/components/ui/Icon";
 import { cn } from "@/lib/cn";
-import { correspond } from "@/lib/recherche";
-import { devisPanier } from "@/mocks/devisPanier";
-import { produits } from "@/mocks/equipements";
-import { etudes } from "@/mocks/etudes";
-import { messages } from "@/mocks/messages";
-import { projets } from "@/mocks/projets";
+import type { GroupeRecherche } from "@/types";
 
 /*
-  Recherche globale de la barre du haut : cherche dans toutes les rubriques en même temps.
-  Mêmes champs que la recherche de chaque page (voir lib/recherche.ts).
+  Recherche globale de la barre du haut : cherche dans toutes les rubriques de la BASE en même temps.
+  - Le serveur (rechercherPartout) utilise les mêmes champs et la même règle que la recherche
+    de chaque page (src/lib/recherche.ts) : les résultats sont toujours les mêmes.
+  - On attend 300 ms après la dernière touche avant de chercher (pas une requête par lettre).
+  - Chaque recherche a un numéro : une réponse arrivée en retard (texte déjà modifié) est ignorée.
 */
 
-// Une ligne de résultat
-type Resultat = { id: string; href: string; titre: string; detail: string };
-// Une rubrique (Études, Messages…) et ses résultats
-type Groupe = { titre: string; icon: IconName; resultats: Resultat[] };
-
-const MAX_PAR_GROUPE = 5; // au-delà, on invite à utiliser la recherche de la page
+const ATTENTE_FRAPPE = 300; // ms après la dernière touche
 
 export default function RechercheGlobale() {
   const [recherche, setRecherche] = useState("");
@@ -30,6 +24,12 @@ export default function RechercheGlobale() {
   const [mobileOuvert, setMobileOuvert] = useState(false);
   const zoneRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  // Résultats affichés, et le texte auquel ils correspondent
+  const [groupes, setGroupes] = useState<GroupeRecherche[]>([]);
+  const [texteDesResultats, setTexteDesResultats] = useState("");
+  const [erreur, setErreur] = useState(""); // session expirée, serveur injoignable…
+  const numeroRecherche = useRef(0); // numéro de la DERNIÈRE recherche lancée
 
   // Ferme la liste (et la barre sur téléphone) quand on clique en dehors de la zone de recherche
   useEffect(() => {
@@ -48,46 +48,35 @@ export default function RechercheGlobale() {
     if (mobileOuvert) inputRef.current?.focus();
   }, [mobileOuvert]);
 
-  /* ---------- Résultats, groupés par rubrique ---------- */
-  const tousLesGroupes: Groupe[] = [
-    {
-      titre: "Études",
-      icon: "clipboard",
-      resultats: etudes
-        .filter((e) => correspond([e.nom, e.telephone, e.email], recherche))
-        .map((e) => ({ id: e.id, href: `/etudes/${e.id}`, titre: e.nom, detail: `${e.reference} · ${e.telephone}` })),
-    },
-    {
-      titre: "Devis panier",
-      icon: "cart",
-      resultats: devisPanier
-        .filter((d) => correspond([d.nom, d.telephone, d.email], recherche))
-        .map((d) => ({ id: d.id, href: `/devis-panier/${d.id}`, titre: d.nom, detail: `${d.reference} · ${d.telephone}` })),
-    },
-    {
-      titre: "Messages",
-      icon: "mail",
-      resultats: messages
-        .filter((m) => correspond([m.nom, m.email, m.telephone], recherche))
-        .map((m) => ({ id: m.id, href: `/messages/${m.id}`, titre: m.nom, detail: m.email })),
-    },
-    {
-      titre: "Équipements",
-      icon: "panel",
-      resultats: produits
-        .filter((p) => correspond([p.nom, p.categorie, p.marque], recherche))
-        .map((p) => ({ id: p.id, href: `/equipements/${p.id}`, titre: p.nom, detail: `${p.categorie} · ${p.marque}` })),
-    },
-    {
-      titre: "Projets",
-      icon: "briefcase",
-      resultats: projets
-        .filter((p) => correspond([p.titre, p.gouvernorat, p.categorie], recherche))
-        .map((p) => ({ id: p.id, href: `/projets/${p.id}`, titre: p.titre, detail: `${p.categorie} · ${p.gouvernorat}` })),
-    },
-  ];
-  // On n'affiche que les rubriques qui ont des résultats
-  const groupes = tousLesGroupes.filter((g) => g.resultats.length > 0);
+  /* ---------- Recherche dans la base, 300 ms après la dernière touche ---------- */
+  useEffect(() => {
+    const texte = recherche.trim();
+    if (!texte) return; // champ vide : rien à chercher (la liste est fermée)
+
+    const numero = ++numeroRecherche.current;
+    // Nouvelle touche avant 300 ms : le nettoyage annule cette minuterie, et une nouvelle démarre
+    const minuterie = setTimeout(async () => {
+      let reponse: Awaited<ReturnType<typeof rechercherPartout>>;
+      try {
+        reponse = await rechercherPartout(texte);
+      } catch {
+        reponse = { ok: false, erreur: "Recherche impossible pour le moment." };
+      }
+      // Réponse d'une recherche dépassée (on a tapé autre chose entre-temps) : on l'ignore
+      if (numero !== numeroRecherche.current) return;
+      if (reponse.ok) {
+        setGroupes(reponse.groupes);
+        setErreur("");
+      } else {
+        setErreur(reponse.erreur);
+      }
+      setTexteDesResultats(texte);
+    }, ATTENTE_FRAPPE);
+    return () => clearTimeout(minuterie);
+  }, [recherche]);
+
+  // Recherche en cours : les résultats affichés ne correspondent pas encore au texte tapé
+  const enCours = recherche.trim() !== texteDesResultats;
 
   const afficherListe = ouvert && recherche.trim() !== "";
 
@@ -148,8 +137,17 @@ export default function RechercheGlobale() {
           {/* ----- Liste des résultats ----- */}
           {afficherListe && (
             <div className="animate-step-in absolute inset-x-0 top-[calc(100%+8px)] z-40 max-h-[70vh] overflow-y-auto rounded-2xl border border-(--line) bg-white py-2 shadow-[0_20px_40px_-20px_rgba(23,36,46,0.4)]">
-              {groupes.length === 0 ? (
-                <p className="px-4 py-6 text-center text-sm text-(--slate)">Aucun résultat pour « {recherche.trim()} ».</p>
+              {/* Recherche en cours (les anciens résultats restent affichés en dessous) */}
+              {enCours && <p className="px-4 py-1.5 text-xs text-(--slate)">Recherche…</p>}
+
+              {erreur && !enCours ? (
+                <p role="alert" className="px-4 py-6 text-center text-sm text-(--terracotta)">
+                  {erreur}
+                </p>
+              ) : groupes.length === 0 ? (
+                !enCours && (
+                  <p className="px-4 py-6 text-center text-sm text-(--slate)">Aucun résultat pour « {recherche.trim()} ».</p>
+                )
               ) : (
                 groupes.map((g) => (
                   <div key={g.titre} className="py-1">
@@ -157,11 +155,11 @@ export default function RechercheGlobale() {
                     <p className="flex items-center gap-2 px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider text-(--slate)">
                       <Icon name={g.icon} size={13} />
                       {g.titre}
-                      <span className="font-semibold text-(--slate)/70">({g.resultats.length})</span>
+                      <span className="font-semibold text-(--slate)/70">({g.total})</span>
                     </p>
 
                     <ul>
-                      {g.resultats.slice(0, MAX_PAR_GROUPE).map((r) => (
+                      {g.resultats.map((r) => (
                         <li key={r.id}>
                           <Link href={r.href} onClick={fermer} className="block px-4 py-2 hover:bg-(--sage)/60">
                             <span className="block truncate text-[13px] font-semibold text-(--ink)">{r.titre}</span>
@@ -171,9 +169,10 @@ export default function RechercheGlobale() {
                       ))}
                     </ul>
 
-                    {g.resultats.length > MAX_PAR_GROUPE && (
+                    {/* Le serveur renvoie 5 résultats au plus : on indique combien il en reste */}
+                    {g.total > g.resultats.length && (
                       <p className="px-4 pb-1 text-xs text-(--slate)">
-                        + {g.resultats.length - MAX_PAR_GROUPE} autre(s) : précisez votre recherche.
+                        + {g.total - g.resultats.length} autre(s) : précisez votre recherche.
                       </p>
                     )}
                   </div>

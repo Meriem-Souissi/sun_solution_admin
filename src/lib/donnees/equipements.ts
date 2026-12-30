@@ -3,8 +3,8 @@
 
    Règles de ce fichier :
    - il ne fait QUE lire (les écritures seront dans des Server Actions) ;
-   - il renvoie les données au MÊME format que les mocks (type Produit
-     de src/types), pour que les composants d'affichage ne changent pas ;
+   - il renvoie les données au format du type Produit de src/types,
+     celui qu'attendent les composants d'affichage ;
    - il ne sélectionne que les champs utiles à l'admin.
 ------------------------------------------------------------------ */
 import "server-only"; // ce fichier ne doit jamais partir dans le navigateur
@@ -15,6 +15,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { LienSuggere } from "@/lib/liensSite";
 import { prisma } from "@/lib/prisma";
 import { verifierSession } from "@/lib/session";
+import { alertesStock } from "@/lib/stock";
 import type { Produit, ProduitDevis } from "@/types";
 
 /**
@@ -102,6 +103,21 @@ export async function compterProduits() {
 }
 
 /**
+ * Nombre d'alertes de stock (pastille « Stock » du menu) : modèles en rupture ou au seuil.
+ * Lecture LÉGÈRE (stock et seuil seulement) car le menu est affiché sur chaque page.
+ * Tous les produits, même masqués : le stock est physique, comme sur la page Stock.
+ * cache() : un seul comptage par visite.
+ */
+export const compterAlertesStock = cache(async () => {
+  await verifierSession();
+  await connection();
+  const produits = await prisma.produit.findMany({
+    select: { id: true, nom: true, stock: true, seuilAlerte: true, modeles: { select: { nom: true, stock: true } } },
+  });
+  return alertesStock(produits).length;
+});
+
+/**
  * Produits pour l'éditeur de devis : seulement le nom, les modèles et le stock
  * (suggestions du champ « Désignation » et remarques « En stock / Rupture »).
  * Tous les produits, même masqués sur le site : un produit retiré du site peut encore être vendu.
@@ -131,7 +147,7 @@ export async function listerProduitsPourDevis(): Promise<ProduitDevis[]> {
 }
 
 /* ---------------- Listes du formulaire et des filtres ---------------- */
-// Chaque fonction renvoie un simple tableau de noms, comme les mocks :
+// Chaque fonction renvoie un simple tableau de noms :
 // ["Jonsol", "Huawei", ...]
 
 export async function listerCategories() {

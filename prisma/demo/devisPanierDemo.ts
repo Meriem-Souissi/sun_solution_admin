@@ -1,5 +1,5 @@
 /* ------------------------------------------------------------------
-   Les 6 demandes de devis panier de démo (src/mocks/devisPanier.ts),
+   Les 6 demandes de devis panier de démo (prisma/demo/devisPanier.ts),
    avec les lignes du panier, l'historique des statuts et, pour les devis
    déjà envoyés, le devis avec ses prix.
 
@@ -7,15 +7,15 @@
    - prisma/seed.ts                          (base neuve : tout est recréé)
    - scripts/charger-devis-panier-demo.ts    (base existante : ajoute SEULEMENT ces demandes)
 
-   Les dates des mocks (octobre-novembre 2026) sont gardées telles quelles :
+   Les dates de la démo (octobre-novembre 2026) sont gardées telles quelles :
    la livraison de DP-2026-002 doit correspondre à ses sorties de stock
    (même date, même bon de livraison), déjà présentes sur la page Stock.
 ------------------------------------------------------------------ */
-import type { Prisma } from "../src/generated/prisma/client";
-import { PARAMETRES_DEFAUT } from "../src/lib/parametresDefaut";
-import { devisPanier, PRIX_DEMO } from "../src/mocks/devisPanier";
-import { mouvementsStock } from "../src/mocks/mouvementsStock";
-import type { DevisPanierStatut } from "../src/types";
+import type { Prisma } from "../../src/generated/prisma/client";
+import { PARAMETRES_DEFAUT } from "../../src/lib/parametresDefaut";
+import { devisPanier, PRIX_DEMO } from "./devisPanier";
+import { mouvementsStock } from "./mouvementsStock";
+import type { DevisPanierStatut } from "../../src/types";
 
 const AUTEUR_DEMO = "L'équipe Sun Solution"; // comme pour les études de démo
 const JOUR = 24 * 60 * 60 * 1000;
@@ -66,7 +66,7 @@ export async function creerDevisPanierDemo(tx: Prisma.TransactionClient) {
 
     await tx.demandePanier.create({
       data: {
-        id: d.id, // on garde l'id des mocks : les liens /devis-panier/6 continuent de marcher
+        id: d.id, // on garde l'id de la démo : les liens /devis-panier/6 continuent de marcher
         reference: d.reference,
         nom: d.nom,
         telephone: d.telephone,

@@ -8,7 +8,7 @@
   Ce script, lui, n'ajoute que les études, et SEULEMENT si la table est vide :
   le relancer ne crée jamais de doublons.
 */
-import { creerEtudesDemo } from "../prisma/etudesDemo";
+import { creerEtudesDemo } from "../prisma/demo/etudesDemo";
 import { prisma, terminer } from "./outils-admin";
 
 async function main() {

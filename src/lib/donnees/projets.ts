@@ -3,7 +3,7 @@
 
    Mêmes règles que equipements.ts :
    - lecture seulement (les écritures seront dans des Server Actions) ;
-   - même format que les mocks (type Projet de src/types) ;
+   - format des types de src/types (type Projet de src/types) ;
    - seulement les champs utiles à l'admin.
 ------------------------------------------------------------------ */
 import "server-only"; // ce fichier ne doit jamais partir dans le navigateur

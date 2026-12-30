@@ -3,7 +3,7 @@
 
    Mêmes règles que messages.ts :
    - lecture seulement (les écritures sont dans src/actions/etudes.ts) ;
-   - même format que les mocks (types Etude et EtudeResume de src/types) ;
+   - format des types de src/types (types Etude et EtudeResume de src/types) ;
    - seulement les champs utiles à l'admin (l'empreinte IP reste sur le serveur).
 ------------------------------------------------------------------ */
 import "server-only"; // ce fichier ne doit jamais partir dans le navigateur

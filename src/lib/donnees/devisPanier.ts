@@ -3,7 +3,7 @@
 
    Mêmes règles que etudes.ts :
    - lecture seulement (les écritures viendront dans src/actions/devisPanier.ts) ;
-   - même format que les mocks (types DevisPanier et DevisPanierDetail de src/types) ;
+   - format des types de src/types (types DevisPanier et DevisPanierDetail de src/types) ;
    - seulement les champs utiles à l'admin (l'empreinte IP reste sur le serveur).
 ------------------------------------------------------------------ */
 import "server-only"; // ce fichier ne doit jamais partir dans le navigateur

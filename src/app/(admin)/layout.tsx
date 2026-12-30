@@ -1,36 +1,27 @@
 import type { ReactNode } from "react";
 import AdminShell from "@/components/layout/AdminShell";
-import { compterDemandesNouvelles } from "@/lib/donnees/devisPanier";
-import { compterEtudesNouvelles } from "@/lib/donnees/etudes";
-import { compterMessagesNonLus } from "@/lib/donnees/messages";
+import { lireDonneesMenu } from "@/lib/donnees/aTraiter";
 import { verifierSession } from "@/lib/session";
-import { navCounters } from "@/mocks/admin";
 
 /*
   Layout de toutes les pages de l'admin.
   Il lit l'admin connecté pour AFFICHER son nom et son e-mail dans la barre du haut,
-  et les nombres des pastilles du menu latéral.
+  les nombres des pastilles du menu latéral et la cloche « À traiter ».
   ⚠️ Ce n'est pas lui qui protège les pages : un layout n'est pas réaffiché quand on
   change de page. La protection est faite au plus près des données
   (src/lib/donnees/*, Server Actions, et pages encore sur les données de démo).
-  Pour la même raison, les pastilles se mettent à jour après une modification
-  (revalidatePath) ou en actualisant la page, pas à chaque changement de page.
+  Pour la même raison, les pastilles et la cloche se mettent à jour après une modification
+  (revalidatePath), au rechargement, et toutes les 2 minutes (actualisation automatique, AdminShell).
 */
 export default async function AdminLayout({ children }: { children: ReactNode }) {
   const { nom, email } = await verifierSession();
 
-  // Pastilles du menu : « Études », « Devis (panier) » et « Messages » viennent de la base
-  // (lus en même temps), les autres sont encore des données de démo
-  const [etudes, devisPanier, messages] = await Promise.all([
-    compterEtudesNouvelles(),
-    compterDemandesNouvelles(),
-    compterMessagesNonLus(),
-  ]);
-  const compteurs = { ...navCounters, etudes, devisPanier, messages };
+  // Pastilles du menu + cloche « À traiter » (même lecture que l'actualisation automatique)
+  const donneesMenu = await lireDonneesMenu();
 
-  // On ne transmet au navigateur QUE le nom et l'e-mail (et les nombres des pastilles)
+  // On ne transmet au navigateur QUE le nom et l'e-mail (et les données du menu)
   return (
-    <AdminShell admin={{ nom, email }} compteurs={compteurs}>
+    <AdminShell admin={{ nom, email }} donneesMenu={donneesMenu}>
       {children}
     </AdminShell>
   );

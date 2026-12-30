@@ -24,10 +24,38 @@ export function etatStock(quantite: number, seuil: number): EtatStock {
   return "ok";
 }
 
+/** Ce qu'il faut savoir d'un produit pour son stock (un Produit complet convient aussi). */
+export type ProduitStock = Pick<Produit, "id" | "nom" | "stock" | "seuilAlerte"> & {
+  modeles: { nom: string; stock: number }[];
+};
+
 /** Les « lignes de stock » d'un produit : un par modèle, ou le produit lui-même s'il n'a pas de modèle. */
-export function lignesStock(produit: Produit): { nom: string; stock: number }[] {
+export function lignesStock(produit: Pick<ProduitStock, "nom" | "stock" | "modeles">): { nom: string; stock: number }[] {
   if (produit.modeles.length === 0) return [{ nom: produit.nom, stock: produit.stock }];
   return produit.modeles.map((m) => ({ nom: m.nom, stock: m.stock }));
+}
+
+/** Une alerte : un modèle (ou un produit sans modèle) en rupture ou au seuil d'alerte. */
+export type AlerteStock = { produitId: string; nom: string; stock: number; seuil: number; etat: EtatStock };
+
+/**
+ * Toutes les alertes de stock, les ruptures (0) en premier.
+ * Règle UNIQUE du tableau de bord et de la pastille « Stock » du menu
+ * (la page Stock compte avec les mêmes fonctions lignesStock et etatStock).
+ */
+export function alertesStock(produits: ProduitStock[]): AlerteStock[] {
+  return produits
+    .flatMap((p) =>
+      lignesStock(p).map((l) => ({
+        produitId: p.id,
+        nom: l.nom,
+        stock: l.stock,
+        seuil: p.seuilAlerte,
+        etat: etatStock(l.stock, p.seuilAlerte),
+      })),
+    )
+    .filter((a) => a.etat !== "ok")
+    .sort((a, b) => a.stock - b.stock);
 }
 
 /** Stock total d'un produit (somme de ses modèles). */

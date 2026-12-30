@@ -233,14 +233,14 @@ export interface AdminUser {
   email: string;
 }
 
-export interface AdminNotification {
-  id: string;
+/** Une ligne de la cloche « À traiter » : une demande qui attend une action. */
+export interface ElementATraiter {
+  id: string; // unique dans la liste (ex. « etude-16 »)
   type: "etude" | "message" | "devis";
   titre: string;
   description: string;
-  date: string; // ISO
-  lue: boolean;
-  href: string;
+  date: string; // date de réception (ISO)
+  href: string; // fiche à ouvrir
 }
 
 /** Compteurs affichés en badge dans le menu latéral. */
@@ -249,6 +249,29 @@ export interface NavCounters {
   messages: number;
   devisPanier: number;
   stock: number; // modèles en rupture ou en stock faible
+}
+
+/** Une ligne de résultat de la recherche globale (barre du haut). */
+export interface ResultatRecherche {
+  id: string;
+  href: string; // fiche à ouvrir
+  titre: string;
+  detail: string;
+}
+
+/** Une rubrique de la recherche globale : le nombre total trouvé et les 5 premiers résultats. */
+export interface GroupeRecherche {
+  titre: string;
+  icon: "clipboard" | "cart" | "mail" | "panel" | "briefcase"; // icône de la rubrique
+  total: number;
+  resultats: ResultatRecherche[];
+}
+
+/** Tout ce que le menu et la barre du haut affichent : pastilles, cloche, et l'heure de la lecture. */
+export interface DonneesMenu {
+  compteurs: NavCounters;
+  aTraiter: ElementATraiter[]; // les 10 plus récents
+  maintenant: string; // heure du serveur au moment de la lecture (ISO) : « il y a 2 h »
 }
 
 /* ---------------- Stock ---------------- */

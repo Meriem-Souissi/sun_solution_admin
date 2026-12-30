@@ -1,19 +1,19 @@
 /* ------------------------------------------------------------------
-   Les 16 demandes d'étude de démo (src/mocks/etudes.ts), avec leur historique,
+   Les 16 demandes d'étude de démo (prisma/demo/etudes.ts), avec leur historique,
    leurs notes, leurs documents (noms seulement) et leurs devis.
 
    Utilisé par :
    - prisma/seed.ts                     (base neuve : tout est recréé)
    - scripts/charger-etudes-demo.ts     (base existante : ajoute SEULEMENT les études)
 ------------------------------------------------------------------ */
-import type { Prisma } from "../src/generated/prisma/client";
-import { PARAMETRES_DEFAUT } from "../src/lib/parametresDefaut";
-import { etudes } from "../src/mocks/etudes";
-import { MAINTENANT } from "../src/mocks/maintenant";
+import type { Prisma } from "../../src/generated/prisma/client";
+import { PARAMETRES_DEFAUT } from "../../src/lib/parametresDefaut";
+import { etudes } from "./etudes";
+import { MAINTENANT } from "./maintenant";
 
 /**
  * Crée les études de démo dans la transaction reçue.
- * Les mocks sont datés autour du 29/11/2026 (MAINTENANT) : toutes les dates sont décalées
+ * Les études de démo sont datées autour du 29/11/2026 (MAINTENANT) : toutes les dates sont décalées
  * d'autant pour que « 29/11/2026 » devienne « maintenant ». Les écarts sont gardés
  * (« reçue il y a 3 jours », visite prévue dans 3 jours…).
  * Renvoie le nombre d'études créées.
@@ -25,7 +25,7 @@ export async function creerEtudesDemo(tx: Prisma.TransactionClient) {
   for (const e of etudes) {
     await tx.etude.create({
       data: {
-        id: e.id, // on garde l'id des mocks (comme pour les messages)
+        id: e.id, // on garde l'id de la démo (comme pour les messages)
         reference: e.reference,
         nom: e.nom,
         telephone: e.telephone,

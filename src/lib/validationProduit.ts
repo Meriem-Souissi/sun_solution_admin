@@ -8,6 +8,7 @@
    Ce fichier ne touche pas à la base : il peut donc aller dans le navigateur.
 ------------------------------------------------------------------ */
 import type { Calculateur, VisibiliteStatut } from "@/types";
+import { CALCULATEURS } from "@/lib/produits";
 
 /** Données envoyées par le formulaire au serveur (pas de stock : il ne se modifie que par la page Stock). */
 export type DonneesProduit = {
@@ -26,8 +27,8 @@ export type DonneesProduit = {
   modeles: { id?: string; nom: string; puissance: number }[];
 };
 
-// Valeurs autorisées (les mêmes que dans prisma/schema.prisma)
-const CALCULATEURS: Calculateur[] = ["module", "onduleur", "batterie", "variateur"];
+// Valeurs autorisées (les mêmes que dans prisma/schema.prisma).
+// CALCULATEURS vient de lib/produits.ts : la même liste que le formulaire.
 const VISIBILITES: VisibiliteStatut[] = ["en_ligne", "masque"];
 
 /** Vrai si la valeur est un texte non vide (les espaces seuls ne comptent pas). */

@@ -1,5 +1,5 @@
 /*
-  Seed : remplit la base de DÉVELOPPEMENT avec les données de démo (src/mocks/).
+  Seed : remplit la base de DÉVELOPPEMENT avec les données de démo (prisma/demo/).
 
   Lancement :  npx prisma db seed
 
@@ -14,14 +14,14 @@ import "dotenv/config"; // charge DATABASE_URL depuis le fichier .env
 
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
-import { CATEGORIES, MARQUES, UNITES, produits } from "../src/mocks/equipements";
-import { mouvementsStock } from "../src/mocks/mouvementsStock";
-import { nouveautes } from "../src/mocks/nouveautes";
-import { messages } from "../src/mocks/messages";
-import { CATEGORIES_PROJET, projets } from "../src/mocks/projets";
+import { CATEGORIES, MARQUES, UNITES, produits } from "./demo/equipements";
+import { mouvementsStock } from "./demo/mouvementsStock";
+import { nouveautes } from "./demo/nouveautes";
+import { messages } from "./demo/messages";
+import { CATEGORIES_PROJET, projets } from "./demo/projets";
 import { PARAMETRES_DEFAUT } from "../src/lib/parametresDefaut";
-import { creerDevisPanierDemo } from "./devisPanierDemo";
-import { creerEtudesDemo } from "./etudesDemo";
+import { creerDevisPanierDemo } from "./demo/devisPanierDemo";
+import { creerEtudesDemo } from "./demo/etudesDemo";
 
 const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
@@ -79,7 +79,7 @@ async function main() {
       for (const p of produits) {
         await tx.produit.create({
           data: {
-            id: p.id, // on garde l'id des mocks (ex. « jonsol-550 ») : mêmes adresses de pages qu'avant
+            id: p.id, // on garde l'id de la démo (ex. « jonsol-550 ») : mêmes adresses de pages qu'avant
             nom: p.nom,
             description: p.description,
             caracteristiques: p.caracteristiques,
@@ -108,7 +108,7 @@ async function main() {
       }
 
       // 4. Les mouvements de stock.
-      //    Les mocks donnent le NOM du modèle : on cherche son id.
+      //    La démo donne le NOM du modèle : on cherche son id.
       for (const mvt of mouvementsStock) {
         const produit = produits.find((p) => p.id === mvt.produitId);
         if (!produit) {
@@ -150,14 +150,14 @@ async function main() {
       }
 
       // Les projets s'affichent du plus récent au plus ancien.
-      // Pour garder l'ordre des mocks, le 1er projet reçoit la date la plus récente,
+      // Pour garder l'ordre de la démo, le 1er projet reçoit la date la plus récente,
       // puis chaque projet suivant a 1 jour de moins.
       const maintenant = Date.now();
       const UN_JOUR = 24 * 60 * 60 * 1000;
       for (const [index, p] of projets.entries()) {
         await tx.projet.create({
           data: {
-            id: p.id, // on garde l'id des mocks (mêmes adresses de pages qu'avant)
+            id: p.id, // on garde l'id de la démo (mêmes adresses de pages qu'avant)
             titre: p.titre,
             description: p.description,
             gouvernorat: p.gouvernorat,
@@ -174,7 +174,7 @@ async function main() {
       for (const n of nouveautes) {
         await tx.nouveaute.create({
           data: {
-            id: n.id, // on garde l'id des mocks (mêmes adresses de pages qu'avant)
+            id: n.id, // on garde l'id de la démo (mêmes adresses de pages qu'avant)
             badge: n.badge,
             titre: n.titre,
             description: n.description,
@@ -189,7 +189,7 @@ async function main() {
       }
 
       // 7. Les messages du formulaire de contact, avec leurs réponses.
-      //    Les mocks sont datés autour du 29/11/2026. On décale toutes les dates
+      //    Les messages de démo sont datés autour du 29/11/2026. On décale toutes les dates
       //    pour que le plus récent ait été reçu il y a 1 h : les écarts entre messages
       //    sont gardés (ex. « reçu il y a 3 jours », délais de réponse 24 h / 48 h).
       const plusRecent = Math.max(...messages.map((m) => new Date(m.dateCreation).getTime()));
@@ -199,7 +199,7 @@ async function main() {
       for (const m of messages) {
         await tx.message.create({
           data: {
-            id: m.id, // on garde l'id des mocks
+            id: m.id, // on garde l'id de la démo
             nom: m.nom,
             telephone: m.telephone,
             email: m.email,
@@ -260,7 +260,7 @@ async function main() {
 function trouverId(correspondance: Map<string, string>, nom: string, type: string) {
   const id = correspondance.get(nom);
   if (!id) {
-    throw new Error(`${type} « ${nom} » absente de la liste des mocks.`);
+    throw new Error(`${type} « ${nom} » absente des données de démo (prisma/demo).`);
   }
   return id;
 }

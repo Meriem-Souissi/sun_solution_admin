@@ -107,9 +107,9 @@ export async function enregistrerReception(donnees: DonneesReception): Promise<R
       return { ok: false, erreur: resultat };
     }
 
-    // 4. Les pages Stock et Équipements (colonne stock) seront relues dans la base
-    revalidatePath("/stock");
-    revalidatePath("/equipements");
+    // 4. Toutes les pages qui montrent le stock seront relues dans la base
+    // (tableau de bord et pastille « Stock » du menu compris) : « layout » = toutes les pages de l'admin
+    revalidatePath("/", "layout");
 
     // 5. On renvoie le mouvement créé (au format de l'interface)
     return { ok: true, mouvement: versMouvement(resultat) };
@@ -211,9 +211,9 @@ export async function enregistrerCorrection(donnees: DonneesCorrection): Promise
       return { ok: false, erreur: resultat };
     }
 
-    // 4. Les pages Stock et Équipements seront relues dans la base
-    revalidatePath("/stock");
-    revalidatePath("/equipements");
+    // 4. Toutes les pages qui montrent le stock seront relues dans la base
+    // (tableau de bord et pastille « Stock » du menu compris) : « layout » = toutes les pages de l'admin
+    revalidatePath("/", "layout");
 
     // 5. On renvoie le mouvement créé
     return { ok: true, mouvement: versMouvement(resultat) };

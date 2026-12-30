@@ -3,7 +3,7 @@
 
    Mêmes règles que projets.ts :
    - lecture seulement (les écritures sont dans src/actions/messages.ts) ;
-   - même format que les mocks (types Message et MessageResume de src/types) ;
+   - format des types de src/types (types Message et MessageResume de src/types) ;
    - seulement les champs utiles à l'admin (l'empreinte IP reste sur le serveur).
 ------------------------------------------------------------------ */
 import "server-only"; // ce fichier ne doit jamais partir dans le navigateur

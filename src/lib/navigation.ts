@@ -6,7 +6,7 @@ type NavItem = {
   href: string; // adresse de la page
   label: string; // texte affiché
   icon: IconName; // icône (voir components/ui/Icon.tsx)
-  counter?: keyof NavCounters; // compteur affiché en badge (voir mocks/admin.ts)
+  counter?: keyof NavCounters; // compteur affiché en badge (lu dans la base par (admin)/layout.tsx)
 };
 
 /* Liste des entrées du menu latéral, rangées par groupe.
