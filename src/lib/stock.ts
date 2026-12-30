@@ -89,3 +89,86 @@ export function infoStockDesignation(produits: ProduitDevis[], designation: stri
   }
   return null;
 }
+
+/* ------------------------------------------------------------------
+   Livraison d'une commande panier : lignes du devis → sorties de stock.
+   La MÊME fonction sert à la fenêtre (affichage) et au serveur (enregistrement) :
+   les deux appliquent donc exactement la même règle.
+------------------------------------------------------------------ */
+
+/** N° du bon de livraison : 50 caractères au plus. */
+export const BON_LIVRAISON_MAX = 50;
+
+/** Ce qu'il faut savoir du catalogue pour une livraison (ProduitDevis convient). */
+type ProduitLivraison = {
+  id: string;
+  nom: string;
+  stock: number; // stock du produit (utilisé seulement s'il n'a pas de modèle)
+  modeles: { id: string; nom: string; stock: number }[];
+};
+
+/** Une sortie de stock : un modèle (ou un produit sans modèle) et la quantité TOTALE à sortir. */
+export type SortieLivraison = {
+  produitId: string;
+  modeleId: string | null; // null : produit sans modèle
+  libelle: string; // nom du catalogue (modèle ou produit)
+  quantite: number;
+  stock: number; // stock actuel (avant la livraison)
+};
+
+export type PreparationLivraison = {
+  sorties: SortieLivraison[];
+  aPreciser: { designation: string; raison: string }[]; // lignes qui bloquent la livraison
+  horsCatalogue: string[]; // prestations (installation, transport…) : pas de sortie de stock
+};
+
+/**
+ * Prépare la livraison à partir des lignes du devis.
+ * Pour chaque ligne, on cherche son nom exact (sans tenir compte des majuscules) :
+ * - un seul modèle, ou un seul produit sans modèle → sortie de stock ;
+ * - plusieurs articles du même nom (dans des produits différents) → à préciser ;
+ * - seulement le nom d'un produit qui a des modèles → à préciser (quel modèle ?) ;
+ * - rien → hors catalogue (prestation).
+ * Le même article sur plusieurs lignes : les quantités sont additionnées (une seule sortie).
+ */
+export function preparerLivraison(
+  produits: ProduitLivraison[],
+  lignes: { designation: string; quantite: number }[],
+): PreparationLivraison {
+  const sorties: SortieLivraison[] = [];
+  const aPreciser: PreparationLivraison["aPreciser"] = [];
+  const horsCatalogue: string[] = [];
+
+  for (const ligne of lignes) {
+    const nom = ligne.designation.trim().toLowerCase();
+
+    // Tous les articles du stock qui portent ce nom
+    const trouves: Omit<SortieLivraison, "quantite">[] = [];
+    let produitAvecModeles = false;
+    for (const p of produits) {
+      for (const m of p.modeles) {
+        if (m.nom.toLowerCase() === nom) trouves.push({ produitId: p.id, modeleId: m.id, libelle: m.nom, stock: m.stock });
+      }
+      if (p.nom.toLowerCase() === nom) {
+        if (p.modeles.length === 0) trouves.push({ produitId: p.id, modeleId: null, libelle: p.nom, stock: p.stock });
+        else produitAvecModeles = true;
+      }
+    }
+
+    if (trouves.length > 1) {
+      aPreciser.push({ designation: ligne.designation, raison: "ce nom existe dans plusieurs produits du catalogue" });
+    } else if (trouves.length === 1) {
+      const article = trouves[0];
+      // Même article déjà vu sur une autre ligne : on additionne
+      const deja = sorties.find((s) => s.produitId === article.produitId && s.modeleId === article.modeleId);
+      if (deja) deja.quantite += ligne.quantite;
+      else sorties.push({ ...article, quantite: ligne.quantite });
+    } else if (produitAvecModeles) {
+      aPreciser.push({ designation: ligne.designation, raison: "ce produit a plusieurs modèles : lequel livrer ?" });
+    } else {
+      horsCatalogue.push(ligne.designation);
+    }
+  }
+
+  return { sorties, aPreciser, horsCatalogue };
+}

@@ -164,9 +164,12 @@ export type ReferenceDevisPanier = Pick<DevisPanier, "id" | "reference">;
 export type Calculateur = "module" | "onduleur" | "batterie" | "variateur";
 
 /** Produit du catalogue (page /equipements du site). Pas de prix : les prix sont sur le devis. */
-/** Ce que l'éditeur de devis doit savoir d'un produit : suggestions et remarques de stock. */
-export type ProduitDevis = Pick<Produit, "nom" | "unitePuissance" | "stock" | "seuilAlerte"> & {
-  modeles: { nom: string; puissance: number; stock: number }[];
+/**
+ * Ce que l'éditeur de devis doit savoir d'un produit : suggestions et remarques de stock.
+ * Les identifiants servent à la livraison d'une commande panier (quelle ligne de stock diminuer).
+ */
+export type ProduitDevis = Pick<Produit, "id" | "nom" | "unitePuissance" | "stock" | "seuilAlerte"> & {
+  modeles: { id: string; nom: string; puissance: number; stock: number }[];
 };
 
 export type Produit = {

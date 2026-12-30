@@ -23,8 +23,7 @@ import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { DEVIS_PANIER_STATUTS } from "@/lib/statuts";
-import { produits as produitsDemo } from "@/mocks/equipements"; // fenêtre de livraison, en démo jusqu'à l'étape P3
-import type { DevisPanierDetail as Demande, DevisPanierStatut, MouvementStock, ProduitDevis, ReglagesDevis } from "@/types";
+import type { DevisPanierDetail as Demande, DevisPanierStatut, ProduitDevis, ReglagesDevis } from "@/types";
 import LivraisonStock from "./LivraisonStock";
 
 /*
@@ -35,8 +34,7 @@ import LivraisonStock from "./LivraisonStock";
     (+ « Revenir à l'étape précédente » en cas d'erreur, jamais depuis « Livrée »).
   - Carte « Historique » : chaque changement de statut, avec son auteur.
   - Carte « Livraison » : les vraies sorties de stock de la commande (référence DP-…).
-  Statut, annulation, suppression et devis sont enregistrés dans la base (src/actions/devisPanier.ts).
-  ⚠️ La fenêtre « Marquer comme livrée » reste une démo jusqu'à l'étape P3.
+  Statut, annulation, suppression, devis et livraison sont enregistrés dans la base (src/actions/devisPanier.ts).
 */
 
 // Pour chaque statut : l'étape suivante et le texte du bouton
@@ -67,14 +65,11 @@ export default function DevisPanierDetail({
   const toast = useToast();
   const router = useRouter();
 
-  // Livraison de DÉMO (étape P3 à venir) : elle ne change que la page, jusqu'au rechargement
-  const [livraisonDemo, setLivraisonDemo] = useState<{ sorties: MouvementStock[]; bon: string } | null>(null);
-
   // Données affichées : celles de la base (props). Après une action, revalidatePath()
   // fait relire la fiche par le serveur, et ces valeurs se mettent à jour toutes seules.
-  const statut: DevisPanierStatut = livraisonDemo ? "livree" : demande.statut;
-  const sorties = livraisonDemo ? livraisonDemo.sorties : demande.sorties;
-  const bonLivraison = livraisonDemo ? livraisonDemo.bon : (demande.bonLivraison ?? "");
+  const statut = demande.statut;
+  const sorties = demande.sorties; // sorties de stock de la commande (après la livraison)
+  const bonLivraison = demande.bonLivraison ?? "";
   const devisEnregistre = demande.devisEnregistre; // absent si le devis n'a jamais été enregistré
 
   // Une action est en cours : les boutons sont grisés (pas de double clic)
@@ -151,14 +146,6 @@ export default function DevisPanierDetail({
     // Retour à la liste ; replace : « Précédent » ne ramène pas sur une fiche supprimée
     demarrerChargement();
     router.replace("/devis-panier");
-  }
-
-  // Livraison confirmée dans la fenêtre (DÉMO jusqu'à P3) : rien n'est enregistré dans la base
-  function confirmerLivraison(nouvellesSorties: MouvementStock[], bon: string) {
-    setLivraisonDemo({ sorties: nouvellesSorties, bon });
-    setLivraisonOuverte(false);
-    const n = nouvellesSorties.length;
-    toast(`Commande livrée : ${n} sortie${n > 1 ? "s" : ""} de stock enregistrée${n > 1 ? "s" : ""} (démo)`);
   }
 
   // Devis enregistré : ses lignes. Sinon, les produits du panier, avec les prix à compléter.
@@ -390,9 +377,8 @@ export default function DevisPanierDetail({
       {livraisonOuverte && (
         <LivraisonStock
           demande={demande}
-          produits={produitsDemo}
+          produits={produits}
           onClose={() => setLivraisonOuverte(false)}
-          onConfirmer={confirmerLivraison}
         />
       )}
 

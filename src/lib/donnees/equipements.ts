@@ -112,14 +112,16 @@ export async function listerProduitsPourDevis(): Promise<ProduitDevis[]> {
   const lignes = await prisma.produit.findMany({
     orderBy: { ordre: "asc" },
     select: {
+      id: true,
       nom: true,
       stock: true,
       seuilAlerte: true,
       unite: { select: { nom: true } },
-      modeles: { orderBy: { ordre: "asc" }, select: { nom: true, puissance: true, stock: true } },
+      modeles: { orderBy: { ordre: "asc" }, select: { id: true, nom: true, puissance: true, stock: true } },
     },
   });
   return lignes.map((p) => ({
+    id: p.id,
     nom: p.nom,
     stock: p.stock,
     seuilAlerte: p.seuilAlerte,

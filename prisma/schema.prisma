@@ -102,7 +102,7 @@ model Produit {
   ficheTechniquePublicId String? // identifiant Cloudinary du PDF
   badge                  String? // ex. « Top Vente » (facultatif)
   calculateur            Calculateur? // facultatif
-  stock                  Int          @default(0) // utilisé SEULEMENT si le produit n'a aucun modèle
+  stock                  Int          @default(0) // utilisé SEULEMENT si le produit n'a aucun modèle ; jamais négatif (règle CHECK, migration stock_positif)
   seuilAlerte            Int          @default(10) // « stock faible » à partir de ce nombre de pièces
   visibilite             Visibilite   @default(en_ligne)
   ordre                  Int // position sur la page /equipements (1 = en premier)
@@ -137,7 +137,7 @@ model Modele {
   id        String @id @default(cuid())
   nom       String
   puissance Float // nombre à virgule (ex. 4.6 kW)
-  stock     Int    @default(0) // nombre de pièces en stock
+  stock     Int    @default(0) // nombre de pièces en stock ; jamais négatif (règle CHECK, migration stock_positif)
   ordre     Int    @default(0) // position dans la liste des modèles du produit
 
   // Lien vers le produit : « ce modèle appartient au produit n° produitId »

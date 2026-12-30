@@ -10,7 +10,7 @@
    4. revalidatePath() → Next réaffiche les pages avec les données à jour
    5. renvoyer { ok: true } ou { ok: false, erreur: "..." } au composant
 
-   Parcours : Nouvelle → Devis envoyé → Confirmée → Livrée (la livraison : étape P3).
+   Parcours : Nouvelle → Devis envoyé → Confirmée → Livrée (livrerCommande : sorties de stock).
    Annulée : possible tant que la commande n'est pas livrée.
 
    Protection contre deux admins en même temps : chaque action qui dépend du statut
@@ -26,6 +26,7 @@ import { DEVIS_MODIFIE_ENTRE_TEMPS, ecrireDevis, lireVersionVue } from "@/lib/de
 import { prisma } from "@/lib/prisma";
 import { adminDeLAction, SESSION_EXPIREE } from "@/lib/session";
 import { DEVIS_PANIER_STATUTS } from "@/lib/statuts";
+import { BON_LIVRAISON_MAX, preparerLivraison } from "@/lib/stock";
 import { type LigneDevisEnvoyee, verifierDevis } from "@/lib/validationDevis";
 import type { DevisPanierStatut } from "@/types";
 
@@ -159,7 +160,7 @@ export async function avancerStatutPanier(
 
   if (!estId(id) || !estStatut(statutAffiche)) return DONNEES_INVALIDES;
   const nouveau = SUIVANTE[statutAffiche];
-  if (!nouveau) return DONNEES_INVALIDES; // pas d'étape suivante ici (livraison : étape P3)
+  if (!nouveau) return DONNEES_INVALIDES; // pas d'étape suivante ici (livraison : livrerCommande)
   const dateVue = lireVersionVue(versionDevisVue);
   if (dateVue === undefined) return DONNEES_INVALIDES;
   if (dateVue === null) return { ok: false, erreur: "Enregistrez d'abord le devis." };
@@ -274,6 +275,118 @@ export async function supprimerDemandePanier(id: string): Promise<ResultatAction
     return { ok: false, erreur: "Suppression impossible. Réessayez dans un instant." };
   }
 
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/* ==================================================================
+   Livraison
+   ================================================================== */
+
+/** Erreur lancée DANS la transaction pour tout annuler (stock déjà retiré compris). */
+class LivraisonRefusee extends Error {}
+
+/**
+ * Livrer une commande confirmée : les produits du DEVIS sortent du stock.
+ * Tout ou rien : si un seul modèle n'a pas assez de pièces, rien n'est retiré.
+ * versionDevisVue = date du devis affiché dans la fenêtre (on ne livre jamais un devis qu'on n'a pas vu).
+ */
+export async function livrerCommande(id: string, versionDevisVue: string, bonLivraison: string): Promise<ResultatAction> {
+  // 1. Seul l'admin connecté peut livrer
+  const admin = await adminDeLAction();
+  if (!admin) return SESSION_EXPIREE;
+
+  // 2. Vérifier les données reçues
+  if (!estId(id) || typeof bonLivraison !== "string") return DONNEES_INVALIDES;
+  const dateVue = lireVersionVue(versionDevisVue);
+  if (!dateVue) return DONNEES_INVALIDES; // null (pas de devis) ou valeur invalide
+  const bon = bonLivraison.trim();
+  if (!bon) return { ok: false, erreur: "Saisissez le n° du bon de livraison." };
+  if (bon.length > BON_LIVRAISON_MAX) {
+    return { ok: false, erreur: `Le n° du bon de livraison fait au plus ${BON_LIVRAISON_MAX} caractères.` };
+  }
+
+  // 3. Une seule transaction : stock, mouvements, statut et historique, ou rien du tout
+  try {
+    await prisma.$transaction(
+      async (tx) => {
+        // a. Verrou : personne ne peut changer cette demande (statut, devis) pendant la livraison
+        const statut = await verrouillerDemande(tx, id);
+        if (statut === null) throw new LivraisonRefusee(DEMANDE_INTROUVABLE);
+        if (statut !== "confirmee") {
+          throw new LivraisonRefusee("Seule une commande confirmée peut être livrée. Actualisez la page.");
+        }
+        const demande = await tx.demandePanier.findUniqueOrThrow({ where: { id }, select: { reference: true, nom: true } });
+
+        // b. Le devis : celui affiché dans la fenêtre
+        const devis = await tx.devis.findUnique({
+          where: { demandePanierId: id },
+          select: { dateModification: true, lignes: { orderBy: { position: "asc" }, select: { designation: true, quantite: true } } },
+        });
+        if (!devis || devis.dateModification.getTime() !== dateVue.getTime()) {
+          throw new LivraisonRefusee("Le devis a été modifié entre-temps. Actualisez la page.");
+        }
+
+        // c. Lignes du devis → sorties de stock (même règle que la fenêtre, avec le stock de la base)
+        const catalogue = await tx.produit.findMany({
+          select: { id: true, nom: true, stock: true, modeles: { select: { id: true, nom: true, stock: true } } },
+        });
+        const { sorties, aPreciser } = preparerLivraison(catalogue, devis.lignes);
+        if (aPreciser.length > 0) {
+          throw new LivraisonRefusee(`Modèle à préciser pour « ${aPreciser[0].designation} » : ${aPreciser[0].raison}`);
+        }
+        if (sorties.length === 0) {
+          throw new LivraisonRefusee("Aucune ligne du devis ne correspond à un produit du catalogue : rien à sortir du stock.");
+        }
+
+        // d. Retrait du stock. La condition « stock >= quantité » et la soustraction sont faites
+        //    EN UNE FOIS par PostgreSQL : deux livraisons en même temps ne peuvent pas rendre le stock négatif.
+        for (const s of sorties) {
+          const assez = { stock: { gte: s.quantite } };
+          const retrait = { stock: { decrement: s.quantite } };
+          const maj = s.modeleId
+            ? await tx.modele.updateMany({ where: { id: s.modeleId, ...assez }, data: retrait })
+            : await tx.produit.updateMany({ where: { id: s.produitId, modeles: { none: {} }, ...assez }, data: retrait });
+          if (maj.count === 0) {
+            // Pas assez de pièces (ou article supprimé) : on lit le stock réel pour le message, puis on annule TOUT
+            const reste = s.modeleId
+              ? await tx.modele.findUnique({ where: { id: s.modeleId }, select: { stock: true } })
+              : await tx.produit.findUnique({ where: { id: s.produitId }, select: { stock: true } });
+            throw new LivraisonRefusee(
+              reste
+                ? `Stock insuffisant pour « ${s.libelle} » : il reste ${reste.stock} pièce${reste.stock > 1 ? "s" : ""} pour ${s.quantite} à livrer. Rien n'a été retiré du stock.`
+                : `« ${s.libelle} » n'existe plus dans le catalogue. Actualisez la page.`,
+            );
+          }
+        }
+
+        // e. Une sortie par article dans l'historique du stock (lien « DP-… » sur la page Stock)
+        await tx.mouvementStock.createMany({
+          data: sorties.map((s) => ({
+            type: "sortie" as const,
+            quantite: -s.quantite, // négative : des pièces sortent
+            libelle: s.libelle, // nom AU MOMENT de la livraison
+            reference: demande.reference,
+            motif: demande.nom, // le client
+            bonLivraison: bon,
+            produitId: s.produitId,
+            modeleId: s.modeleId,
+          })),
+        });
+
+        // f. La demande : « Livrée », son bon de livraison et la ligne d'historique
+        await tx.demandePanier.update({ where: { id }, data: { statut: "livree", bonLivraison: bon } });
+        await tx.historiquePanier.create({ data: { demandeId: id, statut: "livree", auteur: admin.nom } });
+      },
+      { timeout: 15000 }, // plusieurs modèles à mettre à jour : on laisse un peu plus que les 5 s par défaut
+    );
+  } catch (e) {
+    if (e instanceof LivraisonRefusee) return { ok: false, erreur: e.message };
+    console.error("livrerCommande :", e);
+    return { ok: false, erreur: "Livraison impossible. Réessayez dans un instant." };
+  }
+
+  // 4. Fiche, liste, page Stock, Équipements, menu et tableau de bord relus dans la base
   revalidatePath("/", "layout");
   return { ok: true };
 }
