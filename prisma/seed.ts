@@ -20,6 +20,7 @@ import { nouveautes } from "../src/mocks/nouveautes";
 import { messages } from "../src/mocks/messages";
 import { CATEGORIES_PROJET, projets } from "../src/mocks/projets";
 import { PARAMETRES_DEFAUT } from "../src/lib/parametresDefaut";
+import { creerEtudesDemo } from "./etudesDemo";
 
 const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
@@ -37,6 +38,9 @@ async function main() {
     async (tx) => {
       // 1. On vide les tables, dans l'ordre INVERSE des liens
       //    (un mouvement dépend d'un produit, un produit dépend de sa marque…)
+      // Une étude emporte avec elle son historique, ses notes, ses documents et son devis (Cascade)
+      await tx.etude.deleteMany();
+      await tx.compteurReference.deleteMany(); // numéros ET-… : repartent des données de démo
       await tx.reponseMessage.deleteMany(); // une réponse dépend de son message
       await tx.message.deleteMany();
       await tx.nouveaute.deleteMany(); // aucun lien avec les autres tables
@@ -212,12 +216,16 @@ async function main() {
           },
         });
       }
+
+      // 8. Les demandes d'étude (historique, notes, documents, devis) et le compteur « ET-2026 »
+      //    (même fonction que scripts/charger-etudes-demo.ts)
+      await creerEtudesDemo(tx);
     },
     { timeout: 30_000 }, // 30 s maximum pour toute la transaction
   );
 
   // Petit résumé dans le terminal
-  // 8. Les paramètres : créés SEULEMENT s'ils n'existent pas encore.
+  // 9. Les paramètres : créés SEULEMENT s'ils n'existent pas encore.
   //    Ce ne sont pas des données de démo : relancer le seed ne doit pas effacer les vrais réglages.
   //    upsert avec « update: {} » = si la ligne existe, on n'y touche pas.
   await prisma.parametres.upsert({
@@ -238,6 +246,7 @@ async function main() {
   console.log(`   ${await prisma.nouveaute.count()} nouveautés`);
   console.log(`   ${await prisma.message.count()} messages`);
   console.log(`   ${await prisma.reponseMessage.count()} réponses aux messages`);
+  console.log(`   ${await prisma.etude.count()} demandes d'étude (${await prisma.devis.count()} avec un devis)`);
   console.log(`   ${await prisma.parametres.count()} ligne de paramètres`);
 }
 

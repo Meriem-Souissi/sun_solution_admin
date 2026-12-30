@@ -4,6 +4,9 @@ import { MAINTENANT } from "./maintenant";
 
 /* Demandes d'étude fictives (de juin à novembre 2026). */
 
+// Auteur des notes et des changements de statut de démo
+const AUTEUR_DEMO = "L'équipe Sun Solution";
+
 /* ------------------------------------------------------------------
    1. Petites fonctions qui fabriquent les étapes 2 et 3 du formulaire
       selon le type de projet (mêmes libellés que le site /devis).
@@ -128,6 +131,8 @@ function historiqueFictif(statut: EtudeStatut, dateCreation: string) {
     return {
       statut: s,
       date: (date > MAINTENANT ? MAINTENANT : date).toISOString(),
+      // « nouveau » = demande arrivée du site : pas d'auteur
+      auteur: s === "nouveau" ? null : AUTEUR_DEMO,
     };
   });
 }
@@ -224,6 +229,7 @@ const saisies: EtudeSaisie[] = [
         texte:
           "Client joint par téléphone, disponible pour une visite le samedi matin.",
         date: "2026-11-20T10:00:00+01:00",
+        auteur: AUTEUR_DEMO,
       },
     ],
   },
@@ -288,6 +294,7 @@ const saisies: EtudeSaisie[] = [
         id: "n1",
         texte: "Devis envoyé par e-mail. Relancer le 05/11 si pas de réponse.",
         date: "2026-10-24T15:00:00+01:00",
+        auteur: AUTEUR_DEMO,
       },
     ],
   },
@@ -314,6 +321,7 @@ const saisies: EtudeSaisie[] = [
         id: "n1",
         texte: "Le client a choisi un concurrent (prix).",
         date: "2026-10-20T11:00:00+01:00",
+        auteur: AUTEUR_DEMO,
       },
     ],
   },

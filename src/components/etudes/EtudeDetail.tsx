@@ -22,23 +22,25 @@ import {
   TYPE_CLIENT_LABELS,
   TYPE_PROJET_LABELS,
 } from "@/lib/statuts";
-import { MAINTENANT } from "@/mocks/maintenant";
 import type { Etude, EtudeStatut, InfoLigne, ReglagesDevis } from "@/types";
 
 /*
   Fiche détaillée d'une demande d'étude.
   - Colonne principale : les 3 étapes du formulaire, les documents, le devis.
   - Colonne de droite : suivi (statut, visite technique), historique, notes.
-  Les modifications restent dans la page (état local) : elles sont perdues
-  au rechargement, puisqu'il n'y a pas encore de base de données.
+  La demande est lue dans la base (src/lib/donnees/etudes.ts).
+  ⚠️ Les boutons (statut, visite, note, devis) ne modifient encore que la page (état local) :
+  ils seront branchés sur la base aux étapes E2 et E3.
 */
 
 export default function EtudeDetail({
   etude,
   reglagesDevis,
+  maintenant,
 }: {
   etude: Etude;
   reglagesDevis: ReglagesDevis; // lus dans la base par la page, transmis à l'éditeur de devis
+  maintenant: string; // heure de référence calculée par la page (texte ISO)
 }) {
   const toast = useToast();
 
@@ -63,7 +65,7 @@ export default function EtudeDetail({
     // On ajoute le changement à l'historique
     setHistorique([
       ...historique,
-      { statut: statutChoisi, date: MAINTENANT.toISOString() },
+      { statut: statutChoisi, date: new Date().toISOString(), auteur: null }, // démo : pas encore enregistré
     ]);
     toast(`Statut mis à jour : ${ETUDE_STATUTS[statutChoisi].label} (démo)`);
   }
@@ -79,7 +81,8 @@ export default function EtudeDetail({
     const note = {
       id: `note-${notes.length + 1}`,
       texte: nouvelleNote.trim(),
-      date: MAINTENANT.toISOString(),
+      date: new Date().toISOString(),
+      auteur: "", // démo : pas encore enregistré
     };
     setNotes([note, ...notes]); // la plus récente en premier
     setNouvelleNote("");
@@ -300,7 +303,7 @@ export default function EtudeDetail({
                 hint={
                   // Visite passée → « Effectuée le… » ; visite à venir → « Prévue le… »
                   visite
-                    ? `${new Date(visite) < MAINTENANT ? "Effectuée" : "Prévue"} le ${formatDateTime(visite)}`
+                    ? `${new Date(visite) < new Date(maintenant) ? "Effectuée" : "Prévue"} le ${formatDateTime(visite)}`
                     : "Aucune visite planifiée"
                 }
               >
@@ -344,6 +347,12 @@ export default function EtudeDetail({
                     </p>
                     <p className="text-xs text-(--slate)">
                       {formatDate(h.date)}
+                      {/* Qui a fait le changement ; la 1re étape vient du formulaire du site */}
+                      {h.auteur
+                        ? ` · par ${h.auteur}`
+                        : h.statut === "nouveau"
+                          ? " · reçue depuis le site"
+                          : ""}
                     </p>
                   </li>
                 ))}
@@ -388,6 +397,7 @@ export default function EtudeDetail({
                       <p className="text-sm text-(--ink)">{n.texte}</p>
                       <p className="mt-1 text-[11px] text-(--slate)">
                         {formatDateTime(n.date)}
+                        {n.auteur && ` · ${n.auteur}`}
                       </p>
                     </li>
                   ))}

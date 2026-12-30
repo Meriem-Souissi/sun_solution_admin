@@ -11,9 +11,10 @@
 //  Partie 2 : projets et catégories de projets.
 //  Partie 3 : nouveautés (carrousel de la page d'accueil).
 //  Partie 4 : paramètres (une seule ligne).
-//  Partie 5 : connexion (comptes admin et sessions).
+//  Partie 5 : connexion (comptes admin, sessions, liens « mot de passe oublié »).
 //  Partie 6 : messages du formulaire de contact et réponses envoyées.
-//  Les autres tables (études, devis panier…) viendront ensuite.
+//  Partie 7 : demandes d'étude et leurs devis.
+//  Les autres tables (devis panier…) viendront ensuite.
 // =====================================================================
 
 generator client {
@@ -411,4 +412,153 @@ model ReinitialisationMotDePasse {
 
   @@index([adminId, dateCreation]) // « 3 demandes par heure » et ménage des anciennes demandes
   @@map("reinitialisations_mot_de_passe")
+}
+
+// =====================================================================
+//  Partie 7 : demandes d'étude (formulaire en 3 étapes de /devis sur le site)
+//             et leurs devis
+// =====================================================================
+
+// Statut d'une étude : suit la « procédure » affichée sur le site
+enum EtudeStatut {
+  nouveau // demande reçue, personne ne l'a encore traitée
+  contacte // le client a été appelé
+  visite_planifiee // visite technique prévue
+  etude_envoyee // étude chiffrée (devis) envoyée au client
+  demarches // démarches administratives (STEG, ministère…)
+  installation
+  mise_en_service
+  gagne // projet terminé
+  perdu // le client n'a pas donné suite
+}
+
+enum TypeClient {
+  physique // particulier
+  morale // société (raison sociale, matricule fiscal)
+}
+
+enum TypeProjet {
+  autorisation // centrale avec autorisation (vente à la STEG)
+  autoproduction
+  pompage
+}
+
+// ---------------------------------------------------------------------
+//  Demande d'étude envoyée par un visiteur depuis /devis.
+//  Les étapes 2 et 3 du formulaire changent selon le type de projet :
+//  elles sont gardées telles quelles, en liste « libellé : valeur » (JSON),
+//  car l'admin les AFFICHE seulement. Les champs utiles aux filtres
+//  (type de projet, type de client, statut, date) sont de vraies colonnes.
+// ---------------------------------------------------------------------
+model Etude {
+  id              String      @id @default(cuid())
+  reference       String      @unique // ex. « ET-2026-016 » (numéro donné par la table compteurs_references)
+  nom             String
+  telephone       String
+  email           String
+  adresse         String
+  typeClient      TypeClient
+  matricule       String? // matricule fiscal (société uniquement)
+  typeProjet      TypeProjet
+  etape2          Json // « Détails du projet » : [{ "label": "Puissance", "valeur": "60 kWc" }, …]
+  etape3          Json // « Dimensions de l'installation » : même forme
+  statut          EtudeStatut @default(nouveau)
+  visiteTechnique DateTime? // date et heure de la visite prévue
+  // Empreinte de l'adresse IP du visiteur (anti-spam du formulaire), jamais l'adresse elle-même
+  ipEmpreinte     String?
+  dateCreation    DateTime    @default(now())
+
+  historique HistoriqueEtude[]
+  notes      NoteEtude[]
+  documents  DocumentEtude[]
+  devis      Devis? // un devis au maximum par étude
+
+  @@index([statut]) // filtre « statut » et compteur du menu
+  @@index([dateCreation]) // tri du plus récent au plus ancien
+  @@index([ipEmpreinte, dateCreation]) // limite d'envois par visiteur
+  @@map("etudes")
+}
+
+// Chaque changement de statut (le premier, « nouveau », est la réception de la demande)
+model HistoriqueEtude {
+  id      String      @id @default(cuid())
+  statut  EtudeStatut
+  date    DateTime    @default(now())
+  auteur  String? // nom de l'admin ; vide = étape automatique (demande reçue depuis le site)
+  etudeId String
+  etude   Etude       @relation(fields: [etudeId], references: [id], onDelete: Cascade)
+  // onDelete: Cascade → si on supprime l'étude, son historique est supprimé avec elle
+
+  @@index([etudeId])
+  @@map("historique_etudes")
+}
+
+// Note interne de l'équipe (jamais visible par le client)
+model NoteEtude {
+  id      String   @id @default(cuid())
+  texte   String
+  auteur  String // nom de l'admin qui l'a écrite
+  date    DateTime @default(now())
+  etudeId String
+  etude   Etude    @relation(fields: [etudeId], references: [id], onDelete: Cascade)
+
+  @@index([etudeId])
+  @@map("notes_etudes")
+}
+
+// Fichier joint par le client (titre foncier, facture STEG…).
+// Pour l'instant : le nom seulement. Le stockage PRIVÉ des vrais fichiers sera ajouté
+// avec le formulaire du site public (ce sont des données personnelles).
+model DocumentEtude {
+  id      String  @id @default(cuid())
+  nom     String // ex. « Titre foncier.pdf »
+  fichier String? // emplacement du vrai fichier ; vide = fichier fictif des données de démo
+  etudeId String
+  etude   Etude   @relation(fields: [etudeId], references: [id], onDelete: Cascade)
+
+  @@index([etudeId])
+  @@map("documents_etudes")
+}
+
+// ---------------------------------------------------------------------
+//  Devis d'une étude. Le taux de TVA est enregistré SUR le devis :
+//  si la TVA change un jour dans les Paramètres, les anciens devis gardent la leur.
+// ---------------------------------------------------------------------
+model Devis {
+  id               String       @id @default(cuid())
+  tauxTva          Int // en % (7, 13, 19…)
+  dateModification DateTime     @updatedAt
+  etudeId          String       @unique // @unique : un seul devis par étude
+  etude            Etude        @relation(fields: [etudeId], references: [id], onDelete: Cascade)
+  lignes           LigneDevis[]
+
+  @@map("devis")
+}
+
+model LigneDevis {
+  id           String  @id @default(cuid())
+  position     Int // ordre d'affichage sur le devis (0, 1, 2…)
+  designation  String // produit du catalogue ou prestation libre
+  quantite     Int
+  // Decimal = nombre EXACT (pas d'arrondi comme avec Float), 3 chiffres après la virgule : les millimes
+  prixUnitaire Decimal @db.Decimal(12, 3) // en DT, hors taxes
+  devisId      String
+  devis        Devis   @relation(fields: [devisId], references: [id], onDelete: Cascade)
+
+  @@index([devisId])
+  @@map("lignes_devis")
+}
+
+// ---------------------------------------------------------------------
+//  Dernier numéro utilisé pour chaque série de références :
+//  « ET-2026 » → 18 veut dire que la prochaine étude sera ET-2026-019.
+//  PostgreSQL augmente le compteur en une seule opération : deux demandes
+//  arrivées à la même seconde n'auront jamais le même numéro.
+//  Une nouvelle série par année (ET-2027 repart de 1) ; resservira pour « DP-… ».
+// ---------------------------------------------------------------------
+model CompteurReference {
+  nom    String @id // ex. « ET-2026 »
+  valeur Int // dernier numéro donné
+
+  @@map("compteurs_references")
 }

@@ -58,7 +58,8 @@ export type LigneDevis = {
   prixUnitaire: number; // en DT, hors taxes
 };
 
-export type NoteInterne = { id: string; texte: string; date: string };
+/** Note interne de l'équipe (auteur = nom de l'admin qui l'a écrite). */
+export type NoteInterne = { id: string; texte: string; date: string; auteur: string };
 
 /** Demande d'étude (formulaire en 3 étapes de /devis sur le site). */
 export type Etude = {
@@ -84,10 +85,17 @@ export type Etude = {
   statut: EtudeStatut;
   dateCreation: string; // date ISO
   visiteTechnique?: string; // date ISO de la visite planifiée
-  historique: { statut: EtudeStatut; date: string }[];
+  // auteur : nom de l'admin ; null = étape automatique (demande reçue depuis le site)
+  historique: { statut: EtudeStatut; date: string; auteur: string | null }[];
   notes: NoteInterne[];
   devis: LigneDevis[];
 };
+
+/** Une étude dans la LISTE : sans les étapes 2 et 3, les documents, l'historique, les notes ni le devis. */
+export type EtudeResume = Omit<
+  Etude,
+  "etape2" | "etape3" | "documents" | "historique" | "notes" | "devis" | "visiteTechnique"
+>;
 
 /** Réponse envoyée depuis l'admin à un message de contact. */
 export type ReponseMessage = {

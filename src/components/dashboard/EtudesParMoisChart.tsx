@@ -26,7 +26,7 @@ export default function EtudesParMoisChart({
   etudes,
   maintenant,
 }: {
-  etudes: Etude[];
+  etudes: Pick<Etude, "dateCreation" | "typeProjet">[]; // seules ces 2 informations servent ici
   maintenant: Date;
 }) {
   // 1. Liste des 6 derniers mois (du plus ancien au plus récent)

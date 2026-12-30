@@ -19,13 +19,19 @@ import {
   TYPE_CLIENT_LABELS,
   TYPE_PROJET_LABELS,
 } from "@/lib/statuts";
-import { MAINTENANT } from "@/mocks/maintenant";
-import type { Etude, EtudeStatut, TypeClient, TypeProjet } from "@/types";
+import type { EtudeResume, EtudeStatut, TypeClient, TypeProjet } from "@/types";
 
 /* Liste des demandes d'étude : recherche, filtres, tri, export CSV. */
 
-export default function EtudesList({ etudes }: { etudes: Etude[] }) {
+export default function EtudesList({
+  etudes,
+  maintenant,
+}: {
+  etudes: EtudeResume[]; // lues dans la base (sans les étapes 2 et 3 ni le devis)
+  maintenant: string; // heure de référence calculée par la page (texte ISO)
+}) {
   const router = useRouter();
+  const reference = new Date(maintenant); // pour les filtres de période
 
   // Valeurs des filtres ("" = pas de filtre)
   const [recherche, setRecherche] = useState("");
@@ -48,13 +54,13 @@ export default function EtudesList({ etudes }: { etudes: Etude[] }) {
       const date = new Date(e.dateCreation);
       if (periode === "mois") {
         if (
-          date.getMonth() !== MAINTENANT.getMonth() ||
-          date.getFullYear() !== MAINTENANT.getFullYear()
+          date.getMonth() !== reference.getMonth() ||
+          date.getFullYear() !== reference.getFullYear()
         )
           return false;
       } else {
         const joursEcoules =
-          (MAINTENANT.getTime() - date.getTime()) / (24 * 3_600_000);
+          (reference.getTime() - date.getTime()) / (24 * 3_600_000);
         if (joursEcoules > Number(periode)) return false;
       }
     }
@@ -106,7 +112,7 @@ export default function EtudesList({ etudes }: { etudes: Etude[] }) {
   /* ---------- Colonnes du tableau ----------
      Largeurs : « w-px whitespace-nowrap » = juste la largeur du contenu (colonnes courtes),
      « min-w-… » = largeur minimale pour éviter que le texte soit trop compressé. */
-  const colonnes: Column<Etude>[] = [
+  const colonnes: Column<EtudeResume>[] = [
     {
       // Référence + date de réception dans la même cellule (gain de place).
       // Les références sont numérotées dans l'ordre d'arrivée : trier par

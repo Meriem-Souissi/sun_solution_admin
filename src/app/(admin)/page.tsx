@@ -17,16 +17,15 @@ import {
 import { ETAT_STOCK, etatStock, lignesStock } from "@/lib/stock";
 import { produits } from "@/mocks/equipements";
 import { devisPanier } from "@/mocks/devisPanier";
-import { etudes } from "@/mocks/etudes";
-import { MAINTENANT } from "@/mocks/maintenant";
+import { lireResumeEtudes } from "@/lib/donnees/etudes";
 import { lireResumeMessages } from "@/lib/donnees/messages";
 import type { TypeProjet } from "@/types";
 import { verifierSession } from "@/lib/session";
 
 /*
   Tableau de bord : vue d'ensemble.
-  Les messages viennent de la base ; le reste (études, devis panier, stock) est
-  encore calculé à partir des données fictives.
+  Les études et les messages viennent de la base ; le reste (devis panier, produits, stock)
+  est encore calculé à partir des données fictives.
 */
 
 export default async function DashboardPage() {
@@ -35,21 +34,11 @@ export default async function DashboardPage() {
   await verifierSession();
 
   /* ---------- 1. Chiffres clés ---------- */
-  const etudesATraiter = etudes.filter((e) => e.statut === "nouveau").length;
-
-  const etudesCeMois = etudes.filter((e) => {
-    const d = new Date(e.dateCreation);
-    return (
-      d.getMonth() === MAINTENANT.getMonth() &&
-      d.getFullYear() === MAINTENANT.getFullYear()
-    );
-  }).length;
-
-  // Messages (lus dans la base) : nombre de non lus, ceux en retard (+48h), les 5 derniers.
-  // « En retard » ne compte que les NON LUS : c'est ce qu'affiche la carte « Messages non lus ».
-  const resumeMessages = await lireResumeMessages();
-  // Heure réelle pour les messages (les données fictives gardent leur date fixe MAINTENANT)
-  const maintenant = new Date();
+  // Lus dans la base, en même temps :
+  // - études : à traiter, reçues ce mois-ci, répartitions, 5 dernières, données du graphique ;
+  // - messages : non lus, ceux en retard (+48h, NON LUS seulement), 5 derniers.
+  const [resumeEtudes, resumeMessages] = await Promise.all([lireResumeEtudes(), lireResumeMessages()]);
+  const maintenant = new Date(); // heure réelle (« il y a 3 h », délais, date du jour)
 
   const devisEnAttente = devisPanier.filter(
     (d) => d.statut === "nouvelle",
@@ -75,32 +64,24 @@ export default async function DashboardPage() {
   /* ---------- 2. Répartition par type de projet ---------- */
   const types: TypeProjet[] = ["autorisation", "autoproduction", "pompage"];
   const repartition = types.map((type) => {
-    const nombre = etudes.filter((e) => e.typeProjet === type).length;
+    const nombre = resumeEtudes.parType[type];
     return {
       type,
       nombre,
-      pourcentage: Math.round((nombre / etudes.length) * 100),
+      // Pas de division par zéro quand la base ne contient encore aucune étude
+      pourcentage: resumeEtudes.total > 0 ? Math.round((nombre / resumeEtudes.total) * 100) : 0,
     };
   });
-  const nbParticuliers = etudes.filter(
-    (e) => e.typeClient === "physique",
-  ).length;
-  const nbEntreprises = etudes.length - nbParticuliers;
 
-  /* ---------- 3. Dernières demandes (les 5 plus récentes) ---------- */
-  const dernieresEtudes = [...etudes]
-    .sort((a, b) => b.dateCreation.localeCompare(a.dateCreation))
-    .slice(0, 5);
-
-  // Date du jour affichée en haut : « Dimanche 29 novembre 2026 »
-  const dateDuJour = formatDateLongue(MAINTENANT);
+  // Date du jour affichée en haut : « Mercredi 30 décembre 2026 »
+  const dateDuJour = formatDateLongue(maintenant);
 
   return (
     <>
       <PageHeader
         eyebrow={dateDuJour}
         title="Tableau de bord"
-        description="Vue d'ensemble de l'activité Sun Solution (données fictives)."
+        description="Vue d'ensemble de l'activité Sun Solution (devis panier, produits et stock : données fictives)."
         actions={
           <>
             {/* Raccourcis vers les formulaires d'ajout */}
@@ -118,10 +99,10 @@ export default async function DashboardPage() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Études à traiter"
-          value={etudesATraiter}
+          value={resumeEtudes.aTraiter}
           icon="clipboard"
           accent="gold"
-          trend={`${etudesCeMois} reçues ce mois-ci`}
+          trend={`${resumeEtudes.ceMois} reçue${resumeEtudes.ceMois > 1 ? "s" : ""} ce mois-ci`}
         />
         <StatCard
           label="Messages non lus"
@@ -157,14 +138,14 @@ export default async function DashboardPage() {
             description="6 derniers mois, par type de projet — survolez une barre pour le détail"
           />
           <CardBody>
-            <EtudesParMoisChart etudes={etudes} maintenant={MAINTENANT} />
+            <EtudesParMoisChart etudes={resumeEtudes.pourGraphique} maintenant={maintenant} />
           </CardBody>
         </Card>
 
         <Card>
           <CardHeader
             title="Répartition des études"
-            description={`${etudes.length} demandes au total`}
+            description={`${resumeEtudes.total} demande${resumeEtudes.total > 1 ? "s" : ""} au total`}
           />
           <CardBody className="space-y-5">
             {/* Barres horizontales par type de projet */}
@@ -197,7 +178,7 @@ export default async function DashboardPage() {
             <div className="grid grid-cols-2 gap-3 border-t border-(--line) pt-5">
               <div className="rounded-xl bg-(--sage) p-3">
                 <p className="text-xl font-bold text-(--forest)">
-                  {nbParticuliers}
+                  {resumeEtudes.particuliers}
                 </p>
                 <p className="text-xs text-(--slate)">
                   {TYPE_CLIENT_LABELS.physique}
@@ -205,7 +186,7 @@ export default async function DashboardPage() {
               </div>
               <div className="rounded-xl bg-(--cream-2) p-3">
                 <p className="text-xl font-bold text-(--ink)">
-                  {nbEntreprises}
+                  {resumeEtudes.entreprises}
                 </p>
                 <p className="text-xs text-(--slate)">
                   {TYPE_CLIENT_LABELS.morale}
@@ -234,7 +215,7 @@ export default async function DashboardPage() {
             }
           />
           <ul>
-            {dernieresEtudes.map((e) => (
+            {resumeEtudes.dernieres.map((e) => (
               <li
                 key={e.id}
                 className="border-b border-(--line) last:border-b-0"
@@ -259,7 +240,7 @@ export default async function DashboardPage() {
                   <div className="flex shrink-0 flex-col items-end gap-1">
                     <StatusBadge statut={ETUDE_STATUTS[e.statut]} />
                     <span className="text-[11px] text-(--slate)">
-                      {formatRelative(e.dateCreation, MAINTENANT)}
+                      {formatRelative(e.dateCreation, maintenant)}
                     </span>
                   </div>
                 </Link>
