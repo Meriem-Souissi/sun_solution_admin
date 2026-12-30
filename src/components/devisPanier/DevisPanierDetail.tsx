@@ -1,8 +1,18 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
+import {
+  annulerDemandePanier,
+  avancerStatutPanier,
+  enregistrerDevisPanier,
+  revenirEtapePrecedente,
+  supprimerDemandePanier,
+} from "@/actions/devisPanier";
+import type { ResultatAction } from "@/actions/equipements";
 import DevisEditor from "@/components/devis/DevisEditor";
+import { demarrerChargement } from "@/components/layout/BarreProgression";
 import { StatusBadge } from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
@@ -21,11 +31,12 @@ import LivraisonStock from "./LivraisonStock";
   Détail d'une demande de devis envoyée depuis le panier du site (lue dans la base par la page).
   - Devis : celui enregistré dans la base ; sinon les produits et quantités du panier,
     avec les prix unitaires à saisir.
-  - Le statut avance étape par étape avec un seul bouton « étape suivante ».
+  - Le statut avance étape par étape avec un seul bouton « étape suivante »
+    (+ « Revenir à l'étape précédente » en cas d'erreur, jamais depuis « Livrée »).
   - Carte « Historique » : chaque changement de statut, avec son auteur.
   - Carte « Livraison » : les vraies sorties de stock de la commande (référence DP-…).
-  ⚠️ Les boutons (statut, annulation, « Enregistrer le devis ») ne modifient encore que la page :
-  ils seront branchés à l'étape P2. La fenêtre « Marquer comme livrée » le sera à l'étape P3.
+  Statut, annulation, suppression et devis sont enregistrés dans la base (src/actions/devisPanier.ts).
+  ⚠️ La fenêtre « Marquer comme livrée » reste une démo jusqu'à l'étape P3.
 */
 
 // Pour chaque statut : l'étape suivante et le texte du bouton
@@ -34,6 +45,12 @@ const ETAPE_SUIVANTE: Partial<Record<DevisPanierStatut, { statut: DevisPanierSta
   devis_envoye: { statut: "confirmee", bouton: "Confirmer la commande" },
   confirmee: { statut: "livree", bouton: "Marquer comme livrée" },
   // « livree » et « annulee » : pas d'étape suivante
+};
+
+// Retour possible (erreur de clic) : jamais depuis « Livrée » (le stock a été retiré) ni « Annulée » (définitif)
+const ETAPE_PRECEDENTE: Partial<Record<DevisPanierStatut, DevisPanierStatut>> = {
+  devis_envoye: "nouvelle",
+  confirmee: "devis_envoye",
 };
 
 export default function DevisPanierDetail({
@@ -48,13 +65,54 @@ export default function DevisPanierDetail({
   maintenant: string; // heure de référence calculée par la page (texte ISO)
 }) {
   const toast = useToast();
-  const [statut, setStatut] = useState<DevisPanierStatut>(demande.statut);
-  const [confirmerAnnulation, setConfirmerAnnulation] = useState(false);
+  const router = useRouter();
+
+  // Livraison de DÉMO (étape P3 à venir) : elle ne change que la page, jusqu'au rechargement
+  const [livraisonDemo, setLivraisonDemo] = useState<{ sorties: MouvementStock[]; bon: string } | null>(null);
+
+  // Données affichées : celles de la base (props). Après une action, revalidatePath()
+  // fait relire la fiche par le serveur, et ces valeurs se mettent à jour toutes seules.
+  const statut: DevisPanierStatut = livraisonDemo ? "livree" : demande.statut;
+  const sorties = livraisonDemo ? livraisonDemo.sorties : demande.sorties;
+  const bonLivraison = livraisonDemo ? livraisonDemo.bon : (demande.bonLivraison ?? "");
+  const devisEnregistre = demande.devisEnregistre; // absent si le devis n'a jamais été enregistré
+
+  // Une action est en cours : les boutons sont grisés (pas de double clic)
+  const [enCours, setEnCours] = useState(false);
+  // L'éditeur signale ses modifications non enregistrées (voir onModifie)
+  const [devisModifie, setDevisModifie] = useState(false);
+  // Fenêtres ouvertes
   const [livraisonOuverte, setLivraisonOuverte] = useState(false);
-  // Sorties de stock de cette commande (lues dans la base ; vides tant qu'elle n'est pas livrée)
-  const [sorties, setSorties] = useState<MouvementStock[]>(demande.sorties);
+  const [confirmerAnnulation, setConfirmerAnnulation] = useState(false);
+  const [confirmerRetour, setConfirmerRetour] = useState(false);
+  const [confirmerSuppression, setConfirmerSuppression] = useState(false);
 
   const suivante = ETAPE_SUIVANTE[statut];
+  const precedente = ETAPE_PRECEDENTE[statut];
+  const terminee = statut === "livree" || statut === "annulee";
+  const supprimable = statut === "nouvelle" || statut === "annulee";
+
+  /* ---------- Actions (enregistrées dans la base) ---------- */
+
+  // Appelle une Server Action en grisant les boutons, puis affiche le toast.
+  // Renvoie true si l'action a réussi.
+  async function appeler(action: () => Promise<ResultatAction>, confirmation: string) {
+    setEnCours(true);
+    let resultat: ResultatAction;
+    try {
+      resultat = await action();
+    } catch {
+      resultat = { ok: false, erreur: "Le serveur ne répond pas. Vérifiez votre connexion." };
+    }
+    setEnCours(false);
+
+    if (!resultat.ok) {
+      toast(resultat.erreur, "error");
+      return false;
+    }
+    toast(confirmation);
+    return true;
+  }
 
   // Bouton « étape suivante » : la livraison passe d'abord par la fenêtre de vérification du stock
   function passerEtapeSuivante() {
@@ -63,26 +121,47 @@ export default function DevisPanierDetail({
       setLivraisonOuverte(true);
       return;
     }
-    setStatut(suivante.statut);
-    toast(`Statut mis à jour : ${DEVIS_PANIER_STATUTS[suivante.statut].label} (démo)`);
+    // Le devis doit être enregistré, sans modification en cours (le serveur le vérifie aussi)
+    if (!devisEnregistre || devisModifie) {
+      toast("Enregistrez d'abord le devis.", "error");
+      return;
+    }
+    // On envoie le statut AFFICHÉ et la version du devis VUE : le serveur refuse si l'un a changé
+    appeler(
+      () => avancerStatutPanier(demande.id, statut, devisEnregistre.dateModification),
+      `Statut mis à jour : ${DEVIS_PANIER_STATUTS[suivante.statut].label}`,
+    );
   }
 
-  // N° du bon de livraison (enregistré sur la demande à la livraison)
-  const [bonLivraison, setBonLivraison] = useState(demande.bonLivraison ?? "");
+  function revenirEnArriere() {
+    if (!precedente) return;
+    appeler(
+      () => revenirEtapePrecedente(demande.id, statut),
+      `Statut remis à : ${DEVIS_PANIER_STATUTS[precedente].label}`,
+    );
+  }
 
-  // Livraison confirmée : statut « Livrée » + sorties de stock + bon de livraison
+  function annulerLaDemande() {
+    appeler(() => annulerDemandePanier(demande.id, statut), "Demande annulée");
+  }
+
+  async function supprimerLaDemande() {
+    const ok = await appeler(() => supprimerDemandePanier(demande.id), `Demande ${demande.reference} supprimée`);
+    if (!ok) return;
+    // Retour à la liste ; replace : « Précédent » ne ramène pas sur une fiche supprimée
+    demarrerChargement();
+    router.replace("/devis-panier");
+  }
+
+  // Livraison confirmée dans la fenêtre (DÉMO jusqu'à P3) : rien n'est enregistré dans la base
   function confirmerLivraison(nouvellesSorties: MouvementStock[], bon: string) {
-    setStatut("livree");
-    setSorties(nouvellesSorties);
-    setBonLivraison(bon);
+    setLivraisonDemo({ sorties: nouvellesSorties, bon });
     setLivraisonOuverte(false);
     const n = nouvellesSorties.length;
     toast(`Commande livrée : ${n} sortie${n > 1 ? "s" : ""} de stock enregistrée${n > 1 ? "s" : ""} (démo)`);
   }
-  const terminee = statut === "livree" || statut === "annulee";
 
   // Devis enregistré : ses lignes. Sinon, les produits du panier, avec les prix à compléter.
-  const devisEnregistre = demande.devisEnregistre;
   const lignesDevis = devisEnregistre
     ? demande.devis
     : demande.lignes.map((l, i) => ({
@@ -163,7 +242,7 @@ export default function DevisPanierDetail({
               description={
                 devisVerrouille
                   ? "Devis verrouillé : la commande est confirmée ou terminée. Vous pouvez seulement le consulter et l'imprimer."
-                  : "Les produits et quantités du panier sont repris : saisissez les prix unitaires."
+                  : "Les produits et quantités du panier sont repris : saisissez les prix unitaires, puis enregistrez le devis."
               }
             />
             <CardBody>
@@ -178,7 +257,12 @@ export default function DevisPanierDetail({
                 dernierEnregistrement={
                   devisEnregistre && { date: devisEnregistre.dateModification, par: devisEnregistre.enregistrePar }
                 }
-                // Pas encore de fonction « enregistrer » : « Enregistrer le devis » reste en démo jusqu'à P2
+                // On envoie aussi la date du dernier enregistrement VU : le serveur refuse
+                // si quelqu'un a enregistré ce devis entre-temps (ou si la commande a été confirmée)
+                enregistrer={(lignes, tauxTva) =>
+                  enregistrerDevisPanier(demande.id, devisEnregistre?.dateModification ?? null, lignes, tauxTva)
+                }
+                onModifie={setDevisModifie}
                 lectureSeule={devisVerrouille}
                 // « DV- » + référence de la demande : DV-DP-2026-006 (jamais le même qu'une étude)
                 numero={`DV-${demande.reference}`}
@@ -197,13 +281,26 @@ export default function DevisPanierDetail({
 
               {/* Bouton « étape suivante » (absent si la demande est terminée) */}
               {suivante && (
-                <Button variant="primary" icon="check" className="w-full" onClick={passerEtapeSuivante}>
+                <Button variant="primary" icon="check" className="w-full" onClick={passerEtapeSuivante} disabled={enCours}>
                   {suivante.bouton}
                 </Button>
               )}
 
+              {/* Erreur de clic : retour à l'étape précédente (avec confirmation) */}
+              {precedente && (
+                <Button variant="secondary" className="w-full" onClick={() => setConfirmerRetour(true)} disabled={enCours}>
+                  Revenir à l&apos;étape précédente
+                </Button>
+              )}
+
               {!terminee && (
-                <Button variant="ghost" icon="x" className="w-full" onClick={() => setConfirmerAnnulation(true)}>
+                <Button
+                  variant="ghost"
+                  icon="x"
+                  className="w-full"
+                  onClick={() => setConfirmerAnnulation(true)}
+                  disabled={enCours}
+                >
                   Annuler la demande
                 </Button>
               )}
@@ -212,6 +309,19 @@ export default function DevisPanierDetail({
                 <p className="text-sm text-(--slate)">
                   {statut === "livree" ? "Commande livrée : la demande est terminée." : "Cette demande a été annulée."}
                 </p>
+              )}
+
+              {/* Suppression : seulement une demande « Nouvelle » (doublon, spam…) ou « Annulée » */}
+              {supprimable && (
+                <Button
+                  variant="ghost"
+                  icon="trash"
+                  className="w-full text-(--terracotta)"
+                  onClick={() => setConfirmerSuppression(true)}
+                  disabled={enCours}
+                >
+                  Supprimer la demande
+                </Button>
               )}
             </CardBody>
           </Card>
@@ -286,17 +396,35 @@ export default function DevisPanierDetail({
         />
       )}
 
-      {/* Confirmation avant d'annuler */}
+      {/* Confirmations */}
       <ConfirmDialog
         open={confirmerAnnulation}
         onClose={() => setConfirmerAnnulation(false)}
-        onConfirm={() => {
-          setStatut("annulee");
-          toast("Demande annulée (démo)");
-        }}
+        onConfirm={annulerLaDemande}
         title="Annuler cette demande ?"
-        message={`La demande ${demande.reference} de ${demande.nom} passera au statut « Annulée ».`}
+        message={`La demande ${demande.reference} de ${demande.nom} passera au statut « Annulée ». C'est définitif : elle ne pourra plus être reprise.`}
         confirmLabel="Annuler la demande"
+        danger
+      />
+      <ConfirmDialog
+        open={confirmerRetour}
+        onClose={() => setConfirmerRetour(false)}
+        onConfirm={revenirEnArriere}
+        title="Revenir à l'étape précédente ?"
+        message={
+          precedente
+            ? `La demande ${demande.reference} repassera au statut « ${DEVIS_PANIER_STATUTS[precedente].label} ». Ce retour sera noté dans l'historique.`
+            : ""
+        }
+        confirmLabel="Revenir en arrière"
+      />
+      <ConfirmDialog
+        open={confirmerSuppression}
+        onClose={() => setConfirmerSuppression(false)}
+        onConfirm={supprimerLaDemande}
+        title="Supprimer cette demande ?"
+        message={`La demande ${demande.reference} de ${demande.nom} sera supprimée définitivement, avec son historique et son devis.`}
+        confirmLabel="Supprimer"
         danger
       />
     </>

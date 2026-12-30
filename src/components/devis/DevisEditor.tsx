@@ -18,9 +18,10 @@ import type { LigneDevis, ProduitDevis, ReglagesDevis } from "@/types";
   Préparation d'un devis : lignes (désignation, quantité, prix unitaire HT),
   calcul automatique des totaux, puis aperçu imprimable.
   Réutilisé pour les études et les devis du panier.
-  - « Enregistrer » appelle la fonction reçue en paramètre (Server Action pour les études) ;
-    sans elle (devis panier, en attendant la partie 2), il affiche seulement une notification.
-  - Suggestions et remarques de stock : produits reçus en paramètre (lus dans la base pour les études).
+  - « Enregistrer » appelle la fonction reçue en paramètre (Server Action de l'étude ou de la demande panier).
+  - Suggestions et remarques de stock : produits reçus en paramètre (lus dans la base).
+  - onModifie prévient la fiche quand il y a des modifications non enregistrées
+    (la fiche panier refuse alors « Marquer le devis comme envoyé »).
 */
 
 type Client = {
@@ -56,6 +57,7 @@ export default function DevisEditor({
   enregistrer,
   dernierEnregistrement,
   lectureSeule = false,
+  onModifie,
 }: {
   lignesInitiales: LigneDevis[];
   tauxTvaInitial?: number; // taux du devis enregistré ; sinon, celui des Paramètres
@@ -64,10 +66,10 @@ export default function DevisEditor({
   date: string; // date affichée sur le devis (date ISO)
   reglages: ReglagesDevis; // coordonnées et réglages des devis (page Paramètres, lus dans la base)
   produits: ProduitDevis[]; // catalogue : suggestions et remarques de stock
-  // Enregistrement (Server Action). Absent : « Enregistrer » affiche seulement une notification (démo).
-  enregistrer?: (lignes: LigneDevisEnvoyee[], tauxTva: number) => Promise<ResultatAction>;
+  enregistrer: (lignes: LigneDevisEnvoyee[], tauxTva: number) => Promise<ResultatAction>; // Server Action
   dernierEnregistrement?: { date: string; par: string | null }; // affiché sous le devis
   lectureSeule?: boolean; // devis verrouillé (commande confirmée ou terminée) : on peut seulement le consulter
+  onModifie?: (modifie: boolean) => void; // appelé quand « modifications non enregistrées » apparaît ou disparaît
 }) {
   const toast = useToast();
   const [lignes, setLignes] = useState(lignesInitiales);
@@ -92,6 +94,11 @@ export default function DevisEditor({
     window.addEventListener("beforeunload", avertir);
     return () => window.removeEventListener("beforeunload", avertir);
   }, [modifie]);
+
+  // On prévient la fiche (si elle le demande) à chaque changement de cet état
+  useEffect(() => {
+    onModifie?.(modifie);
+  }, [modifie, onModifie]);
 
   // Suggestions du champ « Désignation » : chaque produit, chacun de ses modèles
   // (pour chiffrer un modèle précis), puis les prestations
@@ -151,13 +158,6 @@ export default function DevisEditor({
     setErreur(probleme);
     if (probleme) {
       toast("Le devis est incomplet", "error");
-      return;
-    }
-
-    // Pas de fonction d'enregistrement (devis panier, en attendant la partie 2) : démo
-    if (!enregistrer) {
-      setEmpreinteEnregistree(empreinte(lignes, tauxTva));
-      toast("Devis enregistré (démo)");
       return;
     }
 
@@ -351,9 +351,9 @@ export default function DevisEditor({
               </span>
             ) : dernierEnregistrement ? (
               `Enregistré le ${formatDateTime(dernierEnregistrement.date)}${dernierEnregistrement.par ? ` par ${dernierEnregistrement.par}` : ""}`
-            ) : enregistrer ? (
+            ) : (
               "Devis pas encore enregistré"
-            ) : null}
+            )}
           </p>
         )}
         <Button
