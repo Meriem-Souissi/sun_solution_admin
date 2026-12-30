@@ -1,5 +1,5 @@
 /*
-  Ajoute les 18 demandes d'étude de démo à une base EXISTANTE, sans rien effacer.
+  Ajoute les 16 demandes d'étude de démo à une base EXISTANTE, sans rien effacer.
 
   Lancement :  npx tsx scripts/charger-etudes-demo.ts
 

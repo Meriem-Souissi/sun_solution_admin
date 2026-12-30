@@ -1,5 +1,5 @@
 /* ------------------------------------------------------------------
-   Les 18 demandes d'étude de démo (src/mocks/etudes.ts), avec leur historique,
+   Les 16 demandes d'étude de démo (src/mocks/etudes.ts), avec leur historique,
    leurs notes, leurs documents (noms seulement) et leurs devis.
 
    Utilisé par :

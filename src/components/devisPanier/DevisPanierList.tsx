@@ -15,7 +15,6 @@ import { telechargerCSV } from "@/lib/csv";
 import { formatDate } from "@/lib/format";
 import { correspond } from "@/lib/recherche";
 import { DEVIS_PANIER_STATUTS } from "@/lib/statuts";
-import { mouvementsStock } from "@/mocks/mouvementsStock";
 import type { DevisPanier, DevisPanierStatut } from "@/types";
 
 /* Liste des demandes de devis envoyées depuis le panier du site. */
@@ -40,11 +39,9 @@ function resumeProduits(d: DevisPanier) {
   return d.lignes.map((l) => `${l.quantite} × ${l.produit}`).join(", ");
 }
 
-// N° du bon de livraison d'une commande livrée (enregistré sur ses sorties de stock), ou "" s'il n'y en a pas
+// N° du bon de livraison d'une commande livrée (enregistré sur la demande), ou "" s'il n'y en a pas
 function bonLivraison(d: DevisPanier) {
-  if (d.statut !== "livree") return "";
-  const sortie = mouvementsStock.find((m) => m.type === "sortie" && m.reference === d.reference && m.bonLivraison);
-  return sortie?.bonLivraison ?? "";
+  return d.statut === "livree" ? (d.bonLivraison ?? "") : "";
 }
 
 // Statut + (pour une commande livrée) n° du bon de livraison juste en dessous

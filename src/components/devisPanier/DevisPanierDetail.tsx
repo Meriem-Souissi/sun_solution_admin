@@ -10,21 +10,22 @@ import Coordonnee from "@/components/ui/Coordonnee";
 import { ConfirmDialog } from "@/components/ui/Modal";
 import PageHeader from "@/components/ui/PageHeader";
 import { useToast } from "@/components/ui/Toast";
-import { formatDateTime } from "@/lib/format";
+import { cn } from "@/lib/cn";
+import { formatDate, formatDateTime } from "@/lib/format";
 import { DEVIS_PANIER_STATUTS } from "@/lib/statuts";
-import { produits } from "@/mocks/equipements";
-import { PRIX_DEMO } from "@/mocks/devisPanier";
-import { MAINTENANT } from "@/mocks/maintenant";
-import { mouvementsStock } from "@/mocks/mouvementsStock";
-import type { DevisPanier, DevisPanierStatut, MouvementStock, ReglagesDevis } from "@/types";
+import { produits as produitsDemo } from "@/mocks/equipements"; // fenêtre de livraison, en démo jusqu'à l'étape P3
+import type { DevisPanierDetail as Demande, DevisPanierStatut, MouvementStock, ProduitDevis, ReglagesDevis } from "@/types";
 import LivraisonStock from "./LivraisonStock";
 
 /*
-  Détail d'une demande de devis envoyée depuis le panier du site.
-  - Les produits et quantités du panier sont repris dans le devis :
-    il ne reste qu'à saisir les prix unitaires.
+  Détail d'une demande de devis envoyée depuis le panier du site (lue dans la base par la page).
+  - Devis : celui enregistré dans la base ; sinon les produits et quantités du panier,
+    avec les prix unitaires à saisir.
   - Le statut avance étape par étape avec un seul bouton « étape suivante ».
-  - « Marquer comme livrée » vérifie d'abord le stock, puis enregistre les sorties de stock (simulées).
+  - Carte « Historique » : chaque changement de statut, avec son auteur.
+  - Carte « Livraison » : les vraies sorties de stock de la commande (référence DP-…).
+  ⚠️ Les boutons (statut, annulation, « Enregistrer le devis ») ne modifient encore que la page :
+  ils seront branchés à l'étape P2. La fenêtre « Marquer comme livrée » le sera à l'étape P3.
 */
 
 // Pour chaque statut : l'étape suivante et le texte du bouton
@@ -38,18 +39,20 @@ const ETAPE_SUIVANTE: Partial<Record<DevisPanierStatut, { statut: DevisPanierSta
 export default function DevisPanierDetail({
   demande,
   reglagesDevis,
+  produits,
+  maintenant,
 }: {
-  demande: DevisPanier;
+  demande: Demande;
   reglagesDevis: ReglagesDevis; // lus dans la base par la page, transmis à l'éditeur de devis
+  produits: ProduitDevis[]; // catalogue (suggestions et stock de l'éditeur de devis)
+  maintenant: string; // heure de référence calculée par la page (texte ISO)
 }) {
   const toast = useToast();
   const [statut, setStatut] = useState<DevisPanierStatut>(demande.statut);
   const [confirmerAnnulation, setConfirmerAnnulation] = useState(false);
   const [livraisonOuverte, setLivraisonOuverte] = useState(false);
-  // Sorties de stock liées à cette commande (une commande déjà livrée a les siennes dans les mocks)
-  const [sorties, setSorties] = useState<MouvementStock[]>(
-    mouvementsStock.filter((m) => m.type === "sortie" && m.reference === demande.reference),
-  );
+  // Sorties de stock de cette commande (lues dans la base ; vides tant qu'elle n'est pas livrée)
+  const [sorties, setSorties] = useState<MouvementStock[]>(demande.sorties);
 
   const suivante = ETAPE_SUIVANTE[statut];
 
@@ -64,8 +67,8 @@ export default function DevisPanierDetail({
     toast(`Statut mis à jour : ${DEVIS_PANIER_STATUTS[suivante.statut].label} (démo)`);
   }
 
-  // N° du bon de livraison (déjà connu pour une commande livrée de la démo)
-  const [bonLivraison, setBonLivraison] = useState(sorties[0]?.bonLivraison ?? "");
+  // N° du bon de livraison (enregistré sur la demande à la livraison)
+  const [bonLivraison, setBonLivraison] = useState(demande.bonLivraison ?? "");
 
   // Livraison confirmée : statut « Livrée » + sorties de stock + bon de livraison
   function confirmerLivraison(nouvellesSorties: MouvementStock[], bon: string) {
@@ -78,15 +81,16 @@ export default function DevisPanierDetail({
   }
   const terminee = statut === "livree" || statut === "annulee";
 
-  // Lignes du panier → lignes du devis.
-  // Devis déjà envoyé (démo) : on reprend ses prix ; sinon prix à 0, à compléter.
-  const devisDejaEnvoye = ["devis_envoye", "confirmee", "livree"].includes(demande.statut);
-  const lignesDevis = demande.lignes.map((l, i) => ({
-    id: `panier-${i}`,
-    designation: l.produit,
-    quantite: l.quantite,
-    prixUnitaire: devisDejaEnvoye ? (PRIX_DEMO[l.produit] ?? 0) : 0,
-  }));
+  // Devis enregistré : ses lignes. Sinon, les produits du panier, avec les prix à compléter.
+  const devisEnregistre = demande.devisEnregistre;
+  const lignesDevis = devisEnregistre
+    ? demande.devis
+    : demande.lignes.map((l, i) => ({
+        id: `panier-${i}`,
+        designation: l.produit,
+        quantite: l.quantite,
+        prixUnitaire: 0,
+      }));
 
   // Commande confirmée, livrée ou annulée : le devis ne se modifie plus
   const devisVerrouille = statut === "confirmee" || terminee;
@@ -165,10 +169,16 @@ export default function DevisPanierDetail({
             <CardBody>
               <DevisEditor
                 lignesInitiales={lignesDevis}
+                // Devis déjà enregistré : SON taux ; sinon le taux par défaut des Paramètres
+                tauxTvaInitial={devisEnregistre?.tauxTva}
                 reglages={reglagesDevis}
-                // En attendant la partie 2 : produits et date fictifs, pas d'enregistrement (démo)
                 produits={produits}
-                date={MAINTENANT.toISOString()}
+                // Date du devis : celle du dernier enregistrement (aujourd'hui s'il n'a jamais été enregistré)
+                date={devisEnregistre?.dateModification ?? maintenant}
+                dernierEnregistrement={
+                  devisEnregistre && { date: devisEnregistre.dateModification, par: devisEnregistre.enregistrePar }
+                }
+                // Pas encore de fonction « enregistrer » : « Enregistrer le devis » reste en démo jusqu'à P2
                 lectureSeule={devisVerrouille}
                 // « DV- » + référence de la demande : DV-DP-2026-006 (jamais le même qu'une étude)
                 numero={`DV-${demande.reference}`}
@@ -229,6 +239,32 @@ export default function DevisPanierDetail({
             </Card>
           )}
 
+          {/* Historique des statuts (du plus récent au plus ancien) */}
+          <Card>
+            <CardHeader title="Historique" />
+            <CardBody>
+              <ol className="relative space-y-4 border-l-2 border-(--line) pl-5">
+                {[...demande.historique].reverse().map((h, i) => (
+                  <li key={`${h.statut}-${i}`} className="relative">
+                    {/* Point sur la ligne verticale : doré pour l'étape la plus récente */}
+                    <span
+                      className={cn(
+                        "absolute -left-6.75 top-1 h-3 w-3 rounded-full border-2 border-white",
+                        i === 0 ? "bg-(--gold)" : "bg-(--forest-soft)",
+                      )}
+                    />
+                    <p className="text-sm font-semibold text-(--ink)">{DEVIS_PANIER_STATUTS[h.statut].label}</p>
+                    <p className="text-xs text-(--slate)">
+                      {formatDate(h.date)}
+                      {/* Qui a fait le changement ; la 1re étape vient du panier du site */}
+                      {h.auteur ? ` · par ${h.auteur}` : h.statut === "nouvelle" ? " · reçue depuis le site" : ""}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            </CardBody>
+          </Card>
+
           <Card>
             <CardHeader title="Coordonnées" />
             <CardBody className="space-y-3">
@@ -244,7 +280,7 @@ export default function DevisPanierDetail({
       {livraisonOuverte && (
         <LivraisonStock
           demande={demande}
-          produits={produits}
+          produits={produitsDemo}
           onClose={() => setLivraisonOuverte(false)}
           onConfirmer={confirmerLivraison}
         />

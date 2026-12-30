@@ -11,7 +11,7 @@ import { messages } from "./messages";
 export const navCounters: NavCounters = {
   etudes: etudes.filter((e) => e.statut === "nouveau").length, // remplacé par la base dans (admin)/layout.tsx
   messages: messages.filter((m) => m.statut === "non_lu").length, // remplacé par la base dans (admin)/layout.tsx
-  devisPanier: devisPanier.filter((d) => d.statut === "nouvelle").length,
+  devisPanier: devisPanier.filter((d) => d.statut === "nouvelle").length, // remplacé par la base dans (admin)/layout.tsx
   // Stock : nombre de modèles en rupture ou en stock faible (les alertes à traiter)
   stock: produits
     .flatMap((p) => lignesStock(p).map((l) => etatStock(l.stock, p.seuilAlerte)))

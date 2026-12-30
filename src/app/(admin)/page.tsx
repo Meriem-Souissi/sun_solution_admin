@@ -16,7 +16,7 @@ import {
 } from "@/lib/statuts";
 import { ETAT_STOCK, etatStock, lignesStock } from "@/lib/stock";
 import { produits } from "@/mocks/equipements";
-import { devisPanier } from "@/mocks/devisPanier";
+import { lireResumeDevisPanier } from "@/lib/donnees/devisPanier";
 import { lireResumeEtudes } from "@/lib/donnees/etudes";
 import { lireResumeMessages } from "@/lib/donnees/messages";
 import type { TypeProjet } from "@/types";
@@ -24,25 +24,26 @@ import { verifierSession } from "@/lib/session";
 
 /*
   Tableau de bord : vue d'ensemble.
-  Les études et les messages viennent de la base ; le reste (devis panier, produits, stock)
-  est encore calculé à partir des données fictives.
+  Les études, les devis panier et les messages viennent de la base ;
+  les produits et le stock sont encore calculés à partir des données fictives.
 */
 
 export default async function DashboardPage() {
-  // Données de démo (pas encore dans la base) : contrôle de session ici.
-  // Il passera dans src/lib/donnees/ avec le back-end de cette page.
+  // Produits et stock encore fictifs (pas encore lus dans src/lib/donnees/) : contrôle de session ici.
   await verifierSession();
 
   /* ---------- 1. Chiffres clés ---------- */
   // Lus dans la base, en même temps :
   // - études : à traiter, reçues ce mois-ci, répartitions, 5 dernières, données du graphique ;
-  // - messages : non lus, ceux en retard (+48h, NON LUS seulement), 5 derniers.
-  const [resumeEtudes, resumeMessages] = await Promise.all([lireResumeEtudes(), lireResumeMessages()]);
+  // - messages : non lus, ceux en retard (+48h, NON LUS seulement), 5 derniers ;
+  // - devis panier : demandes « Nouvelle » et total.
+  const [resumeEtudes, resumeMessages, resumeDevisPanier] = await Promise.all([
+    lireResumeEtudes(),
+    lireResumeMessages(),
+    lireResumeDevisPanier(),
+  ]);
   const maintenant = new Date(); // heure réelle (« il y a 3 h », délais, date du jour)
 
-  const devisEnAttente = devisPanier.filter(
-    (d) => d.statut === "nouvelle",
-  ).length;
   const produitsEnLigne = produits.filter(
     (p) => p.visibilite === "en_ligne",
   ).length;
@@ -81,7 +82,7 @@ export default async function DashboardPage() {
       <PageHeader
         eyebrow={dateDuJour}
         title="Tableau de bord"
-        description="Vue d'ensemble de l'activité Sun Solution (devis panier, produits et stock : données fictives)."
+        description="Vue d'ensemble de l'activité Sun Solution (produits et stock : données fictives)."
         actions={
           <>
             {/* Raccourcis vers les formulaires d'ajout */}
@@ -117,10 +118,10 @@ export default async function DashboardPage() {
         />
         <StatCard
           label="Devis panier en attente"
-          value={devisEnAttente}
+          value={resumeDevisPanier.enAttente}
           icon="cart"
           accent="terracotta"
-          trend={`${devisPanier.length} demandes au total`}
+          trend={`${resumeDevisPanier.total} demande${resumeDevisPanier.total > 1 ? "s" : ""} au total`}
         />
         <StatCard
           label="Produits en ligne"

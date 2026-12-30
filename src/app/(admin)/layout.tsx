@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import AdminShell from "@/components/layout/AdminShell";
+import { compterDemandesNouvelles } from "@/lib/donnees/devisPanier";
 import { compterEtudesNouvelles } from "@/lib/donnees/etudes";
 import { compterMessagesNonLus } from "@/lib/donnees/messages";
 import { verifierSession } from "@/lib/session";
@@ -18,10 +19,14 @@ import { navCounters } from "@/mocks/admin";
 export default async function AdminLayout({ children }: { children: ReactNode }) {
   const { nom, email } = await verifierSession();
 
-  // Pastilles du menu : « Études » et « Messages » viennent de la base (lus en même temps),
-  // les autres sont encore des données de démo
-  const [etudes, messages] = await Promise.all([compterEtudesNouvelles(), compterMessagesNonLus()]);
-  const compteurs = { ...navCounters, etudes, messages };
+  // Pastilles du menu : « Études », « Devis (panier) » et « Messages » viennent de la base
+  // (lus en même temps), les autres sont encore des données de démo
+  const [etudes, devisPanier, messages] = await Promise.all([
+    compterEtudesNouvelles(),
+    compterDemandesNouvelles(),
+    compterMessagesNonLus(),
+  ]);
+  const compteurs = { ...navCounters, etudes, devisPanier, messages };
 
   // On ne transmet au navigateur QUE le nom et l'e-mail (et les nombres des pastilles)
   return (

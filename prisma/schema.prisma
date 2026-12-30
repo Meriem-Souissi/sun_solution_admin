@@ -14,7 +14,7 @@
 //  Partie 5 : connexion (comptes admin, sessions, liens « mot de passe oublié »).
 //  Partie 6 : messages du formulaire de contact et réponses envoyées.
 //  Partie 7 : demandes d'étude et leurs devis.
-//  Les autres tables (devis panier…) viendront ensuite.
+//  Partie 8 : demandes de devis envoyées depuis le panier du site.
 // =====================================================================
 
 generator client {
@@ -526,16 +526,22 @@ model DocumentEtude {
 }
 
 // ---------------------------------------------------------------------
-//  Devis d'une étude. Le taux de TVA est enregistré SUR le devis :
+//  Devis (prix) d'une étude OU d'une demande panier (partie 8).
+//  Le taux de TVA est enregistré SUR le devis :
 //  si la TVA change un jour dans les Paramètres, les anciens devis gardent la leur.
+//  Règle écrite dans la base (contrainte CHECK, ajoutée à la main dans la migration
+//  « demandes_panier », car Prisma ne sait pas l'exprimer ici) :
+//  EXACTEMENT un des deux liens (etudeId, demandePanierId) est rempli.
 // ---------------------------------------------------------------------
 model Devis {
-  id               String       @id @default(cuid())
-  tauxTva          Decimal      @db.Decimal(5, 2) // en %, 2 décimales au plus
-  dateModification DateTime     @updatedAt // date du dernier enregistrement (sert aussi à repérer un enregistrement fait entre-temps)
+  id               String         @id @default(cuid())
+  tauxTva          Decimal        @db.Decimal(5, 2) // en %, 2 décimales au plus
+  dateModification DateTime       @updatedAt // date du dernier enregistrement (sert aussi à repérer un enregistrement fait entre-temps)
   enregistrePar    String? // nom de l'admin du dernier enregistrement (vide pour les devis de démo)
-  etudeId          String       @unique // @unique : un seul devis par étude
-  etude            Etude        @relation(fields: [etudeId], references: [id], onDelete: Cascade)
+  etudeId          String?        @unique // @unique : un seul devis par étude
+  etude            Etude?         @relation(fields: [etudeId], references: [id], onDelete: Cascade)
+  demandePanierId  String?        @unique // un seul devis par demande panier
+  demandePanier    DemandePanier? @relation(fields: [demandePanierId], references: [id], onDelete: Cascade)
   lignes           LigneDevis[]
 
   @@map("devis")
@@ -560,11 +566,77 @@ model LigneDevis {
 //  « ET-2026 » → 18 veut dire que la prochaine étude sera ET-2026-019.
 //  PostgreSQL augmente le compteur en une seule opération : deux demandes
 //  arrivées à la même seconde n'auront jamais le même numéro.
-//  Une nouvelle série par année (ET-2027 repart de 1) ; resservira pour « DP-… ».
+//  Une nouvelle série par année (ET-2027 repart de 1). Sert aussi aux « DP-… » (partie 8).
 // ---------------------------------------------------------------------
 model CompteurReference {
   nom    String @id // ex. « ET-2026 »
   valeur Int // dernier numéro donné
 
   @@map("compteurs_references")
+}
+
+// =====================================================================
+//  Partie 8 : demandes de devis envoyées depuis le panier du site
+//  (le client choisit des produits, l'équipe envoie un devis, puis livre)
+//  Nom « demande panier » dans la base, pour ne pas confondre avec la table
+//  « devis » qui contient les PRIX. Dans l'admin : menu « Devis (panier) ».
+// =====================================================================
+
+// Étapes d'une demande panier (même liste que DevisPanierStatut dans src/types)
+enum DevisPanierStatut {
+  nouvelle
+  devis_envoye
+  confirmee
+  livree
+  annulee // possible tant que la commande n'est pas livrée
+}
+
+model DemandePanier {
+  id           String            @id @default(cuid())
+  reference    String            @unique // ex. « DP-2026-006 » (numéro donné par la table compteurs_references)
+  nom          String
+  telephone    String
+  email        String
+  adresse      String
+  message      String? // commentaire facultatif du client
+  statut       DevisPanierStatut @default(nouvelle)
+  bonLivraison String? // n° du bon de livraison remis au client (rempli à la livraison)
+  // Empreinte de l'adresse IP du visiteur (anti-spam du formulaire), jamais l'adresse elle-même
+  ipEmpreinte  String?
+  dateCreation DateTime          @default(now())
+
+  lignes     LignePanier[] // ce que le client a mis dans son panier (ne change jamais)
+  historique HistoriquePanier[]
+  devis      Devis? // les prix : un devis au maximum par demande
+
+  @@index([statut]) // filtre « statut » et compteur du menu
+  @@index([dateCreation]) // tri du plus récent au plus ancien
+  @@index([ipEmpreinte, dateCreation]) // limite d'envois par visiteur
+  @@map("demandes_panier")
+}
+
+// Un produit du panier, tel que le client l'a demandé (le devis peut ensuite être différent)
+model LignePanier {
+  id        String        @id @default(cuid())
+  position  Int // ordre dans le panier (0, 1, 2…)
+  produit   String // nom du modèle (ou du produit s'il n'a pas de modèle), au moment de la demande
+  quantite  Int
+  demandeId String
+  demande   DemandePanier @relation(fields: [demandeId], references: [id], onDelete: Cascade)
+
+  @@index([demandeId])
+  @@map("lignes_panier")
+}
+
+// Changement de statut d'une demande panier (qui, quand)
+model HistoriquePanier {
+  id        String            @id @default(cuid())
+  statut    DevisPanierStatut
+  date      DateTime          @default(now())
+  auteur    String? // nom de l'admin ; vide = demande reçue depuis le site
+  demandeId String
+  demande   DemandePanier     @relation(fields: [demandeId], references: [id], onDelete: Cascade)
+
+  @@index([demandeId])
+  @@map("historique_panier")
 }

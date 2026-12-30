@@ -1,13 +1,12 @@
 import DevisPanierList from "@/components/devisPanier/DevisPanierList";
-import { devisPanier } from "@/mocks/devisPanier";
-import { verifierSession } from "@/lib/session";
+import { listerDemandesPanier } from "@/lib/donnees/devisPanier";
 
 export const metadata = { title: "Devis (panier)" };
 
 export default async function DevisPanierPage() {
-  // Données de démo (pas encore dans la base) : contrôle de session ici.
-  // Il passera dans src/lib/donnees/ avec le back-end de cette page.
-  await verifierSession();
+  // Toutes les demandes, lues dans la base (contrôle de session fait dans listerDemandesPanier).
+  // Chargées en une fois : les onglets, la recherche et le tri se font dans le navigateur.
+  const demandes = await listerDemandesPanier();
 
-  return <DevisPanierList demandes={devisPanier} />;
+  return <DevisPanierList demandes={demandes} />;
 }

@@ -14,7 +14,7 @@ import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/format";
 import { correspond } from "@/lib/recherche";
 import { ETAT_STOCK, etatStock, lignesStock, type EtatStock } from "@/lib/stock";
-import type { DevisPanier, MouvementStock, Produit, Tone, TypeMouvement } from "@/types";
+import type { MouvementStock, Produit, ReferenceDevisPanier, Tone, TypeMouvement } from "@/types";
 // « as » : on renomme l'action pour ne pas la confondre avec la fonction de la page du même nom
 import {
   enregistrerCorrection as enregistrerCorrectionServeur,
@@ -61,7 +61,7 @@ export default function StockPage({
   produitsInitiaux: Produit[];
   mouvementsInitiaux: MouvementStock[];
   categories: string[]; // liste du filtre « Catégorie » (lue dans la base par la page)
-  devis: DevisPanier[];
+  devis: ReferenceDevisPanier[]; // demandes panier (id + référence) : liens « DP-… » des sorties
   produitIdInitial?: string; // vient de l'adresse /stock?produit=… (lien de la fiche produit)
 }) {
   const toast = useToast();
@@ -543,7 +543,7 @@ function Quantite({ valeur }: { valeur: number }) {
 }
 
 // Référence (lien vers le devis pour une sortie) et motif (fournisseur, client, raison)
-function ReferenceMotif({ mouvement, devis }: { mouvement: MouvementStock; devis: DevisPanier[] }) {
+function ReferenceMotif({ mouvement, devis }: { mouvement: MouvementStock; devis: ReferenceDevisPanier[] }) {
   // Une référence « DP-… » correspond à un devis : on retrouve son identifiant pour faire un lien
   const devisLie = devis.find((d) => d.reference === mouvement.reference);
 

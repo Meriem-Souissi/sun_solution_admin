@@ -142,7 +142,21 @@ export type DevisPanier = {
   message?: string; // commentaire facultatif du client
   statut: DevisPanierStatut;
   dateCreation: string; // date ISO
+  bonLivraison?: string; // n° du bon de livraison remis au client (commande livrée)
 };
+
+/** Fiche complète d'une demande panier : en plus, l'historique, le devis et les sorties de stock. */
+export type DevisPanierDetail = DevisPanier & {
+  // auteur : nom de l'admin ; null = étape automatique (demande reçue depuis le site)
+  historique: { statut: DevisPanierStatut; date: string; auteur: string | null }[];
+  devis: LigneDevis[]; // lignes du devis enregistré (vide s'il n'y en a pas encore)
+  // Devis enregistré : taux de TVA, date et auteur du dernier enregistrement (absent sinon)
+  devisEnregistre?: { tauxTva: number; dateModification: string; enregistrePar: string | null };
+  sorties: MouvementStock[]; // sorties de stock de cette commande (référence DP-…), à la livraison
+};
+
+/** Juste de quoi faire un lien « DP-2026-002 » → /devis-panier/2 (page Stock). */
+export type ReferenceDevisPanier = Pick<DevisPanier, "id" | "reference">;
 
 /* ---------------- Contenu du site ---------------- */
 
