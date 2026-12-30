@@ -1,6 +1,8 @@
 import type { CategorieProjet, Projet } from "@/types";
 
-/* Projets fictifs — repris de la page /projets du site public. */
+/* Projets RÉELS de Sun Solution — repris tels quels de la page /projets du site public
+   (titres, puissances, descriptions, images, et le même ordre d'affichage).
+   Seul le dernier (pompage-kairouan) est un brouillon d'exemple, jamais affiché sur le site. */
 
 export const CATEGORIES_PROJET: CategorieProjet[] = ["Centrale", "Résidentiel", "Collectivité", "Agriculture", "Off-Grid"];
 
@@ -20,9 +22,9 @@ export const projets: Projet[] = [
     titre: "Autoconsommation Résidentielle",
     categorie: "Résidentiel",
     gouvernorat: "Tunis",
-    puissanceKwc: 2.2,
+    puissanceKwc: 2.7,
     description: "Installation en toiture plate avec revente du surplus.",
-    image: "/images/projets/résidentiel.jpg",
+    image: "/images/projets/residentiel.jpg",
     statut: "publie",
   },
   {
@@ -32,7 +34,7 @@ export const projets: Projet[] = [
     gouvernorat: "Zaghouan",
     puissanceKwc: 11,
     description: "Système autonome de luminaires LED par modules solaires.",
-    image: "/images/projets/eclairage public.jpg",
+    image: "/images/projets/eclairage-public.jpg",
     statut: "publie",
   },
   {
@@ -40,7 +42,7 @@ export const projets: Projet[] = [
     titre: "Pompage Solaire Photovoltaïque",
     categorie: "Agriculture",
     gouvernorat: "Gafsa",
-    puissanceKwc: 50,
+    puissanceKwc: 52,
     description: "Extraction et distribution d'eau automatisée pour l'irrigation.",
     image: "/images/projets/pompage.jpg",
     statut: "publie",
@@ -52,19 +54,8 @@ export const projets: Projet[] = [
     gouvernorat: "Mahdia",
     puissanceKwc: 5.5,
     description:
-      "Système autonome d'alimentation électrique d'une habitation par modules solaires photovoltaïques Off-Grid.",
+      "Système autonome d’alimentation électrique d’une habitation par modules solaires photovoltaïques Off-Grid.",
     image: "/images/projets/installation-off-grid.jpg",
-    statut: "publie",
-  },
-  {
-    id: "centrale-mecano",
-    titre: "Centrale Solaire Photovoltaïque",
-    categorie: "Centrale",
-    gouvernorat: "Zaghouan",
-    puissanceKwc: 165,
-    description:
-      "Réalisation et accompagnement des projets de centrales photovoltaïques sous le régime d'autorisation, de l'étude à la mise en service.",
-    image: "/images/projets/centrale.jpg",
     statut: "publie",
   },
   {
@@ -74,8 +65,19 @@ export const projets: Projet[] = [
     gouvernorat: "Gafsa",
     puissanceKwc: 504,
     description:
-      "Réalisation et accompagnement des projets de centrales photovoltaïques sous le régime d'autorisation, de l'étude à la mise en service.",
-    image: "/images/projets/centrale.jpg",
+      "Réalisation et accompagnement des projets de centrales photovoltaïques sous le régime d’autoproduction, de l’étude à la mise en service.",
+    image: "/images/projets/centrale-gafsa.jpg",
+    statut: "publie",
+  },
+  {
+    id: "centrale-mecano",
+    titre: "Centrale Solaire Photovoltaïque",
+    categorie: "Centrale",
+    gouvernorat: "Zaghouan",
+    puissanceKwc: 165,
+    description:
+      "Réalisation et accompagnement des projets de centrales photovoltaïques sous le régime d’autoproduction, de l’étude à la mise en service.",
+    image: "/images/projets/centrale-zaghouan.jpg",
     statut: "publie",
   },
   {
