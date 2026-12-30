@@ -309,15 +309,16 @@ model Parametres {
 //  Créé avec « npm run admin:creer » (jamais dans le seed ni dans le code).
 // ---------------------------------------------------------------------
 model Admin {
-  id                 String    @id @default(cuid())
+  id                 String                       @id @default(cuid())
   nom                String
-  email              String    @unique // toujours enregistré en minuscules
+  email              String                       @unique // toujours enregistré en minuscules
   motDePasseHash     String
-  tentativesEchouees Int       @default(0) // échecs de connexion à la suite
+  tentativesEchouees Int                          @default(0) // échecs de connexion à la suite
   bloqueJusqua       DateTime? // après 5 échecs : connexion refusée jusqu'à cette date
-  dateCreation       DateTime  @default(now())
-  dateModification   DateTime  @updatedAt
+  dateCreation       DateTime                     @default(now())
+  dateModification   DateTime                     @updatedAt
   sessions           Session[]
+  reinitialisations  ReinitialisationMotDePasse[]
 
   @@map("admins")
 }
@@ -393,4 +394,21 @@ model ReponseMessage {
 
   @@index([messageId])
   @@map("reponses_messages")
+}
+
+// ---------------------------------------------------------------------
+//  Lien « Mot de passe oublié » (une demande = une ligne).
+//  L'e-mail contient un jeton aléatoire ; la base n'en garde que l'EMPREINTE (SHA-256),
+//  comme pour les sessions. Valable 30 minutes, une seule fois.
+// ---------------------------------------------------------------------
+model ReinitialisationMotDePasse {
+  id           String   @id @default(cuid())
+  jetonHash    String   @unique // empreinte SHA-256 du jeton du lien
+  adminId      String
+  admin        Admin    @relation(fields: [adminId], references: [id], onDelete: Cascade) // compte supprimé → ses liens aussi
+  expireLe     DateTime // au-delà (ou annulé par une nouvelle demande) : lien refusé
+  dateCreation DateTime @default(now())
+
+  @@index([adminId, dateCreation]) // « 3 demandes par heure » et ménage des anciennes demandes
+  @@map("reinitialisations_mot_de_passe")
 }

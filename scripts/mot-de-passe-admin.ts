@@ -1,6 +1,6 @@
 /*
   Remet un nouveau mot de passe à un compte administrateur, depuis le terminal
-  (en attendant le « mot de passe oublié » par e-mail).
+  (solution de secours si l'e-mail « Mot de passe oublié » ne peut pas partir).
 
   Lancement :  npm run admin:mot-de-passe
 

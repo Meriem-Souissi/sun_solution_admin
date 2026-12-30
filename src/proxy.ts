@@ -11,12 +11,15 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { NOM_COOKIE_SESSION } from "@/lib/connexion";
 
+// Pages ouvertes SANS être connecté : la connexion, et le lien « Mot de passe oublié »
+const PAGES_PUBLIQUES = ["/connexion", "/reinitialiser"];
+
 export function proxy(requete: NextRequest) {
   const { pathname, search } = requete.nextUrl;
 
-  // Pas de cookie et pas déjà sur /connexion → page de connexion,
+  // Pas de cookie et pas sur une page publique → page de connexion,
   // en retenant la page demandée (?suite=) pour y revenir après la connexion.
-  if (!requete.cookies.has(NOM_COOKIE_SESSION) && pathname !== "/connexion") {
+  if (!requete.cookies.has(NOM_COOKIE_SESSION) && !PAGES_PUBLIQUES.includes(pathname)) {
     const url = new URL("/connexion", requete.url);
     if (pathname !== "/") url.searchParams.set("suite", pathname + search);
     return NextResponse.redirect(url);

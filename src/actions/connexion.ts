@@ -3,7 +3,7 @@
 /* ------------------------------------------------------------------
    Server Actions de connexion et de déconnexion.
 
-   Ce sont les SEULES actions accessibles sans être connecté
+   Avec motDePasseOublie.ts, ce sont les SEULES actions accessibles sans être connecté
    (il faut bien pouvoir se connecter !).
 ------------------------------------------------------------------ */
 

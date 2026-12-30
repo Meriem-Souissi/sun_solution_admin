@@ -60,8 +60,10 @@ export default async function ConnexionPage({ searchParams }: PageProps<"/connex
   // Déjà connecté → tableau de bord (redirect() en dehors de tout try/catch)
   if (await estDejaConnecte()) redirect("/");
 
-  // Page demandée avant d'arriver ici (ajoutée par proxy.ts), revérifiée par seConnecter
-  const { suite } = await searchParams;
+  // suite   : page demandée avant d'arriver ici (ajoutée par proxy.ts), revérifiée par seConnecter
+  // ecran   : "oubli" quand on vient du bouton « Demander un nouveau lien » (/reinitialiser)
+  // modifie : présent juste après un nouveau mot de passe → message de succès
+  const { suite, ecran, modifie } = await searchParams;
   const chiffres = await lireChiffres();
 
   return (
@@ -125,7 +127,11 @@ export default async function ConnexionPage({ searchParams }: PageProps<"/connex
           <div className="mb-8 flex justify-center lg:hidden">
             <Image src="/images/logo.png" alt="Sun Solution" width={110} height={110} priority />
           </div>
-          <LoginForm suite={typeof suite === "string" ? suite : undefined} />
+          <LoginForm
+            suite={typeof suite === "string" ? suite : undefined}
+            ecranInitial={ecran === "oubli" ? "oubli" : "connexion"}
+            motDePasseModifie={modifie === "1"}
+          />
         </div>
       </div>
     </div>

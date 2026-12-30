@@ -5,23 +5,30 @@ import Button from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Field";
 import Icon from "@/components/ui/Icon";
 import { seConnecter } from "@/actions/connexion";
+import { demanderLienReinitialisation } from "@/actions/motDePasseOublie";
 import { EMAIL_REGEX } from "@/lib/validation";
 
 /*
   Formulaire de connexion : vérifié par la Server Action seConnecter
   (compte dans la base, mot de passe comparé au hash, blocage après 5 échecs).
 
-  Deux écrans dans le même composant :
+  Trois écrans dans le même composant :
   - "connexion" : e-mail + mot de passe
-  - "oubli"     : mot de passe oublié (contacter le responsable technique,
-                  en attendant l'envoi d'e-mails)
+  - "oubli"     : mot de passe oublié → e-mail du compte → « Envoyer le lien »
+  - "envoye"    : confirmation (toujours la même, que le compte existe ou non)
 */
 
-type Ecran = "connexion" | "oubli";
+export type Ecran = "connexion" | "oubli" | "envoye";
 
-// suite : page où revenir après la connexion (vérifiée côté serveur par seConnecter)
-export default function LoginForm({ suite }: { suite?: string }) {
-  const [ecran, setEcran] = useState<Ecran>("connexion");
+type LoginFormProps = {
+  suite?: string; // page où revenir après la connexion (vérifiée côté serveur par seConnecter)
+  ecranInitial?: Ecran; // "oubli" quand on arrive par « Demander un nouveau lien »
+  motDePasseModifie?: boolean; // vrai juste après un nouveau mot de passe (page /reinitialiser)
+};
+
+export default function LoginForm({ suite, ecranInitial = "connexion", motDePasseModifie = false }: LoginFormProps) {
+  const [ecran, setEcran] = useState<Ecran>(ecranInitial);
+  const [succes, setSucces] = useState(motDePasseModifie ? "Mot de passe modifié. Connectez-vous avec votre nouveau mot de passe." : "");
   const [email, setEmail] = useState("");
   const [motDePasse, setMotDePasse] = useState("");
   const [afficherMdp, setAfficherMdp] = useState(false);
@@ -59,30 +66,99 @@ export default function LoginForm({ suite }: { suite?: string }) {
     }
   }
 
-  // Change d'écran en effaçant l'éventuel message d'erreur
+  // « Envoyer le lien » (écran mot de passe oublié)
+  async function handleOubli(e: FormEvent) {
+    e.preventDefault();
+
+    if (!EMAIL_REGEX.test(email)) {
+      setErreur("Veuillez saisir une adresse e-mail valide.");
+      return;
+    }
+
+    setErreur("");
+    setChargement(true);
+    try {
+      // Réponse toujours « ok » si l'adresse est bien écrite : l'e-mail part ensuite, côté serveur
+      const resultat = await demanderLienReinitialisation(email);
+      if (resultat.ok) setEcran("envoye");
+      else setErreur(resultat.erreur);
+    } catch {
+      setErreur("Envoi impossible pour le moment. Réessayez dans quelques instants.");
+    }
+    setChargement(false);
+  }
+
+  // Change d'écran en effaçant les éventuels messages
   function allerA(nouvelEcran: Ecran) {
     setErreur("");
+    setSucces("");
     setEcran(nouvelEcran);
   }
 
-  /* ---------- Écran : mot de passe oublié ---------- */
-  // En attendant le service d'e-mail : pas de faux « e-mail envoyé »,
-  // le mot de passe est remis par le responsable technique (npm run admin:mot-de-passe).
-  if (ecran === "oubli") {
+  /* ---------- Écran : e-mail envoyé ---------- */
+  // Même message que le compte existe ou non : on ne révèle pas quelles adresses ont un compte.
+  if (ecran === "envoye") {
     return (
       <div className="animate-step-in admin-card space-y-5 p-8">
         <div>
           <p className="section-title mb-2">Mot de passe oublié</p>
-          <h2 className="text-2xl font-bold text-(--ink)">Réinitialiser l&apos;accès</h2>
+          <h2 className="text-2xl font-bold text-(--ink)">Vérifiez vos e-mails</h2>
         </div>
         <p className="flex items-start gap-2 rounded-[10px] bg-(--sage) px-4 py-3 text-sm text-(--forest)">
-          <Icon name="info" size={16} className="mt-0.5 shrink-0" />
-          Contactez le responsable technique de Sun Solution : il vous donnera un nouveau mot de passe.
+          <Icon name="mail" size={16} className="mt-0.5 shrink-0" />
+          <span>
+            Si un compte existe avec l&apos;adresse <strong>{email.trim()}</strong>, un e-mail vient de lui être
+            envoyé. Le lien qu&apos;il contient est valable 30 minutes.
+          </span>
+        </p>
+        <p className="text-xs text-(--slate)">
+          Rien reçu après quelques minutes ? Vérifiez vos courriers indésirables, ou contactez le
+          responsable technique de Sun Solution.
         </p>
         <Button variant="secondary" icon="chevron-left" className="w-full" onClick={() => allerA("connexion")}>
           Retour à la connexion
         </Button>
       </div>
+    );
+  }
+
+  /* ---------- Écran : mot de passe oublié ---------- */
+  if (ecran === "oubli") {
+    return (
+      <form onSubmit={handleOubli} noValidate className="animate-step-in admin-card space-y-5 p-8">
+        <div>
+          <p className="section-title mb-2">Mot de passe oublié</p>
+          <h2 className="text-2xl font-bold text-(--ink)">Réinitialiser l&apos;accès</h2>
+          <p className="mt-1 text-sm text-(--slate)">
+            Saisissez l&apos;adresse e-mail de votre compte : vous recevrez un lien pour choisir un nouveau mot de passe.
+          </p>
+        </div>
+
+        {erreur && (
+          <p role="alert" className="flex items-center gap-2 rounded-[10px] bg-(--danger-bg) px-4 py-3 text-sm text-(--terracotta)">
+            <Icon name="alert" size={16} />
+            {erreur}
+          </p>
+        )}
+
+        <Field label="Adresse e-mail" htmlFor="email-oubli" required>
+          <Input
+            id="email-oubli"
+            type="email"
+            autoComplete="email"
+            placeholder="vous@sun-sol.tn"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </Field>
+
+        <Button type="submit" variant="sun" className="w-full" disabled={chargement}>
+          {chargement ? "Envoi…" : "Envoyer le lien"}
+        </Button>
+        <Button variant="secondary" icon="chevron-left" className="w-full" onClick={() => allerA("connexion")}>
+          Retour à la connexion
+        </Button>
+      </form>
     );
   }
 
@@ -94,6 +170,14 @@ export default function LoginForm({ suite }: { suite?: string }) {
         <h2 className="text-2xl font-bold text-(--ink)">Connexion</h2>
         <p className="mt-1 text-sm text-(--slate)">Accédez à l&apos;espace de gestion Sun Solution.</p>
       </div>
+
+      {/* Message de succès (après un nouveau mot de passe) */}
+      {succes && !erreur && (
+        <p role="status" className="flex items-center gap-2 rounded-[10px] bg-(--sage) px-4 py-3 text-sm text-(--forest)">
+          <Icon name="check-circle" size={16} />
+          {succes}
+        </p>
+      )}
 
       {/* Message d'erreur général */}
       {erreur && (
