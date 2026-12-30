@@ -36,6 +36,9 @@ export type DevisPanierStatut =
   | "livree"
   | "annulee";
 
+/** Demande panier : livrée à l'adresse du client, ou retirée à l'atelier. */
+export type Reception = "livraison" | "retrait";
+
 /** Nouveautés, projets. */
 export type PublicationStatut = "brouillon" | "publie";
 
@@ -137,7 +140,8 @@ export type DevisPanier = {
   nom: string;
   telephone: string;
   email: string;
-  adresse: string;
+  reception: Reception;
+  adresse?: string; // adresse de livraison ; absente pour un retrait en atelier
   lignes: { produit: string; quantite: number }[]; // produits ajoutés au panier
   message?: string; // commentaire facultatif du client
   statut: DevisPanierStatut;

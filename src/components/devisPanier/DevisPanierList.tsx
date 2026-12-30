@@ -14,7 +14,7 @@ import { cn } from "@/lib/cn";
 import { telechargerCSV } from "@/lib/csv";
 import { formatDate } from "@/lib/format";
 import { champsDevisPanier, correspond } from "@/lib/recherche";
-import { DEVIS_PANIER_STATUTS } from "@/lib/statuts";
+import { DEVIS_PANIER_STATUTS, RECEPTIONS, texteReception } from "@/lib/statuts";
 import type { DevisPanier, DevisPanierStatut } from "@/types";
 
 /* Liste des demandes de devis envoyées depuis le panier du site. */
@@ -83,6 +83,7 @@ export default function DevisPanierList({
         "Nom",
         "Téléphone",
         "E-mail",
+        "Réception",
         "Adresse",
         "Produits",
         "Statut",
@@ -94,7 +95,8 @@ export default function DevisPanierList({
         d.nom,
         d.telephone,
         d.email,
-        d.adresse,
+        RECEPTIONS[d.reception],
+        d.adresse ?? "", // vide pour un retrait en atelier
         resumeProduits(d),
         DEVIS_PANIER_STATUTS[d.statut].label,
         bonLivraison(d),
@@ -126,7 +128,7 @@ export default function DevisPanierList({
       render: (d) => (
         <div>
           <p className="font-semibold">{d.nom}</p>
-          <p className="text-xs text-(--slate)">{d.adresse}</p>
+          <p className="text-xs text-(--slate)">{texteReception(d)}</p>
         </div>
       ),
     },
@@ -249,7 +251,7 @@ export default function DevisPanierList({
                       <StatutEtBon d={d} />
                     </div>
                     <p className="font-semibold text-(--ink)">
-                      {d.nom} <span className="text-xs font-normal text-(--slate)">· {d.adresse}</span>
+                      {d.nom} <span className="text-xs font-normal text-(--slate)">· {texteReception(d)}</span>
                     </p>
                     {/* Résumé des produits : 2 lignes au maximum */}
                     <p className="line-clamp-2 text-sm text-(--ink)">{resumeProduits(d)}</p>

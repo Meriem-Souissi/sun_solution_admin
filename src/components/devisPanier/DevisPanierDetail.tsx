@@ -22,7 +22,7 @@ import PageHeader from "@/components/ui/PageHeader";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime } from "@/lib/format";
-import { DEVIS_PANIER_STATUTS } from "@/lib/statuts";
+import { DEVIS_PANIER_STATUTS, texteReception } from "@/lib/statuts";
 import type { DevisPanierDetail as Demande, DevisPanierStatut, ProduitDevis, ReglagesDevis } from "@/types";
 import LivraisonStock from "./LivraisonStock";
 
@@ -253,7 +253,8 @@ export default function DevisPanierDetail({
                 lectureSeule={devisVerrouille}
                 // « DV- » + référence de la demande : DV-DP-2026-006 (jamais le même qu'une étude)
                 numero={`DV-${demande.reference}`}
-                client={{ nom: demande.nom, adresse: demande.adresse, telephone: demande.telephone, email: demande.email }}
+                // Retrait en atelier : le devis affiche « Retrait en atelier » à la place de l'adresse
+                client={{ nom: demande.nom, adresse: texteReception(demande), telephone: demande.telephone, email: demande.email }}
               />
             </CardBody>
           </Card>
@@ -367,7 +368,8 @@ export default function DevisPanierDetail({
             <CardBody className="space-y-3">
               <Coordonnee icon="phone" valeur={demande.telephone} />
               <Coordonnee icon="mail" valeur={demande.email} />
-              <Coordonnee icon="map-pin" valeur={demande.adresse} />
+              {/* Adresse de livraison, ou « Retrait en atelier » */}
+              <Coordonnee icon="map-pin" valeur={texteReception(demande)} />
             </CardBody>
           </Card>
         </div>

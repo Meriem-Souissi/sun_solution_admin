@@ -23,6 +23,7 @@ export const devisPanier: DevisPanier[] = [
     nom: "Hichem Belhadj",
     telephone: "+216 25 147 258",
     email: "hichem.belhadj@gmail.com",
+    reception: "livraison",
     adresse: "Ben Arous",
     lignes: [
       { produit: "JONSOL 550 Wc", quantite: 8 },
@@ -39,6 +40,7 @@ export const devisPanier: DevisPanier[] = [
     nom: "Société BatiPro",
     telephone: "+216 71 852 963",
     email: "achats@batipro.tn",
+    reception: "livraison",
     adresse: "Tunis",
     lignes: [
       { produit: "Huawei SUN2000 (20 kW)", quantite: 2 },
@@ -55,6 +57,7 @@ export const devisPanier: DevisPanier[] = [
     nom: "Anis Toumi",
     telephone: "+216 98 753 159",
     email: "anis.toumi@gmail.com",
+    reception: "livraison",
     adresse: "Kairouan",
     lignes: [{ produit: "INVT GD100-PV (10 HP)", quantite: 1 }],
     statut: "devis_envoye",
@@ -66,6 +69,7 @@ export const devisPanier: DevisPanier[] = [
     nom: "Rim Ayari",
     telephone: "+216 22 951 357",
     email: "rim.ayari@gmail.com",
+    reception: "livraison",
     adresse: "Sousse",
     lignes: [{ produit: "Huawei LUNA2000 (10 kW)", quantite: 1 }],
     statut: "confirmee",
@@ -77,6 +81,7 @@ export const devisPanier: DevisPanier[] = [
     nom: "Électricité Générale Mrad",
     telephone: "+216 73 369 147",
     email: "eg.mrad@gmail.com",
+    reception: "livraison",
     adresse: "Monastir",
     lignes: [
       { produit: "JONSOL 550 Wc", quantite: 20 },
@@ -91,6 +96,7 @@ export const devisPanier: DevisPanier[] = [
     nom: "Kamel Nasri",
     telephone: "+216 55 258 369",
     email: "kamel.nasri@gmail.com",
+    reception: "livraison",
     adresse: "Nabeul",
     lignes: [{ produit: "Huawei SUN2000 (8 kW)", quantite: 1 }],
     statut: "annulee",

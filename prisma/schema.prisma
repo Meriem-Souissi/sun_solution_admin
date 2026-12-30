@@ -592,13 +592,22 @@ enum DevisPanierStatut {
   annulee // possible tant que la commande n'est pas livrée
 }
 
+// Comment le client récupère sa commande (choix fait dans le panier du site)
+enum Reception {
+  livraison // livrée à l'adresse du client
+  retrait // retirée à l'atelier : pas d'adresse
+}
+
 model DemandePanier {
   id           String            @id @default(cuid())
   reference    String            @unique // ex. « DP-2026-006 » (numéro donné par la table compteurs_references)
   nom          String
   telephone    String
   email        String
-  adresse      String
+  reception    Reception         @default(livraison)
+  // Adresse de livraison ; null pour un retrait en atelier.
+  // Règle CHECK dans la base (migration reception_panier) : livraison → adresse remplie, retrait → pas d'adresse.
+  adresse      String?
   message      String? // commentaire facultatif du client
   statut       DevisPanierStatut @default(nouvelle)
   bonLivraison String? // n° du bon de livraison remis au client (rempli à la livraison)

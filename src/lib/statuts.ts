@@ -3,6 +3,7 @@ import type {
   EtudeStatut,
   MessageStatut,
   PublicationStatut,
+  Reception,
   Tone,
   TypeClient,
   TypeProjet,
@@ -54,6 +55,17 @@ export const DEVIS_PANIER_STATUTS: Record<DevisPanierStatut, StatutInfo> = {
   livree: { label: "Livrée", tone: "success" },
   annulee: { label: "Annulée", tone: "danger" },
 };
+
+// Mode de réception d'une demande panier
+export const RECEPTIONS: Record<Reception, string> = {
+  livraison: "Livraison",
+  retrait: "Retrait en atelier",
+};
+
+/** Ce qu'on affiche à la place de l'adresse : l'adresse de livraison, ou « Retrait en atelier ». */
+export function texteReception(d: { reception: Reception; adresse?: string }) {
+  return d.reception === "retrait" ? RECEPTIONS.retrait : (d.adresse ?? "");
+}
 
 export const PUBLICATION_STATUTS: Record<PublicationStatut, StatutInfo> = {
   brouillon: { label: "Brouillon", tone: "neutral" },

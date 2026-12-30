@@ -71,7 +71,8 @@ export async function creerDevisPanierDemo(tx: Prisma.TransactionClient) {
         nom: d.nom,
         telephone: d.telephone,
         email: d.email,
-        adresse: d.adresse,
+        reception: d.reception,
+        adresse: d.adresse ?? null, // null = retrait en atelier
         message: d.message ?? null,
         statut: d.statut,
         bonLivraison: d.statut === "livree" ? (sortie!.bonLivraison ?? null) : null,

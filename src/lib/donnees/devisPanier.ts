@@ -23,6 +23,7 @@ const CHAMPS_LISTE = {
   nom: true,
   telephone: true,
   email: true,
+  reception: true,
   adresse: true,
   message: true,
   statut: true,
@@ -38,6 +39,7 @@ type LigneListe = Prisma.DemandePanierGetPayload<{ select: typeof CHAMPS_LISTE }
 function versDevisPanier(ligne: LigneListe): DevisPanier {
   return {
     ...ligne,
+    adresse: ligne.adresse ?? undefined, // null (retrait en atelier) → absente
     message: ligne.message ?? undefined,
     bonLivraison: ligne.bonLivraison ?? undefined,
     dateCreation: ligne.dateCreation.toISOString(),
