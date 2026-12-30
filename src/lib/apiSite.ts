@@ -1,7 +1,8 @@
 /* ------------------------------------------------------------------
    Outils communs aux routes du SITE PUBLIC : celles qui reçoivent ses formulaires
    (/api/site/messages, /api/site/devis-panier, /api/site/etudes)
-   et celle qui lui donne le catalogue (/api/site/catalogue).
+   et celles qui lui donnent le catalogue (/api/site/catalogue)
+   et le contenu (/api/site/contenu : projets, nouveautés, coordonnées, chiffres).
    Ces routes n'ont pas de cookie de session : c'est la clé secrète
    CLE_API_SITE_PUBLIC (partagée avec le site public) qui les protège.
 ------------------------------------------------------------------ */
