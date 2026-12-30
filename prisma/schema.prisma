@@ -320,6 +320,7 @@ model Admin {
   dateModification   DateTime                     @updatedAt
   sessions           Session[]
   reinitialisations  ReinitialisationMotDePasse[]
+  notesEtudes        NoteEtude[]
 
   @@map("admins")
 }
@@ -495,12 +496,16 @@ model HistoriqueEtude {
 
 // Note interne de l'équipe (jamais visible par le client)
 model NoteEtude {
-  id      String   @id @default(cuid())
-  texte   String
-  auteur  String // nom de l'admin qui l'a écrite
-  date    DateTime @default(now())
-  etudeId String
-  etude   Etude    @relation(fields: [etudeId], references: [id], onDelete: Cascade)
+  id           String   @id @default(cuid())
+  texte        String
+  auteur       String // nom de l'admin qui l'a écrite (gardé même si son compte est supprimé)
+  // Compte de l'auteur : seul lui peut supprimer la note.
+  // Vide pour les notes de démo, ou si le compte a été supprimé (onDelete: SetNull).
+  auteurId     String?
+  auteurCompte Admin?   @relation(fields: [auteurId], references: [id], onDelete: SetNull)
+  date         DateTime @default(now())
+  etudeId      String
+  etude        Etude    @relation(fields: [etudeId], references: [id], onDelete: Cascade)
 
   @@index([etudeId])
   @@map("notes_etudes")

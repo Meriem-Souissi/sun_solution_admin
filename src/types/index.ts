@@ -59,7 +59,13 @@ export type LigneDevis = {
 };
 
 /** Note interne de l'équipe (auteur = nom de l'admin qui l'a écrite). */
-export type NoteInterne = { id: string; texte: string; date: string; auteur: string };
+export type NoteInterne = {
+  id: string;
+  texte: string;
+  date: string;
+  auteur: string;
+  supprimable?: boolean; // vrai si l'admin connecté en est l'auteur (lui seul peut la supprimer)
+};
 
 /** Demande d'étude (formulaire en 3 étapes de /devis sur le site). */
 export type Etude = {

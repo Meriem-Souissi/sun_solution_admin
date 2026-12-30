@@ -2,7 +2,7 @@
    Lecture des demandes d'étude dans la base (« Data Access Layer »).
 
    Mêmes règles que messages.ts :
-   - lecture seulement (les écritures viendront dans src/actions/etudes.ts) ;
+   - lecture seulement (les écritures sont dans src/actions/etudes.ts) ;
    - même format que les mocks (types Etude et EtudeResume de src/types) ;
    - seulement les champs utiles à l'admin (l'empreinte IP reste sur le serveur).
 ------------------------------------------------------------------ */
@@ -77,7 +77,7 @@ export async function listerEtudes(): Promise<EtudeResume[]> {
  * mais la base n'est interrogée qu'une seule fois pendant cette visite.
  */
 export const trouverEtude = cache(async (id: string): Promise<Etude | null> => {
-  await verifierSession();
+  const admin = await verifierSession(); // l'admin connecté : pour savoir quelles notes il peut supprimer
   await connection();
 
   const ligne = await prisma.etude.findUnique({
@@ -91,7 +91,7 @@ export const trouverEtude = cache(async (id: string): Promise<Etude | null> => {
       // Historique : du plus ancien au plus récent (la fiche l'affiche à l'envers)
       historique: { orderBy: [{ date: "asc" }, { id: "asc" }], select: { statut: true, date: true, auteur: true } },
       // Notes : la plus récente en premier
-      notes: { orderBy: [{ date: "desc" }, { id: "asc" }], select: { id: true, texte: true, auteur: true, date: true } },
+      notes: { orderBy: [{ date: "desc" }, { id: "asc" }], select: { id: true, texte: true, auteur: true, auteurId: true, date: true } },
       devis: {
         select: {
           lignes: {
@@ -112,7 +112,14 @@ export const trouverEtude = cache(async (id: string): Promise<Etude | null> => {
     visiteTechnique: visiteTechnique?.toISOString(),
     documents: documents.map((d) => d.nom),
     historique: historique.map((h) => ({ statut: h.statut, date: h.date.toISOString(), auteur: h.auteur })),
-    notes: notes.map((n) => ({ id: n.id, texte: n.texte, auteur: n.auteur, date: n.date.toISOString() })),
+    // L'identifiant du compte auteur reste sur le serveur : la page reçoit seulement « supprimable »
+    notes: notes.map((n) => ({
+      id: n.id,
+      texte: n.texte,
+      auteur: n.auteur,
+      date: n.date.toISOString(),
+      supprimable: n.auteurId !== null && n.auteurId === admin.id,
+    })),
     // Decimal (nombre exact de la base) → nombre JavaScript, pour l'affichage et les calculs du devis
     devis: (devis?.lignes ?? []).map((l) => ({ ...l, prixUnitaire: Number(l.prixUnitaire) })),
   };

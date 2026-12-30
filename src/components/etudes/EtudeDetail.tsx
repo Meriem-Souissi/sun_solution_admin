@@ -1,12 +1,24 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
+import type { ResultatAction } from "@/actions/equipements";
+import {
+  ajouterNote,
+  changerStatutEtude,
+  planifierVisite,
+  retirerVisite,
+  supprimerEtude,
+  supprimerNote,
+} from "@/actions/etudes";
 import DevisEditor from "@/components/devis/DevisEditor";
+import { demarrerChargement } from "@/components/layout/BarreProgression";
 import { StatusBadge } from "@/components/ui/Badge";
 import Button, { IconButton } from "@/components/ui/Button";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
 import { Field, Input, Select, Textarea } from "@/components/ui/Field";
 import Icon from "@/components/ui/Icon";
+import { ConfirmDialog } from "@/components/ui/Modal";
 import PageHeader from "@/components/ui/PageHeader";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/cn";
@@ -22,15 +34,16 @@ import {
   TYPE_CLIENT_LABELS,
   TYPE_PROJET_LABELS,
 } from "@/lib/statuts";
+import { NOTE_MAX, verifierDateVisite, verifierNote } from "@/lib/validationEtude";
 import type { Etude, EtudeStatut, InfoLigne, ReglagesDevis } from "@/types";
 
 /*
-  Fiche détaillée d'une demande d'étude.
+  Fiche détaillée d'une demande d'étude (lue dans la base par la page).
   - Colonne principale : les 3 étapes du formulaire, les documents, le devis.
   - Colonne de droite : suivi (statut, visite technique), historique, notes.
-  La demande est lue dans la base (src/lib/donnees/etudes.ts).
-  ⚠️ Les boutons (statut, visite, note, devis) ne modifient encore que la page (état local) :
-  ils seront branchés sur la base aux étapes E2 et E3.
+  Statut, visite, notes et suppression sont enregistrés dans la base (src/actions/etudes.ts) :
+  après chaque action, Next réaffiche la fiche avec les données à jour (pas de copie locale).
+  ⚠️ Le bouton « Enregistrer » du devis sera branché à l'étape E3.
 */
 
 export default function EtudeDetail({
@@ -43,12 +56,12 @@ export default function EtudeDetail({
   maintenant: string; // heure de référence calculée par la page (texte ISO)
 }) {
   const toast = useToast();
+  const router = useRouter();
 
-  // Données modifiables du dossier
-  const [statut, setStatut] = useState<EtudeStatut>(etude.statut);
-  const [historique, setHistorique] = useState(etude.historique);
-  const [notes, setNotes] = useState(etude.notes);
-  const [visite, setVisite] = useState(etude.visiteTechnique ?? "");
+  // Données affichées : celles de la base (props). Après une action, revalidatePath()
+  // fait relire la fiche par le serveur, et ces valeurs se mettent à jour toutes seules.
+  const statut = etude.statut;
+  const visite = etude.visiteTechnique ?? "";
 
   // Valeurs des champs de saisie (avant validation)
   const [statutChoisi, setStatutChoisi] = useState<EtudeStatut>(etude.statut);
@@ -57,36 +70,80 @@ export default function EtudeDetail({
   );
   const [nouvelleNote, setNouvelleNote] = useState("");
 
-  /* ---------- Actions ---------- */
+  // Une action est en cours : tous les boutons sont grisés (pas de double clic)
+  const [enCours, setEnCours] = useState(false);
+  // Fenêtres de confirmation : suppression de la demande, ou de la note dont l'id est gardé ici
+  const [confirmerSuppression, setConfirmerSuppression] = useState(false);
+  const [noteASupprimer, setNoteASupprimer] = useState<string | null>(null);
+
+  /* ---------- Actions (enregistrées dans la base) ---------- */
+
+  // Appelle une Server Action en grisant les boutons, puis affiche le toast.
+  // Renvoie true si l'action a réussi.
+  async function appeler(action: () => Promise<ResultatAction>, confirmation: string) {
+    setEnCours(true);
+    let resultat: ResultatAction;
+    try {
+      resultat = await action();
+    } catch {
+      resultat = { ok: false, erreur: "Le serveur ne répond pas. Vérifiez votre connexion." };
+    }
+    setEnCours(false);
+
+    if (!resultat.ok) {
+      toast(resultat.erreur, "error");
+      return false;
+    }
+    toast(confirmation);
+    return true;
+  }
 
   function changerStatut() {
     if (statutChoisi === statut) return;
-    setStatut(statutChoisi);
-    // On ajoute le changement à l'historique
-    setHistorique([
-      ...historique,
-      { statut: statutChoisi, date: new Date().toISOString(), auteur: null }, // démo : pas encore enregistré
-    ]);
-    toast(`Statut mis à jour : ${ETUDE_STATUTS[statutChoisi].label} (démo)`);
+    // On envoie aussi le statut AFFICHÉ : le serveur refuse si quelqu'un l'a changé entre-temps
+    appeler(
+      () => changerStatutEtude(etude.id, statut, statutChoisi),
+      `Statut mis à jour : ${ETUDE_STATUTS[statutChoisi].label}`,
+    );
   }
 
   function enregistrerVisite() {
     if (!champVisite) return;
-    setVisite(depuisChampDate(champVisite));
-    toast("Visite technique enregistrée (démo)");
+    const dateIso = depuisChampDate(champVisite);
+    // Même règle que le serveur, pour un message immédiat (de 1 an avant à 2 ans après)
+    const erreur = verifierDateVisite(dateIso);
+    if (erreur) {
+      toast(erreur, "error");
+      return;
+    }
+    appeler(() => planifierVisite(etude.id, dateIso), "Visite technique enregistrée");
   }
 
-  function ajouterNote() {
-    if (!nouvelleNote.trim()) return;
-    const note = {
-      id: `note-${notes.length + 1}`,
-      texte: nouvelleNote.trim(),
-      date: new Date().toISOString(),
-      auteur: "", // démo : pas encore enregistré
-    };
-    setNotes([note, ...notes]); // la plus récente en premier
-    setNouvelleNote("");
-    toast("Note ajoutée (démo)");
+  async function annulerVisite() {
+    const ok = await appeler(() => retirerVisite(etude.id), "Visite technique retirée");
+    if (ok) setChampVisite("");
+  }
+
+  async function ajouterLaNote() {
+    const erreur = verifierNote(nouvelleNote);
+    if (erreur) {
+      toast(erreur, "error");
+      return;
+    }
+    const ok = await appeler(() => ajouterNote(etude.id, nouvelleNote), "Note ajoutée");
+    if (ok) setNouvelleNote(""); // en cas d'erreur, le texte reste dans la zone
+  }
+
+  function supprimerLaNote(noteId: string) {
+    appeler(() => supprimerNote(noteId), "Note supprimée");
+  }
+
+  async function supprimerLaDemande() {
+    const ok = await appeler(() => supprimerEtude(etude.id), `Demande ${etude.reference} supprimée`);
+    if (!ok) return;
+    // Retour à la liste ; replace : « Précédent » ne ramène pas sur une fiche supprimée
+    demarrerChargement();
+    router.replace("/etudes");
   }
 
   /* ---------- Liens de contact ---------- */
@@ -289,7 +346,7 @@ export default function EtudeDetail({
                   <Button
                     variant="primary"
                     onClick={changerStatut}
-                    disabled={statutChoisi === statut}
+                    disabled={enCours || statutChoisi === statut}
                     className="shrink-0"
                   >
                     OK
@@ -318,13 +375,38 @@ export default function EtudeDetail({
                   <Button
                     variant="primary"
                     onClick={enregistrerVisite}
-                    disabled={!champVisite}
+                    disabled={enCours || !champVisite}
                     className="shrink-0"
                   >
                     OK
                   </Button>
                 </div>
+                {/* Visite annulée : on retire la date enregistrée */}
+                {visite && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon="x"
+                    onClick={annulerVisite}
+                    disabled={enCours}
+                    className="mt-2"
+                  >
+                    Retirer la visite
+                  </Button>
+                )}
               </Field>
+
+              {/* Suppression définitive (doublon, spam…) : demande une confirmation */}
+              <div className="border-t border-(--line) pt-4">
+                <Button
+                  variant="ghost"
+                  icon="trash"
+                  onClick={() => setConfirmerSuppression(true)}
+                  disabled={enCours}
+                >
+                  Supprimer la demande
+                </Button>
+              </div>
             </CardBody>
           </Card>
 
@@ -333,7 +415,7 @@ export default function EtudeDetail({
             <CardHeader title="Historique" />
             <CardBody>
               <ol className="relative space-y-4 border-l-2 border-(--line) pl-5">
-                {[...historique].reverse().map((h, i) => (
+                {[...etude.historique].reverse().map((h, i) => (
                   <li key={`${h.statut}-${i}`} className="relative">
                     {/* Point sur la ligne verticale : doré pour l'étape la plus récente */}
                     <span
@@ -374,31 +456,47 @@ export default function EtudeDetail({
                   placeholder="Ex. : client rappelé, visite confirmée…"
                   value={nouvelleNote}
                   onChange={(e) => setNouvelleNote(e.target.value)}
+                  maxLength={NOTE_MAX}
                 />
                 <Button
                   variant="secondary"
                   size="sm"
                   icon="plus"
-                  onClick={ajouterNote}
-                  disabled={!nouvelleNote.trim()}
+                  onClick={ajouterLaNote}
+                  disabled={enCours || !nouvelleNote.trim()}
                 >
                   Ajouter la note
                 </Button>
               </div>
 
-              {notes.length === 0 ? (
+              {etude.notes.length === 0 ? (
                 <p className="text-sm text-(--slate)">
                   Aucune note pour le moment.
                 </p>
               ) : (
                 <ul className="space-y-3">
-                  {notes.map((n) => (
-                    <li key={n.id} className="rounded-xl bg-(--cream) p-3">
-                      <p className="text-sm text-(--ink)">{n.texte}</p>
-                      <p className="mt-1 text-[11px] text-(--slate)">
-                        {formatDateTime(n.date)}
-                        {n.auteur && ` · ${n.auteur}`}
-                      </p>
+                  {etude.notes.map((n) => (
+                    <li key={n.id} className="flex items-start gap-2 rounded-xl bg-(--cream) p-3">
+                      <div className="min-w-0 flex-1">
+                        {/* whitespace-pre-line : garde les retours à la ligne de la note */}
+                        <p className="whitespace-pre-line wrap-break-word text-sm text-(--ink)">{n.texte}</p>
+                        <p className="mt-1 text-[11px] text-(--slate)">
+                          {formatDateTime(n.date)}
+                          {n.auteur && ` · ${n.auteur}`}
+                        </p>
+                      </div>
+                      {/* Seul l'auteur de la note peut la supprimer */}
+                      {n.supprimable && (
+                        <span className="print:hidden">
+                          <IconButton
+                            icon="trash"
+                            label="Supprimer cette note"
+                            danger
+                            disabled={enCours}
+                            onClick={() => setNoteASupprimer(n.id)}
+                          />
+                        </span>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -407,6 +505,27 @@ export default function EtudeDetail({
           </Card>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirmerSuppression}
+        onClose={() => setConfirmerSuppression(false)}
+        onConfirm={supprimerLaDemande}
+        title="Supprimer cette demande ?"
+        message={`La demande ${etude.reference} de ${etude.nom} sera supprimée définitivement, avec son historique, ses notes, ses documents et son devis.`}
+        confirmLabel="Supprimer"
+        danger
+      />
+      <ConfirmDialog
+        open={noteASupprimer !== null}
+        onClose={() => setNoteASupprimer(null)}
+        onConfirm={() => {
+          if (noteASupprimer) supprimerLaNote(noteASupprimer);
+        }}
+        title="Supprimer cette note ?"
+        message="La note sera supprimée définitivement."
+        confirmLabel="Supprimer"
+        danger
+      />
     </>
   );
 }
