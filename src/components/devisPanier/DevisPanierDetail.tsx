@@ -14,6 +14,7 @@ import { formatDateTime } from "@/lib/format";
 import { DEVIS_PANIER_STATUTS } from "@/lib/statuts";
 import { produits } from "@/mocks/equipements";
 import { PRIX_DEMO } from "@/mocks/devisPanier";
+import { MAINTENANT } from "@/mocks/maintenant";
 import { mouvementsStock } from "@/mocks/mouvementsStock";
 import type { DevisPanier, DevisPanierStatut, MouvementStock, ReglagesDevis } from "@/types";
 import LivraisonStock from "./LivraisonStock";
@@ -165,6 +166,9 @@ export default function DevisPanierDetail({
               <DevisEditor
                 lignesInitiales={lignesDevis}
                 reglages={reglagesDevis}
+                // En attendant la partie 2 : produits et date fictifs, pas d'enregistrement (démo)
+                produits={produits}
+                date={MAINTENANT.toISOString()}
                 lectureSeule={devisVerrouille}
                 // « DV- » + référence de la demande : DV-DP-2026-006 (jamais le même qu'une étude)
                 numero={`DV-${demande.reference}`}

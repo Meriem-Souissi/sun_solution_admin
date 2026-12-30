@@ -6,6 +6,7 @@ import type { ResultatAction } from "@/actions/equipements";
 import {
   ajouterNote,
   changerStatutEtude,
+  enregistrerDevisEtude,
   planifierVisite,
   retirerVisite,
   supprimerEtude,
@@ -35,24 +36,25 @@ import {
   TYPE_PROJET_LABELS,
 } from "@/lib/statuts";
 import { NOTE_MAX, verifierDateVisite, verifierNote } from "@/lib/validationEtude";
-import type { Etude, EtudeStatut, InfoLigne, ReglagesDevis } from "@/types";
+import type { Etude, EtudeStatut, InfoLigne, ProduitDevis, ReglagesDevis } from "@/types";
 
 /*
   Fiche détaillée d'une demande d'étude (lue dans la base par la page).
   - Colonne principale : les 3 étapes du formulaire, les documents, le devis.
   - Colonne de droite : suivi (statut, visite technique), historique, notes.
-  Statut, visite, notes et suppression sont enregistrés dans la base (src/actions/etudes.ts) :
+  Statut, visite, notes, devis et suppression sont enregistrés dans la base (src/actions/etudes.ts) :
   après chaque action, Next réaffiche la fiche avec les données à jour (pas de copie locale).
-  ⚠️ Le bouton « Enregistrer » du devis sera branché à l'étape E3.
 */
 
 export default function EtudeDetail({
   etude,
   reglagesDevis,
+  produits,
   maintenant,
 }: {
   etude: Etude;
   reglagesDevis: ReglagesDevis; // lus dans la base par la page, transmis à l'éditeur de devis
+  produits: ProduitDevis[]; // catalogue (suggestions et stock de l'éditeur de devis)
   maintenant: string; // heure de référence calculée par la page (texte ISO)
 }) {
   const toast = useToast();
@@ -62,6 +64,7 @@ export default function EtudeDetail({
   // fait relire la fiche par le serveur, et ces valeurs se mettent à jour toutes seules.
   const statut = etude.statut;
   const visite = etude.visiteTechnique ?? "";
+  const devisEnregistre = etude.devisEnregistre; // absent si le devis n'a jamais été enregistré
 
   // Valeurs des champs de saisie (avant validation)
   const [statutChoisi, setStatutChoisi] = useState<EtudeStatut>(etude.statut);
@@ -301,7 +304,20 @@ export default function EtudeDetail({
             <CardBody>
               <DevisEditor
                 lignesInitiales={etude.devis}
+                // Devis déjà enregistré : SON taux ; sinon le taux par défaut des Paramètres
+                tauxTvaInitial={devisEnregistre?.tauxTva}
                 reglages={reglagesDevis}
+                produits={produits}
+                // Date du devis : celle du dernier enregistrement (aujourd'hui s'il n'a jamais été enregistré)
+                date={devisEnregistre?.dateModification ?? maintenant}
+                dernierEnregistrement={
+                  devisEnregistre && { date: devisEnregistre.dateModification, par: devisEnregistre.enregistrePar }
+                }
+                // On envoie aussi la date du dernier enregistrement VU : le serveur refuse
+                // si quelqu'un a enregistré ce devis entre-temps
+                enregistrer={(lignes, tauxTva) =>
+                  enregistrerDevisEtude(etude.id, devisEnregistre?.dateModification ?? null, lignes, tauxTva)
+                }
                 // « DV- » + référence de l'étude : DV-ET-2026-006 (jamais le même qu'un devis panier)
                 numero={`DV-${etude.reference}`}
                 client={{

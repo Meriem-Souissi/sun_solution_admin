@@ -436,7 +436,7 @@ export default function Parametres({
                     id="tva"
                     value={devis.tauxTva}
                     onChange={(n) => setDevis({ ...devis, tauxTva: n })}
-                    // Taux entier (7, 13, 19…) : c'est un nombre entier dans la base
+                    decimales={2} // 19, ou 13,5 si le taux change un jour (2 décimales dans la base)
                     max={100} // un taux de TVA ne dépasse pas 100 %
                     className="input-class"
                   />

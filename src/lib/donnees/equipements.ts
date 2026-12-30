@@ -15,7 +15,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { LienSuggere } from "@/lib/liensSite";
 import { prisma } from "@/lib/prisma";
 import { verifierSession } from "@/lib/session";
-import type { Produit } from "@/types";
+import type { Produit, ProduitDevis } from "@/types";
 
 /**
  * Lit les produits qui correspondent au filtre, avec leurs modèles,
@@ -99,6 +99,33 @@ export async function compterProduits() {
   await verifierSession(); // seul l'admin connecté lit ces données (sinon → /connexion)
   await connection(); // lecture à chaque visite (voir lireProduits)
   return prisma.produit.count();
+}
+
+/**
+ * Produits pour l'éditeur de devis : seulement le nom, les modèles et le stock
+ * (suggestions du champ « Désignation » et remarques « En stock / Rupture »).
+ * Tous les produits, même masqués sur le site : un produit retiré du site peut encore être vendu.
+ */
+export async function listerProduitsPourDevis(): Promise<ProduitDevis[]> {
+  await verifierSession(); // seul l'admin connecté lit ces données (sinon → /connexion)
+  await connection(); // lecture à chaque visite : le stock doit être celui du moment
+  const lignes = await prisma.produit.findMany({
+    orderBy: { ordre: "asc" },
+    select: {
+      nom: true,
+      stock: true,
+      seuilAlerte: true,
+      unite: { select: { nom: true } },
+      modeles: { orderBy: { ordre: "asc" }, select: { nom: true, puissance: true, stock: true } },
+    },
+  });
+  return lignes.map((p) => ({
+    nom: p.nom,
+    stock: p.stock,
+    seuilAlerte: p.seuilAlerte,
+    unitePuissance: p.unite.nom,
+    modeles: p.modeles,
+  }));
 }
 
 /* ---------------- Listes du formulaire et des filtres ---------------- */

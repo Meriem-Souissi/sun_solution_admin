@@ -289,7 +289,7 @@ model Parametres {
   notifDevisPanier Boolean
 
   // d) Devis et stock (valeurs proposées par défaut)
-  tauxTva          Int // en % (7, 13, 19…)
+  tauxTva          Decimal @db.Decimal(5, 2) // en %, 2 décimales au plus (7, 13, 19, ou 13,5 un jour)
   validiteJours    Int
   texteBasDePage   String
   seuilAlerteStock Int // seuil d'alerte proposé pour un nouveau produit
@@ -531,8 +531,9 @@ model DocumentEtude {
 // ---------------------------------------------------------------------
 model Devis {
   id               String       @id @default(cuid())
-  tauxTva          Int // en % (7, 13, 19…)
-  dateModification DateTime     @updatedAt
+  tauxTva          Decimal      @db.Decimal(5, 2) // en %, 2 décimales au plus
+  dateModification DateTime     @updatedAt // date du dernier enregistrement (sert aussi à repérer un enregistrement fait entre-temps)
+  enregistrePar    String? // nom de l'admin du dernier enregistrement (vide pour les devis de démo)
   etudeId          String       @unique // @unique : un seul devis par étude
   etude            Etude        @relation(fields: [etudeId], references: [id], onDelete: Cascade)
   lignes           LigneDevis[]

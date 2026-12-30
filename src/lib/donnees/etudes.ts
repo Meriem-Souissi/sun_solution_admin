@@ -94,6 +94,9 @@ export const trouverEtude = cache(async (id: string): Promise<Etude | null> => {
       notes: { orderBy: [{ date: "desc" }, { id: "asc" }], select: { id: true, texte: true, auteur: true, auteurId: true, date: true } },
       devis: {
         select: {
+          tauxTva: true,
+          dateModification: true,
+          enregistrePar: true,
           lignes: {
             orderBy: { position: "asc" },
             select: { id: true, designation: true, quantite: true, prixUnitaire: true },
@@ -122,6 +125,13 @@ export const trouverEtude = cache(async (id: string): Promise<Etude | null> => {
     })),
     // Decimal (nombre exact de la base) → nombre JavaScript, pour l'affichage et les calculs du devis
     devis: (devis?.lignes ?? []).map((l) => ({ ...l, prixUnitaire: Number(l.prixUnitaire) })),
+    devisEnregistre: devis
+      ? {
+          tauxTva: Number(devis.tauxTva),
+          dateModification: devis.dateModification.toISOString(),
+          enregistrePar: devis.enregistrePar,
+        }
+      : undefined,
   };
 });
 

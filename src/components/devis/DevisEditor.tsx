@@ -1,24 +1,26 @@
 "use client";
 
 import Image from "next/image";
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import type { ResultatAction } from "@/actions/equipements";
 import Button, { IconButton } from "@/components/ui/Button";
 import Icon from "@/components/ui/Icon";
 import Modal from "@/components/ui/Modal";
 import NumberInput from "@/components/ui/NumberInput";
 import { useToast } from "@/components/ui/Toast";
-import { formatDate, formatPrice } from "@/lib/format";
+import { formatDate, formatDateTime, formatPrice } from "@/lib/format";
 import { etatStock, infoStockDesignation } from "@/lib/stock";
-import { produits } from "@/mocks/equipements";
-import { MAINTENANT } from "@/mocks/maintenant";
-import type { LigneDevis, ReglagesDevis } from "@/types";
+import { type LigneDevisEnvoyee, verifierDevis } from "@/lib/validationDevis";
+import type { LigneDevis, ProduitDevis, ReglagesDevis } from "@/types";
 
 /*
   Préparation d'un devis : lignes (désignation, quantité, prix unitaire HT),
   calcul automatique des totaux, puis aperçu imprimable.
-  Réutilisé pour les études (étape 3) et les devis du panier (étape 5).
-  Interface uniquement : « Enregistrer » ne fait qu'afficher une notification.
+  Réutilisé pour les études et les devis du panier.
+  - « Enregistrer » appelle la fonction reçue en paramètre (Server Action pour les études) ;
+    sans elle (devis panier, en attendant la partie 2), il affiche seulement une notification.
+  - Suggestions et remarques de stock : produits reçus en paramètre (lus dans la base pour les études).
 */
 
 type Client = {
@@ -28,35 +30,75 @@ type Client = {
   email: string;
 };
 
-// Suggestions proposées dans le champ « Désignation »
-// (produits + chacun de leurs modèles, pour pouvoir chiffrer un modèle précis)
-const SUGGESTIONS = [
-  ...produits.flatMap((p) => [p.nom, ...p.modeles.map((m) => m.nom).filter((nom) => nom !== p.nom)]),
+// Prestations proposées en plus des produits dans le champ « Désignation »
+const PRESTATIONS = [
   "Structure aluminium + câblage",
   "Installation et mise en service",
   "Démarches administratives STEG",
 ];
 
+// « Empreinte » du devis (taux + lignes, sans les identifiants) : si elle diffère de celle
+// du dernier enregistrement, il y a des modifications non enregistrées.
+function empreinte(lignes: LigneDevis[], tauxTva: number) {
+  return JSON.stringify([tauxTva, lignes.map((l) => [l.designation, l.quantite, l.prixUnitaire])]);
+}
+
 let compteur = 0; // pour donner un identifiant unique aux nouvelles lignes
 
 export default function DevisEditor({
   lignesInitiales,
+  tauxTvaInitial,
   client,
   numero,
+  date,
   reglages,
+  produits,
+  enregistrer,
+  dernierEnregistrement,
   lectureSeule = false,
 }: {
   lignesInitiales: LigneDevis[];
+  tauxTvaInitial?: number; // taux du devis enregistré ; sinon, celui des Paramètres
   client: Client;
   numero: string; // numéro affiché sur le devis
+  date: string; // date affichée sur le devis (date ISO)
   reglages: ReglagesDevis; // coordonnées et réglages des devis (page Paramètres, lus dans la base)
+  produits: ProduitDevis[]; // catalogue : suggestions et remarques de stock
+  // Enregistrement (Server Action). Absent : « Enregistrer » affiche seulement une notification (démo).
+  enregistrer?: (lignes: LigneDevisEnvoyee[], tauxTva: number) => Promise<ResultatAction>;
+  dernierEnregistrement?: { date: string; par: string | null }; // affiché sous le devis
   lectureSeule?: boolean; // devis verrouillé (commande confirmée ou terminée) : on peut seulement le consulter
 }) {
   const toast = useToast();
   const [lignes, setLignes] = useState(lignesInitiales);
-  const [tauxTva, setTauxTva] = useState(reglages.devis.tauxTva); // TVA par défaut (Paramètres)
+  const [tauxTva, setTauxTva] = useState(tauxTvaInitial ?? reglages.devis.tauxTva);
   const [apercuOuvert, setApercuOuvert] = useState(false);
   const [erreur, setErreur] = useState(""); // message si le devis est incomplet
+  const [enCours, setEnCours] = useState(false); // enregistrement en cours : bouton grisé
+
+  // Empreinte du devis tel qu'il est enregistré (au chargement, puis après chaque enregistrement)
+  const [empreinteEnregistree, setEmpreinteEnregistree] = useState(() =>
+    empreinte(lignesInitiales, tauxTvaInitial ?? reglages.devis.tauxTva),
+  );
+  const modifie = !lectureSeule && empreinte(lignes, tauxTva) !== empreinteEnregistree;
+
+  // Modifications non enregistrées : le navigateur demande confirmation
+  // si on ferme ou recharge l'onglet (pas pour les liens internes de l'admin).
+  useEffect(() => {
+    if (!modifie) return;
+    function avertir(e: BeforeUnloadEvent) {
+      e.preventDefault(); // affiche « Quitter le site ? Les modifications ne seront peut-être pas enregistrées »
+    }
+    window.addEventListener("beforeunload", avertir);
+    return () => window.removeEventListener("beforeunload", avertir);
+  }, [modifie]);
+
+  // Suggestions du champ « Désignation » : chaque produit, chacun de ses modèles
+  // (pour chiffrer un modèle précis), puis les prestations
+  const suggestions = [
+    ...produits.flatMap((p) => [p.nom, ...p.modeles.map((m) => m.nom).filter((nom) => nom !== p.nom)]),
+    ...PRESTATIONS,
+  ];
 
   /* ---------- Calcul des totaux ---------- */
   const totalHT = lignes.reduce(
@@ -96,33 +138,52 @@ export default function DevisEditor({
   }
 
   /* ---------- Enregistrement ---------- */
-  // Renvoie le premier problème trouvé, ou "" si le devis est complet
-  function verifierDevis() {
-    if (lignes.length === 0) return "Ajoutez au moins une ligne au devis.";
-    for (const l of lignes) {
-      const nom = l.designation.trim();
-      if (!nom) return "Chaque ligne doit avoir une désignation.";
-      if (l.quantite <= 0) return `La quantité de « ${nom} » doit être supérieure à 0.`;
-      if (l.prixUnitaire <= 0) return `Indiquez le prix unitaire de « ${nom} ».`;
-    }
-    return "";
-  }
+  async function enregistrerDevis() {
+    // Lignes envoyées au serveur : sans les identifiants (il recrée toutes les lignes)
+    const aEnvoyer = lignes.map((l) => ({
+      designation: l.designation,
+      quantite: l.quantite,
+      prixUnitaire: l.prixUnitaire,
+    }));
 
-  function enregistrer() {
-    const probleme = verifierDevis();
+    // Mêmes règles que le serveur (src/lib/validationDevis.ts), pour un message immédiat
+    const probleme = verifierDevis(aEnvoyer, tauxTva);
     setErreur(probleme);
     if (probleme) {
       toast("Le devis est incomplet", "error");
       return;
     }
-    toast("Devis enregistré (démo)");
+
+    // Pas de fonction d'enregistrement (devis panier, en attendant la partie 2) : démo
+    if (!enregistrer) {
+      setEmpreinteEnregistree(empreinte(lignes, tauxTva));
+      toast("Devis enregistré (démo)");
+      return;
+    }
+
+    setEnCours(true);
+    let resultat: ResultatAction;
+    try {
+      resultat = await enregistrer(aEnvoyer, tauxTva);
+    } catch {
+      resultat = { ok: false, erreur: "Le serveur ne répond pas. Vérifiez votre connexion." };
+    }
+    setEnCours(false);
+
+    // Échec : les lignes restent à l'écran, l'admin peut corriger ou réessayer
+    if (!resultat.ok) {
+      toast(resultat.erreur, "error");
+      return;
+    }
+    setEmpreinteEnregistree(empreinte(lignes, tauxTva));
+    toast("Devis enregistré");
   }
 
   return (
     <div>
       {/* Suggestions pour le champ « Désignation » */}
       <datalist id="suggestions-devis">
-        {SUGGESTIONS.map((s) => (
+        {suggestions.map((s) => (
           <option key={s} value={s} />
         ))}
       </datalist>
@@ -150,7 +211,7 @@ export default function DevisEditor({
               {lignes.map((l) => {
                 // Remarque de stock (null pour une prestation comme « Installation »)
                 // (pas de remarque sur un devis verrouillé : les pièces sont déjà réservées ou livrées)
-                const remarque = lectureSeule ? null : messageStock(l.designation, l.quantite);
+                const remarque = lectureSeule ? null : messageStock(produits, l.designation, l.quantite);
                 return (
                   // Fragment : une ligne de devis = la ligne des champs + (si besoin) la ligne de remarque
                   <Fragment key={l.id}>
@@ -248,7 +309,7 @@ export default function DevisEditor({
           <p className="flex items-center justify-between text-(--slate)">
             <span className="flex items-center gap-2">
               TVA
-              {/* Taux de TVA : jusqu'à 2 décimales (ex. 7 ou 19) */}
+              {/* Taux de TVA : jusqu'à 2 décimales (ex. 19, ou 13,5 si le taux change un jour) */}
               <NumberInput
                 aria-label="Taux de TVA en %"
                 value={tauxTva}
@@ -279,7 +340,22 @@ export default function DevisEditor({
         </p>
       )}
 
-      <div className="mt-5 flex flex-wrap justify-end gap-2 border-t border-(--line) pt-4">
+      <div className="mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-(--line) pt-4">
+        {/* État de l'enregistrement, à gauche des boutons */}
+        {!lectureSeule && (
+          <p className="mr-auto text-xs text-(--slate)">
+            {modifie ? (
+              <span className="flex items-center gap-1.5 font-medium text-(--gold-deep)">
+                <span className="h-1.5 w-1.5 rounded-full bg-(--gold)" />
+                Modifications non enregistrées
+              </span>
+            ) : dernierEnregistrement ? (
+              `Enregistré le ${formatDateTime(dernierEnregistrement.date)}${dernierEnregistrement.par ? ` par ${dernierEnregistrement.par}` : ""}`
+            ) : enregistrer ? (
+              "Devis pas encore enregistré"
+            ) : null}
+          </p>
+        )}
         <Button
           variant="secondary"
           icon="eye"
@@ -292,9 +368,10 @@ export default function DevisEditor({
           <Button
             variant="sun"
             icon="check"
-            onClick={enregistrer}
+            onClick={enregistrerDevis}
+            disabled={enCours}
           >
-            Enregistrer le devis
+            {enCours ? "Enregistrement…" : "Enregistrer le devis"}
           </Button>
         )}
       </div>
@@ -322,6 +399,7 @@ export default function DevisEditor({
       >
         <DocumentDevis
           numero={numero}
+          date={date}
           client={client}
           lignes={lignes}
           tauxTva={tauxTva}
@@ -337,6 +415,7 @@ export default function DevisEditor({
           <div className="zone-impression hidden p-8 print:block">
             <DocumentDevis
               numero={numero}
+              date={date}
               client={client}
               lignes={lignes}
               tauxTva={tauxTva}
@@ -352,12 +431,14 @@ export default function DevisEditor({
 /* Mise en page du devis (utilisée à l'écran et à l'impression). */
 function DocumentDevis({
   numero,
+  date,
   client,
   lignes,
   tauxTva,
   reglages,
 }: {
   numero: string;
+  date: string;
   client: Client;
   lignes: LigneDevis[];
   tauxTva: number;
@@ -392,7 +473,7 @@ function DocumentDevis({
           <p className="text-lg font-bold text-(--forest)">DEVIS</p>
           <p className="text-xs text-(--slate)">N° {numero}</p>
           <p className="text-xs text-(--slate)">
-            Date : {formatDate(MAINTENANT.toISOString())}
+            Date : {formatDate(date)}
           </p>
         </div>
       </div>
@@ -444,7 +525,8 @@ function DocumentDevis({
           <span>{formatPrice(totalHT)}</span>
         </p>
         <p className="flex justify-between">
-          <span>TVA ({tauxTva} %)</span>
+          {/* toLocaleString : « 13,5 % » avec une virgule */}
+          <span>TVA ({tauxTva.toLocaleString("fr-FR")} %)</span>
           <span>{formatPrice(montantTva)}</span>
         </p>
         <p className="flex justify-between border-t border-(--ink) pt-1 text-sm font-bold text-(--forest)">
@@ -476,7 +558,7 @@ type MessageStock = { couleur: keyof typeof COULEURS; texte: string };
   - produit qui a des modèles : on demande de choisir un modèle précis ;
   - prestation (ex. « Installation ») : null (pas de remarque).
 */
-function messageStock(designation: string, quantite: number): MessageStock | null {
+function messageStock(produits: ProduitDevis[], designation: string, quantite: number): MessageStock | null {
   const info = infoStockDesignation(produits, designation);
   if (info === null) return null;
 

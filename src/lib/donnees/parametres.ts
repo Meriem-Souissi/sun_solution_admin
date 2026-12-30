@@ -52,7 +52,7 @@ export const lireParametres = cache(async (): Promise<Parametres> => {
       devisPanier: ligne.notifDevisPanier,
     },
     devis: {
-      tauxTva: ligne.tauxTva,
+      tauxTva: Number(ligne.tauxTva), // Decimal (nombre exact de la base) → nombre JavaScript
       validiteJours: ligne.validiteJours,
       texteBasDePage: ligne.texteBasDePage,
       seuilAlerteStock: ligne.seuilAlerteStock,

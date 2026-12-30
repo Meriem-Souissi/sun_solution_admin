@@ -16,6 +16,7 @@ import type { ResultatAction } from "@/actions/equipements";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { adminDeLAction, SESSION_EXPIREE } from "@/lib/session";
+import { type LigneDevisEnvoyee, verifierDevis } from "@/lib/validationDevis";
 import { estStatutEtude, verifierDateVisite, verifierNote } from "@/lib/validationEtude";
 import type { EtudeStatut } from "@/types";
 
@@ -166,6 +167,99 @@ export async function supprimerNote(noteId: string): Promise<ResultatAction> {
     console.error("supprimerNote :", erreur);
     return { ok: false, erreur: "Suppression impossible. Réessayez dans un instant." };
   }
+  return { ok: true };
+}
+
+/* ==================================================================
+   Devis de l'étude
+   ================================================================== */
+
+const DEVIS_MODIFIE_ENTRE_TEMPS =
+  "Ce devis a été enregistré entre-temps (par un autre admin ou dans un autre onglet). Actualisez la page pour voir sa dernière version.";
+
+/**
+ * Enregistrer le devis d'une étude : son taux de TVA et TOUTES ses lignes, dans l'ordre affiché.
+ *
+ * versionVue = date du dernier enregistrement que l'admin voyait à l'écran (null = devis jamais enregistré).
+ * Si le devis a été enregistré entre-temps, on refuse : sinon on écraserait ce travail sans le savoir.
+ */
+export async function enregistrerDevisEtude(
+  id: string,
+  versionVue: string | null,
+  lignes: LigneDevisEnvoyee[],
+  tauxTva: number,
+): Promise<ResultatAction> {
+  // 1. Seul l'admin connecté peut modifier
+  const admin = await adminDeLAction();
+  if (!admin) return SESSION_EXPIREE;
+
+  // 2. Vérifier les données reçues (mêmes règles que l'éditeur de devis)
+  if (!estId(id)) return DONNEES_INVALIDES;
+  const dateVue = versionVue === null ? null : new Date(versionVue);
+  if (dateVue !== null && (typeof versionVue !== "string" || Number.isNaN(dateVue.getTime()))) return DONNEES_INVALIDES;
+  const probleme = verifierDevis(lignes, tauxTva);
+  if (probleme) return { ok: false, erreur: probleme };
+
+  // Valeurs exactes pour les colonnes décimales : texte « 420.125 » (prix) et « 19.00 » (TVA).
+  // La position garde l'ordre des lignes tel qu'il est affiché.
+  const nouvellesLignes = lignes.map((l, position) => ({
+    position,
+    designation: l.designation.trim(),
+    quantite: l.quantite,
+    prixUnitaire: l.prixUnitaire.toFixed(3),
+  }));
+  const taux = tauxTva.toFixed(2);
+
+  // 3. Transaction : le devis et toutes ses lignes, ou rien
+  let resultat: "ok" | "modifie" | "introuvable";
+  try {
+    resultat = await prisma.$transaction(async (tx) => {
+      let devisId: string;
+
+      if (dateVue === null) {
+        // Premier enregistrement. Si un devis existe déjà (créé entre-temps),
+        // la règle « un seul devis par étude » (@unique) fait échouer create → P2002.
+        const devis = await tx.devis.create({
+          data: { etudeId: id, tauxTva: taux, enregistrePar: admin.nom },
+          select: { id: true },
+        });
+        devisId = devis.id;
+      } else {
+        // Mise à jour SEULEMENT si le devis est toujours dans la version vue à l'écran.
+        // updateMany + condition sur la date : 0 ligne modifiée si quelqu'un a enregistré entre-temps.
+        const maj = await tx.devis.updateMany({
+          where: { etudeId: id, dateModification: dateVue },
+          data: { tauxTva: taux, enregistrePar: admin.nom, dateModification: new Date() },
+        });
+        if (maj.count === 0) {
+          const existe = (await tx.etude.count({ where: { id } })) > 0;
+          return existe ? "modifie" : "introuvable";
+        }
+        const devis = await tx.devis.findUniqueOrThrow({ where: { etudeId: id }, select: { id: true } });
+        devisId = devis.id;
+
+        // On remplace toutes les anciennes lignes (plus simple et plus sûr que de comparer ligne par ligne)
+        await tx.ligneDevis.deleteMany({ where: { devisId } });
+      }
+
+      await tx.ligneDevis.createMany({ data: nouvellesLignes.map((l) => ({ ...l, devisId })) });
+      return "ok";
+    });
+  } catch (erreur) {
+    // P2002 : un devis a été créé entre-temps pour cette étude ; P2003 : l'étude n'existe plus
+    if (erreur instanceof Prisma.PrismaClientKnownRequestError && erreur.code === "P2002") {
+      return { ok: false, erreur: DEVIS_MODIFIE_ENTRE_TEMPS };
+    }
+    if (estIntrouvable(erreur)) return { ok: false, erreur: ETUDE_INTROUVABLE };
+    console.error("enregistrerDevisEtude :", erreur);
+    return { ok: false, erreur: "Enregistrement impossible. Réessayez dans un instant." };
+  }
+
+  if (resultat === "modifie") return { ok: false, erreur: DEVIS_MODIFIE_ENTRE_TEMPS };
+  if (resultat === "introuvable") return { ok: false, erreur: ETUDE_INTROUVABLE };
+
+  // 4. La fiche relit le devis (nouvelle date d'enregistrement, auteur)
+  revalidatePath(`/etudes/${id}`);
   return { ok: true };
 }
 

@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import EtudeDetail from "@/components/etudes/EtudeDetail";
+import { listerProduitsPourDevis } from "@/lib/donnees/equipements";
 import { trouverEtude } from "@/lib/donnees/etudes";
 import { lireParametres } from "@/lib/donnees/parametres";
 
@@ -14,17 +15,21 @@ export default async function EtudePage({ params }: PageProps<"/etudes/[id]">) {
   // Dans Next.js 16, `params` est une promesse : on attend sa valeur
   const { id } = await params;
 
-  // Lecture dans la base (même appel que generateMetadata : une seule requête grâce à cache())
-  const etude = await trouverEtude(id);
+  // Trois lectures EN MÊME TEMPS (Promise.all) :
+  // - l'étude (même appel que generateMetadata : une seule requête grâce à cache()) ;
+  // - les coordonnées et réglages des devis (page Paramètres) ;
+  // - les produits du catalogue (suggestions et stock de l'éditeur de devis).
+  const [etude, { entreprise, devis }, produits] = await Promise.all([
+    trouverEtude(id),
+    lireParametres(),
+    listerProduitsPourDevis(),
+  ]);
 
   // Identifiant inconnu → page 404
   if (!etude) notFound();
 
-  // Coordonnées et réglages des devis (page Paramètres), pour l'éditeur de devis
-  const { entreprise, devis } = await lireParametres();
-
   // Heure de référence pour « visite prévue » ou « effectuée » (même valeur côté serveur et navigateur)
   const maintenant = new Date().toISOString();
 
-  return <EtudeDetail etude={etude} reglagesDevis={{ entreprise, devis }} maintenant={maintenant} />;
+  return <EtudeDetail etude={etude} reglagesDevis={{ entreprise, devis }} produits={produits} maintenant={maintenant} />;
 }

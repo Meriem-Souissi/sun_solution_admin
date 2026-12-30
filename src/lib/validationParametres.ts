@@ -8,6 +8,7 @@
    Ce fichier ne touche pas à la base : il peut donc aller dans le navigateur.
 ------------------------------------------------------------------ */
 import { EMAIL_REGEX } from "@/lib/validation";
+import { estTauxTvaValide } from "@/lib/validationDevis";
 import type { Parametres } from "@/types";
 
 // Téléphone tunisien : +216 suivi de 8 chiffres (les espaces sont acceptés : « +216 71 781 089 »)
@@ -124,7 +125,7 @@ export function verifierDevisStock(d: Parametres["devis"]): Record<string, strin
   if (!estObjet(d)) return { general: "Données invalides." };
   const erreurs: Record<string, string> = {};
 
-  if (!estEntierEntre(d.tauxTva, 0, 100)) erreurs.tauxTva = "Taux entier entre 0 et 100 %.";
+  if (!estTauxTvaValide(d.tauxTva)) erreurs.tauxTva = "Entre 0 et 100 %, 2 décimales au plus.";
   if (!estEntierEntre(d.validiteJours, 1, 365)) erreurs.validiteJours = "Entre 1 et 365 jours.";
   if (!estEntierEntre(d.seuilAlerteStock, 0, 100_000)) erreurs.seuilAlerteStock = "Nombre entier, 0 ou plus.";
 

@@ -141,7 +141,7 @@ export async function enregistrerDevisStock(d: Parametres["devis"]): Promise<Res
   // 3 à 5. Écrire SEULEMENT ces colonnes
   return enregistrerSection(
     {
-      tauxTva: d.tauxTva,
+      tauxTva: d.tauxTva.toFixed(2), // texte « 13.50 » : valeur exacte pour la colonne décimale
       validiteJours: d.validiteJours,
       texteBasDePage: d.texteBasDePage.trim(),
       seuilAlerteStock: d.seuilAlerteStock,

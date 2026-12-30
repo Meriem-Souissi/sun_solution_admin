@@ -95,6 +95,9 @@ export type Etude = {
   historique: { statut: EtudeStatut; date: string; auteur: string | null }[];
   notes: NoteInterne[];
   devis: LigneDevis[];
+  // Devis enregistré : son taux de TVA, la date et l'auteur du dernier enregistrement
+  // (absent tant que le devis n'a jamais été enregistré)
+  devisEnregistre?: { tauxTva: number; dateModification: string; enregistrePar: string | null };
 };
 
 /** Une étude dans la LISTE : sans les étapes 2 et 3, les documents, l'historique, les notes ni le devis. */
@@ -147,6 +150,11 @@ export type DevisPanier = {
 export type Calculateur = "module" | "onduleur" | "batterie" | "variateur";
 
 /** Produit du catalogue (page /equipements du site). Pas de prix : les prix sont sur le devis. */
+/** Ce que l'éditeur de devis doit savoir d'un produit : suggestions et remarques de stock. */
+export type ProduitDevis = Pick<Produit, "nom" | "unitePuissance" | "stock" | "seuilAlerte"> & {
+  modeles: { nom: string; puissance: number; stock: number }[];
+};
+
 export type Produit = {
   id: string;
   nom: string;

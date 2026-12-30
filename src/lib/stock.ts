@@ -1,4 +1,4 @@
-import type { Produit, Tone } from "@/types";
+import type { Produit, ProduitDevis, Tone } from "@/types";
 
 /*
   Règles de stock (interne à l'admin, jamais affiché sur le site public).
@@ -71,7 +71,7 @@ export type InfoStockDesignation =
  * - nom d'un produit qui a des modèles → la liste des modèles à choisir (son stock total ne veut rien dire) ;
  * - autre texte (ex. « Installation ») → null.
  */
-export function infoStockDesignation(produits: Produit[], designation: string): InfoStockDesignation | null {
+export function infoStockDesignation(produits: ProduitDevis[], designation: string): InfoStockDesignation | null {
   const nom = designation.trim().toLowerCase();
   if (!nom) return null;
 
