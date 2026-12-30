@@ -13,8 +13,8 @@ import type { ResultatAction } from "@/actions/equipements";
   Utilisée pour les catégories, marques et unités des équipements, et pour les catégories de projets.
   Un nom encore utilisé (par un produit, un projet…) ne peut pas être supprimé.
 
-  - Avec `onAjouter` / `onSupprimer` (Server Actions) : enregistré dans la base.
-  - Sans eux : simulation (démo). Toutes les listes de l'admin utilisent maintenant la base.
+  `onAjouter` et `onSupprimer` (Server Actions) sont OBLIGATOIRES : chaque ajout et chaque
+  suppression est enregistré dans la base. La liste affichée ne change qu'après la réponse « ok ».
 */
 
 export default function ListeEditable({
@@ -31,18 +31,16 @@ export default function ListeEditable({
   initiaux: string[];
   nbUtilisations: (nom: string) => number; // nombre d'éléments (produits, projets…) qui utilisent ce nom
   motUtilisation?: string; // « produit » ou « projet » : affiché à côté du nombre
-  onAjouter?: (nom: string) => Promise<ResultatAction>; // enregistre l'ajout dans la base
-  onSupprimer?: (nom: string) => Promise<ResultatAction>; // enregistre la suppression dans la base
+  onAjouter: (nom: string) => Promise<ResultatAction>; // enregistre l'ajout dans la base
+  onSupprimer: (nom: string) => Promise<ResultatAction>; // enregistre la suppression dans la base
 }) {
   const toast = useToast();
   const [elements, setElements] = useState(initiaux);
   const [nouveau, setNouveau] = useState("");
   const [enCours, setEnCours] = useState(false); // true pendant un enregistrement
 
-  /** Appelle une action (si elle existe) et renvoie true si tout s'est bien passé. */
-  async function enregistrer(action: ((nom: string) => Promise<ResultatAction>) | undefined, nom: string) {
-    if (!action) return true; // pas d'action = mode démo
-
+  /** Appelle l'action (ajout ou suppression) et renvoie true si tout s'est bien passé. */
+  async function enregistrer(action: (nom: string) => Promise<ResultatAction>, nom: string) {
     setEnCours(true);
     let resultat: ResultatAction;
     try {
@@ -72,14 +70,14 @@ export default function ListeEditable({
 
     setElements((liste) => [...liste, nom]);
     setNouveau("");
-    toast(onAjouter ? `« ${nom} » ajouté` : `« ${nom} » ajouté (démo)`);
+    toast(`« ${nom} » ajouté`);
   }
 
   async function supprimer(nom: string) {
     if (!(await enregistrer(onSupprimer, nom))) return; // refus ou erreur : le nom reste
 
     setElements((liste) => liste.filter((el) => el !== nom));
-    toast(onSupprimer ? `« ${nom} » supprimé` : `« ${nom} » supprimé (démo)`);
+    toast(`« ${nom} » supprimé`);
   }
 
   return (

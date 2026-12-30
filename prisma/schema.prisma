@@ -282,7 +282,8 @@ model Parametres {
   garantiePanneaux  Int // en années
   clientsSatisfaits Int // en %
 
-  // c) Notifications par e-mail (l'envoi viendra avec la partie Messages)
+  // c) Notifications par e-mail à l'équipe quand une demande arrive du site public
+  //    (Messages : en place ; Études et Devis panier : avec leurs formulaires du site)
   destinataires    String[] // liste d'adresses, rangée dans UNE colonne (tableau PostgreSQL)
   notifEtudes      Boolean
   notifMessages    Boolean

@@ -9,7 +9,7 @@ import { verifierSession } from "@/lib/session";
   les nombres des pastilles du menu latéral et la cloche « À traiter ».
   ⚠️ Ce n'est pas lui qui protège les pages : un layout n'est pas réaffiché quand on
   change de page. La protection est faite au plus près des données
-  (src/lib/donnees/*, Server Actions, et pages encore sur les données de démo).
+  (chaque lecture de src/lib/donnees/* et chaque Server Action vérifie la session).
   Pour la même raison, les pastilles et la cloche se mettent à jour après une modification
   (revalidatePath), au rechargement, et toutes les 2 minutes (actualisation automatique, AdminShell).
 */
