@@ -29,8 +29,16 @@ export type DonneesMessage = {
 export type ErreursMessage = Partial<Record<keyof DonneesMessage, string>>;
 
 /** Lit un champ reçu : une chaîne sans espaces autour, ou "" si ce n'est pas du texte. */
-function texte(valeur: unknown) {
+export function texte(valeur: unknown) {
   return typeof valeur === "string" ? valeur.trim() : "";
+}
+
+/** Règle du téléphone, partagée avec les demandes du panier : le message d'erreur, ou undefined si c'est bon. */
+export function erreurTelephone(telephone: string) {
+  const chiffres = telephone.replace(/\D/g, "").length;
+  if (telephone === "") return "Indiquez votre numéro de téléphone.";
+  if (!TELEPHONE_CARACTERES.test(telephone) || chiffres < 8 || chiffres > 15) return "Numéro de téléphone invalide.";
+  return undefined;
 }
 
 /**
@@ -54,11 +62,8 @@ export function verifierMessage(recu: unknown): { donnees: DonneesMessage; erreu
   // Le nom est repris dans le sujet de l'e-mail de notification : une seule ligne
   else if (/[\r\n]/.test(donnees.nom)) erreurs.nom = "Le nom doit tenir sur une ligne.";
 
-  const chiffres = donnees.telephone.replace(/\D/g, "").length;
-  if (donnees.telephone === "") erreurs.telephone = "Indiquez votre numéro de téléphone.";
-  else if (!TELEPHONE_CARACTERES.test(donnees.telephone) || chiffres < 8 || chiffres > 15) {
-    erreurs.telephone = "Numéro de téléphone invalide.";
-  }
+  const telephone = erreurTelephone(donnees.telephone);
+  if (telephone) erreurs.telephone = telephone;
 
   if (donnees.email === "") erreurs.email = "Indiquez votre adresse e-mail.";
   else if (!estEmailValide(donnees.email)) erreurs.email = "Adresse e-mail invalide.";

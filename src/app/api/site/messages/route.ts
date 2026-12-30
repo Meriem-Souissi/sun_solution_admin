@@ -16,8 +16,8 @@
    Cette adresse n'a pas de cookie de session : le proxy laisse passer /api/,
    c'est la clé secrète qui la protège.
 ------------------------------------------------------------------ */
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { after } from "next/server";
+import { empreinteIp, lireCorps, raisonRobot, repondre, verifierCle } from "@/lib/apiSite";
 import { envoyerEmail } from "@/lib/email";
 import { formatDateTime } from "@/lib/format";
 import { PARAMETRES_DEFAUT } from "@/lib/parametresDefaut";
@@ -25,60 +25,26 @@ import { prisma } from "@/lib/prisma";
 import { type DonneesMessage, verifierMessage } from "@/lib/validationMessage";
 
 const TAILLE_MAX = 20_000; // caractères du corps de la requête (un message fait au plus 3 000)
-const DELAI_MIN_MS = 3_000; // un humain met plus de 3 s à remplir le formulaire
 const LIMITE_PAR_IP = 5; // messages par heure depuis la même adresse IP
 const LIMITE_GLOBALE = 30; // messages par heure au total (protège la boîte de l'équipe)
 const UNE_HEURE_MS = 60 * 60 * 1000;
 const VERROU_MESSAGES = 7002; // numéro du verrou PostgreSQL « compter puis enregistrer »
 
-/** Raccourci : réponse JSON avec un code HTTP. */
-function repondre(statut: number, corps: object) {
-  return Response.json(corps, { status: statut });
-}
-
-/**
- * Compare la clé reçue à la clé attendue, en temps constant
- * (la durée de la comparaison ne révèle pas combien de caractères sont justes).
- * On compare les empreintes SHA-256 : elles ont toujours la même longueur.
- */
-function cleValide(recue: string | null, attendue: string) {
-  const a = createHash("sha256").update(recue ?? "").digest();
-  const b = createHash("sha256").update(attendue).digest();
-  return timingSafeEqual(a, b);
-}
-
 export async function POST(requete: Request) {
-  // 1. La clé secrète du site public
-  const cle = process.env.CLE_API_SITE_PUBLIC;
-  if (!cle) {
-    console.error("POST /api/site/messages : CLE_API_SITE_PUBLIC manque dans le fichier .env");
-    return repondre(503, { ok: false, erreur: "Service non configuré." });
-  }
-  if (!cleValide(requete.headers.get("x-cle-api"), cle)) {
-    return repondre(401, { ok: false, erreur: "Accès refusé." });
-  }
+  // 1. La clé secrète du site public (outils communs : src/lib/apiSite.ts)
+  const acces = verifierCle(requete, "POST /api/site/messages");
+  if ("reponse" in acces) return acces.reponse;
 
   // 2. Lire le corps (JSON), en refusant les envois démesurés
-  const brut = await requete.text();
-  if (brut.length > TAILLE_MAX) {
-    return repondre(413, { ok: false, erreur: "Message trop volumineux." });
-  }
-  let corps: Record<string, unknown>;
-  try {
-    corps = JSON.parse(brut);
-  } catch {
-    return repondre(400, { ok: false, erreur: "Requête invalide." });
-  }
-  if (typeof corps !== "object" || corps === null) {
-    return repondre(400, { ok: false, erreur: "Requête invalide." });
-  }
+  const lecture = await lireCorps(requete, TAILLE_MAX);
+  if ("reponse" in lecture) return lecture.reponse;
+  const corps = lecture.corps;
 
   // 3. Robots : champ caché « site web » rempli, ou formulaire envoyé en moins de 3 s.
   //    On répond « OK » SANS rien enregistrer : le robot ne sait pas qu'il a été repéré.
-  const potDeMiel = typeof corps.siteWeb === "string" && corps.siteWeb.trim() !== "";
-  const duree = Number(corps.dureeMs);
-  if (potDeMiel || !Number.isFinite(duree) || duree < DELAI_MIN_MS) {
-    console.warn(`Message ignoré (robot probable) : ${potDeMiel ? "champ caché rempli" : `envoyé en ${duree} ms`}`);
+  const robot = raisonRobot(corps);
+  if (robot) {
+    console.warn(`Message ignoré (robot probable) : ${robot}`);
     return repondre(200, { ok: true });
   }
 
@@ -88,10 +54,8 @@ export async function POST(requete: Request) {
     return repondre(422, { ok: false, erreur: "Certains champs sont à corriger.", erreurs });
   }
 
-  // 5a. Empreinte de l'adresse IP du visiteur (transmise par le site public).
-  //     HMAC avec la clé secrète : impossible de retrouver l'IP à partir de l'empreinte.
-  const ip = typeof corps.ip === "string" && corps.ip.trim() !== "" ? corps.ip.trim().slice(0, 100) : "inconnue";
-  const ipEmpreinte = createHmac("sha256", cle).update(ip).digest("hex");
+  // 5a. Empreinte de l'adresse IP du visiteur (jamais l'adresse elle-même)
+  const ipEmpreinte = empreinteIp(corps, acces.cle);
 
   // 5b. Limites + enregistrement, dans une transaction avec verrou :
   //     deux envois simultanés ne peuvent pas compter « 4 » en même temps et passer tous les deux.
