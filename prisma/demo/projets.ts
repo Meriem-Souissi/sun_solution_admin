@@ -1,8 +1,8 @@
 import type { CategorieProjet, Projet } from "@/types";
 
 /* Projets RÉELS de Sun Solution — repris tels quels de la page /projets du site public
-   (titres, puissances, descriptions, images, et le même ordre d'affichage).
-   Seul le dernier (pompage-kairouan) est un brouillon d'exemple, jamais affiché sur le site. */
+   (titres, puissances, descriptions, images, et le même ordre d'affichage),
+   plus le projet de Kairouan. Tous sont publiés. */
 
 export const CATEGORIES_PROJET: CategorieProjet[] = ["Centrale", "Résidentiel", "Collectivité", "Agriculture", "Off-Grid"];
 
@@ -81,7 +81,6 @@ export const projets: Projet[] = [
     statut: "publie",
   },
   {
-    // Exemple de brouillon (projet en cours de rédaction, non visible sur le site)
     id: "pompage-kairouan",
     titre: "Pompage Solaire pour Oliveraie",
     categorie: "Agriculture",
@@ -89,6 +88,6 @@ export const projets: Projet[] = [
     puissanceKwc: 22,
     description: "Variateur INVT GD100-PV et champ de 40 modules pour l'irrigation d'une oliveraie de 15 hectares.",
     image: "/images/projets/pompage.jpg",
-    statut: "brouillon",
+    statut: "publie",
   },
 ];

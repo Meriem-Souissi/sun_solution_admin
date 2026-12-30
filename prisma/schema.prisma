@@ -283,7 +283,7 @@ model Parametres {
   clientsSatisfaits Int // en %
 
   // c) Notifications par e-mail à l'équipe quand une demande arrive du site public
-  //    (Messages : en place ; Études et Devis panier : avec leurs formulaires du site)
+  //    (formulaire de contact, panier et demande d'étude : chacun a sa case à cocher)
   destinataires    String[] // liste d'adresses, rangée dans UNE colonne (tableau PostgreSQL)
   notifEtudes      Boolean
   notifMessages    Boolean

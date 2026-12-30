@@ -3,7 +3,8 @@
 
   Utilisées :
   - par le seed, pour créer la ligne « principal » si elle n'existe pas encore ;
-  - plus tard (étape PA1), si la ligne manque (base neuve) : la page affiche ces valeurs au lieu de planter.
+  - si la ligne manque (base neuve) : la page Paramètres et la route du site public
+    /api/site/contenu utilisent ces valeurs au lieu de planter.
   Ensuite, c'est la page Paramètres qui les modifie dans la base.
 */
 import type { Prisma } from "@/generated/prisma/client"; // « import type » : rien de Prisma n'est chargé

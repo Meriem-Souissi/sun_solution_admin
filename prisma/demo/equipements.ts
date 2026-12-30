@@ -122,11 +122,11 @@ export const produits: Produit[] = [
   },
   {
     id: "huawei-sun2000-30-40",
-    nom: "Onduleur Huawei SUN2000 (30-40)",
+    nom: "Onduleur Huawei SUN2000 (30-40-50)",
     categorie: "Onduleurs triphasés",
     marque: "Huawei",
     description:
-      "La gamme Huawei SUN2000 (30–40 kW) regroupe des onduleurs triphasés adaptés aux installations photovoltaïques de moyenne et grande puissance, notamment dans les secteurs commercial et industriel.",
+      "La gamme Huawei SUN2000 (30–40-50 kW) regroupe des onduleurs triphasés adaptés aux installations photovoltaïques de moyenne et grande puissance, notamment dans les secteurs commercial et industriel.",
     caracteristiques: ["Sécurité renforcée", "Conception robuste"],
     image: "/images/equipements/onduleur HWAWEI 2000-30ktl-m3.jpg",
     ficheTechnique: "/fiches-techniques/SUN2000-30-40-50KTL.pdf",
@@ -140,7 +140,7 @@ export const produits: Produit[] = [
     ],
     stock: 0,
     seuilAlerte: 10,
-    visibilite: "masque", // exemple de produit masqué sur le site
+    visibilite: "en_ligne",
     ordre: 5,
   },
   {
