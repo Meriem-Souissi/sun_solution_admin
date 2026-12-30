@@ -87,7 +87,11 @@ export const trouverEtude = cache(async (id: string): Promise<Etude | null> => {
       etape2: true,
       etape3: true,
       visiteTechnique: true,
-      documents: { orderBy: { id: "asc" }, select: { nom: true } },
+      // Documents : par rubrique, puis dans l'ordre d'envoi (l'identifiant Cloudinary reste sur le serveur)
+      documents: {
+        orderBy: [{ rubrique: "asc" }, { id: "asc" }],
+        select: { id: true, nom: true, rubrique: true, fichier: true },
+      },
       // Historique : du plus ancien au plus récent (la fiche l'affiche à l'envers)
       historique: { orderBy: [{ date: "asc" }, { id: "asc" }], select: { statut: true, date: true, auteur: true } },
       // Notes : la plus récente en premier
@@ -113,7 +117,12 @@ export const trouverEtude = cache(async (id: string): Promise<Etude | null> => {
     etape2: versInfos(etape2),
     etape3: versInfos(etape3),
     visiteTechnique: visiteTechnique?.toISOString(),
-    documents: documents.map((d) => d.nom),
+    documents: documents.map((d) => ({
+      id: d.id,
+      nom: d.nom,
+      rubrique: d.rubrique ?? undefined,
+      ouvrable: d.fichier !== null,
+    })),
     historique: historique.map((h) => ({ statut: h.statut, date: h.date.toISOString(), auteur: h.auteur })),
     // L'identifiant du compte auteur reste sur le serveur : la page reçoit seulement « supprimable »
     notes: notes.map((n) => ({

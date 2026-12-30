@@ -36,7 +36,7 @@ import {
   TYPE_PROJET_LABELS,
 } from "@/lib/statuts";
 import { NOTE_MAX, verifierDateVisite, verifierNote } from "@/lib/validationEtude";
-import type { Etude, EtudeStatut, InfoLigne, ProduitDevis, ReglagesDevis } from "@/types";
+import type { DocumentJoint, Etude, EtudeStatut, InfoLigne, ProduitDevis, ReglagesDevis } from "@/types";
 
 /*
   Fiche détaillée d'une demande d'étude (lue dans la base par la page).
@@ -270,28 +270,58 @@ export default function EtudeDetail({
                   Aucun document joint pour ce type de projet.
                 </p>
               ) : (
-                <ul className="grid gap-2 sm:grid-cols-2">
-                  {etude.documents.map((doc) => (
-                    <li
-                      key={doc}
-                      className="flex items-center gap-3 rounded-xl border border-(--line) p-3"
-                    >
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-(--danger-bg) text-(--terracotta)">
-                        <Icon name="file" size={18} />
-                      </span>
-                      <span className="min-w-0 flex-1 truncate text-sm font-medium">
-                        {doc}
-                      </span>
-                      <IconButton
-                        icon="eye"
-                        label={`Ouvrir ${doc}`}
-                        onClick={() =>
-                          toast("Aperçu indisponible : fichier fictif", "info")
-                        }
-                      />
-                    </li>
+                <div className="space-y-4">
+                  {/* Un groupe par rubrique (« Les 12 dernières factures »…) */}
+                  {parRubrique(etude.documents).map(([rubrique, docs]) => (
+                    <div key={rubrique || "demo"}>
+                      {rubrique && (
+                        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-(--slate)">
+                          {rubrique} · {docs.length}
+                        </p>
+                      )}
+                      <ul className="grid gap-2 sm:grid-cols-2">
+                        {docs.map((doc) => (
+                          <li
+                            key={doc.id}
+                            className="flex items-center gap-3 rounded-xl border border-(--line) p-3"
+                          >
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-(--danger-bg) text-(--terracotta)">
+                              <Icon name="file" size={18} />
+                            </span>
+                            <span
+                              className="min-w-0 flex-1 truncate text-sm font-medium"
+                              title={doc.nom}
+                            >
+                              {doc.nom}
+                            </span>
+                            {doc.ouvrable ? (
+                              /* Vrai fichier : ouvert dans un nouvel onglet par la route privée
+                                 (même apparence qu'un IconButton) */
+                              <a
+                                href={`/api/etudes/documents/${doc.id}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label={`Ouvrir ${doc.nom}`}
+                                title={`Ouvrir ${doc.nom}`}
+                                className="inline-flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-full border border-(--line) bg-white text-(--forest) transition-colors hover:border-(--forest) hover:bg-(--forest) hover:text-(--cream)"
+                              >
+                                <Icon name="eye" size={16} />
+                              </a>
+                            ) : (
+                              <IconButton
+                                icon="eye"
+                                label={`Ouvrir ${doc.nom}`}
+                                onClick={() =>
+                                  toast("Aperçu indisponible : fichier fictif", "info")
+                                }
+                              />
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
                   ))}
-                </ul>
+                </div>
               )}
             </CardBody>
           </Card>
@@ -626,4 +656,17 @@ function Procedure({ statut }: { statut: EtudeStatut }) {
       })}
     </ol>
   );
+}
+
+/**
+ * Regroupe les documents par rubrique, dans l'ordre reçu.
+ * Rubrique vide ("") : documents fictifs des données de démo (affichés sans titre).
+ */
+function parRubrique(documents: DocumentJoint[]) {
+  const groupes = new Map<string, DocumentJoint[]>();
+  for (const doc of documents) {
+    const rubrique = doc.rubrique ?? "";
+    groupes.set(rubrique, [...(groupes.get(rubrique) ?? []), doc]);
+  }
+  return [...groupes];
 }

@@ -1,6 +1,6 @@
 /* ------------------------------------------------------------------
    Outils communs aux routes qui reçoivent les formulaires du SITE PUBLIC
-   (/api/site/messages, /api/site/devis-panier…).
+   (/api/site/messages, /api/site/devis-panier, /api/site/etudes).
    Ces routes n'ont pas de cookie de session : c'est la clé secrète
    CLE_API_SITE_PUBLIC (partagée avec le site public) qui les protège.
 ------------------------------------------------------------------ */
@@ -55,6 +55,51 @@ export async function lireCorps(
     // JSON illisible : même réponse que ci-dessous
   }
   return { reponse: repondre(400, { ok: false, erreur: "Requête invalide." }) };
+}
+
+/**
+ * Lit un envoi « multipart/form-data » (des réponses ET des fichiers), en refusant les envois démesurés.
+ * Le corps est lu morceau par morceau en comptant les octets : la taille annoncée par
+ * l'en-tête Content-Length peut manquer ou mentir, le comptage non.
+ * Renvoie le formulaire reçu, ou la réponse d'erreur à renvoyer tout de suite.
+ */
+export async function lireFormulaire(
+  requete: Request,
+  tailleMax: number, // en octets
+): Promise<{ formulaire: FormData } | { reponse: Response }> {
+  const typeContenu = requete.headers.get("content-type") ?? "";
+  if (!typeContenu.startsWith("multipart/form-data") || !requete.body) {
+    return { reponse: repondre(400, { ok: false, erreur: "Requête invalide." }) };
+  }
+  const tropGros = { reponse: repondre(413, { ok: false, erreur: "Envoi trop volumineux." }) };
+
+  // 1. Taille annoncée : refus immédiat, sans rien lire
+  if (Number(requete.headers.get("content-length")) > tailleMax) return tropGros;
+
+  // 2. Lecture en comptant : on s'arrête dès que la limite est dépassée
+  const morceaux: Uint8Array[] = [];
+  let total = 0;
+  const lecteur = requete.body.getReader();
+  while (true) {
+    const { done, value } = await lecteur.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > tailleMax) {
+      await lecteur.cancel(); // on arrête de recevoir la suite
+      return tropGros;
+    }
+    morceaux.push(value);
+  }
+
+  // 3. Découpage en champs (textes et fichiers)
+  try {
+    const formulaire = await new Response(Buffer.concat(morceaux), {
+      headers: { "content-type": typeContenu },
+    }).formData();
+    return { formulaire };
+  } catch {
+    return { reponse: repondre(400, { ok: false, erreur: "Requête invalide." }) };
+  }
 }
 
 /**

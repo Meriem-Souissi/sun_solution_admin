@@ -512,15 +512,17 @@ model NoteEtude {
   @@map("notes_etudes")
 }
 
-// Fichier joint par le client (titre foncier, facture STEG…).
-// Pour l'instant : le nom seulement. Le stockage PRIVÉ des vrais fichiers sera ajouté
-// avec le formulaire du site public (ce sont des données personnelles).
+// Fichier joint par le client avec le formulaire /etude du site (titre foncier, factures STEG…).
+// Données personnelles : rangé en PRIVÉ sur Cloudinary (adresse inaccessible sans la clé secrète).
+// L'admin connecté l'ouvre par la route /api/etudes/documents/[id].
 model DocumentEtude {
-  id      String  @id @default(cuid())
-  nom     String // ex. « Titre foncier.pdf »
-  fichier String? // emplacement du vrai fichier ; vide = fichier fictif des données de démo
-  etudeId String
-  etude   Etude   @relation(fields: [etudeId], references: [id], onDelete: Cascade)
+  id       String  @id @default(cuid())
+  nom      String // nom du fichier chez le client, ex. « Titre foncier.pdf »
+  fichier  String? // identifiant (public_id) du fichier privé sur Cloudinary ; vide = fichier fictif des données de démo
+  rubrique String? // champ du formulaire, ex. « Les 12 dernières factures » ; vide = données de démo
+  format   String? // « pdf », « jpg » ou « png » (vérifié dans le contenu du fichier) ; vide = données de démo
+  etudeId  String
+  etude    Etude   @relation(fields: [etudeId], references: [id], onDelete: Cascade)
 
   @@index([etudeId])
   @@map("documents_etudes")

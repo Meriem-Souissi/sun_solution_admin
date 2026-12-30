@@ -141,8 +141,11 @@ function historiqueFictif(statut: EtudeStatut, dateCreation: string) {
    3. Les demandes
 ------------------------------------------------------------------ */
 
+// Une étude de démo : ses documents sont de simples noms (fichiers fictifs, sans vrai fichier)
+export type EtudeDemo = Omit<Etude, "documents"> & { documents: string[] };
+
 // Champs saisis à la main ; historique, notes et devis sont complétés plus bas
-type EtudeSaisie = Omit<Etude, "historique" | "notes" | "devis"> &
+type EtudeSaisie = Omit<EtudeDemo, "historique" | "notes" | "devis"> &
   Partial<Pick<Etude, "notes" | "devis">>;
 
 const saisies: EtudeSaisie[] = [
@@ -480,7 +483,7 @@ function devisFictif(typeProjet: Etude["typeProjet"]): Etude["devis"] {
 // Ajout des champs calculés : historique, et listes vides par défaut.
 // Une étude qui a dépassé l'étape « Étude chiffrée envoyée » (ou perdue après l'envoi)
 // a forcément eu une visite et un devis : on les complète s'ils n'ont pas été saisis.
-export const etudes: Etude[] = saisies.map((e) => {
+export const etudes: EtudeDemo[] = saisies.map((e) => {
   const historique = historiqueFictif(e.statut, e.dateCreation);
   const etudeEnvoyee = historique.some((h) => h.statut === "etude_envoyee");
   // Date de la visite = date de l'étape « Visite planifiée » dans l'historique

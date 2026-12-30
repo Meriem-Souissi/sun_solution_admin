@@ -15,6 +15,7 @@ import { revalidatePath } from "next/cache";
 import type { ResultatAction } from "@/actions/equipements";
 import { Prisma } from "@/generated/prisma/client";
 import { DEVIS_MODIFIE_ENTRE_TEMPS, ecrireDevis, lireVersionVue } from "@/lib/devis";
+import { supprimerDocuments } from "@/lib/documentsEtude";
 import { prisma } from "@/lib/prisma";
 import { adminDeLAction, SESSION_EXPIREE } from "@/lib/session";
 import { type LigneDevisEnvoyee, verifierDevis } from "@/lib/validationDevis";
@@ -233,19 +234,30 @@ export async function enregistrerDevisEtude(
 
 /**
  * Supprimer une demande d'étude, définitivement (doublon, spam…).
- * Son historique, ses notes, ses documents et son devis sont supprimés avec elle (onDelete: Cascade).
+ * Son historique, ses notes, ses documents et son devis sont supprimés avec elle (onDelete: Cascade),
+ * puis les fichiers des documents sont supprimés de Cloudinary.
  */
 export async function supprimerEtude(id: string): Promise<ResultatAction> {
   if (!(await adminDeLAction())) return SESSION_EXPIREE;
   if (!estId(id)) return DONNEES_INVALIDES;
 
+  let fichiers: (string | null)[];
   try {
-    await prisma.etude.delete({ where: { id } });
+    // delete renvoie l'étude supprimée : on garde l'identifiant Cloudinary de ses documents
+    const supprimee = await prisma.etude.delete({
+      where: { id },
+      select: { documents: { select: { fichier: true } } },
+    });
+    fichiers = supprimee.documents.map((d) => d.fichier);
   } catch (erreur) {
     if (estIntrouvable(erreur)) return { ok: false, erreur: ETUDE_INTROUVABLE };
     console.error("supprimerEtude :", erreur);
     return { ok: false, erreur: "Suppression impossible. Réessayez dans un instant." };
   }
+
+  // Les fichiers APRÈS la base : si Cloudinary échoue, l'étude est quand même supprimée
+  // (le fichier reste simplement inutilisé, détail dans le terminal)
+  await supprimerDocuments(fichiers);
 
   // Pastille du menu, liste et tableau de bord relus dans la base
   revalidatePath("/", "layout");

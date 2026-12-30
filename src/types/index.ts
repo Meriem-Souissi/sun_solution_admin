@@ -71,6 +71,14 @@ export type NoteInterne = {
 };
 
 /** Demande d'étude (formulaire en 3 étapes de /devis sur le site). */
+/** Un fichier joint par le client à sa demande d'étude. */
+export type DocumentJoint = {
+  id: string;
+  nom: string; // ex. « Facture janvier.pdf »
+  rubrique?: string; // ex. « Les 12 dernières factures » (absente pour les données de démo)
+  ouvrable: boolean; // faux = document fictif des données de démo (pas de vrai fichier)
+};
+
 export type Etude = {
   id: string;
   reference: string; // ex. « ET-2026-016 »
@@ -88,7 +96,7 @@ export type Etude = {
   // on les garde donc sous forme de listes « libellé : valeur »
   etape2: InfoLigne[]; // « Détails du projet »
   etape3: InfoLigne[]; // « Dimensions de l'installation »
-  documents: string[]; // noms des fichiers joints par le client
+  documents: DocumentJoint[]; // fichiers joints par le client
 
   // Suivi interne (admin)
   statut: EtudeStatut;

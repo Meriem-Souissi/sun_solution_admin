@@ -10,6 +10,9 @@
    L'admin vérifie seulement les champs du projet choisi (les réponses d'un autre projet,
    remplies avant de changer d'avis, sont ignorées), puis rédige lui-même les lignes
    « libellé : valeur » des étapes 2 et 3 affichées dans la fiche.
+
+   Elle indique aussi quels champs de FICHIERS sont attendus pour ce projet
+   (les fichiers eux-mêmes sont vérifiés dans src/lib/documentsEtude.ts).
 ------------------------------------------------------------------ */
 import type { InfoLigne, TypeClient, TypeProjet } from "@/types";
 import { estEmailValide } from "./validationCompte";
@@ -79,11 +82,14 @@ export type ErreursDemandeEtude = Record<string, string>;
 
 /**
  * Vérifie la demande reçue.
- * Renvoie les données prêtes à enregistrer, ou les erreurs (un message par champ refusé).
+ * Renvoie les données prêtes à enregistrer, les erreurs (un message par champ refusé),
+ * et les champs de fichiers attendus pour ce projet (chacun avec au moins un fichier).
  */
-export function verifierDemandeEtude(
-  recu: unknown,
-): { donnees: DonneesDemandeEtude; erreurs: ErreursDemandeEtude } {
+export function verifierDemandeEtude(recu: unknown): {
+  donnees: DonneesDemandeEtude;
+  erreurs: ErreursDemandeEtude;
+  fichiersAttendus: string[]; // ex. ["btCompteurFile", "btDisjoncteurFile"]
+} {
   const r = (recu ?? {}) as Record<string, unknown>;
   const erreurs: ErreursDemandeEtude = {};
 
@@ -214,8 +220,19 @@ export function verifierDemandeEtude(
   }
   ligne3("Type de structure", structure);
 
+  // ============ Les fichiers attendus (mêmes règles que le site) ============
+  const fichiersAttendus: string[] = [];
+  if (typeProjet === "autorisation") fichiersAttendus.push("aTitreFile", "aStegFile", "aAgriFile");
+  if (typeProjet === "autoproduction" && !moyenneTension) fichiersAttendus.push("btCompteurFile", "btDisjoncteurFile");
+  if (moyenneTension) {
+    fichiersAttendus.push("mtFacturesFiles");
+    if (r.courbeCharge === "oui") fichiersAttendus.push("mtCourbeFile"); // seulement si la courbe existe
+  }
+  // Pompage : aucun fichier
+
   return {
     donnees: { nom, telephone, email, adresse, typeClient, matricule, typeProjet, etape2, etape3 },
     erreurs,
+    fichiersAttendus,
   };
 }
