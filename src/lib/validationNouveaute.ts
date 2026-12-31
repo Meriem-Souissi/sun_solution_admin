@@ -34,7 +34,7 @@ function estTexteRempli(valeur: unknown) {
 
 /**
  * Le lien deviendra un <a href="…"> sur le SITE PUBLIC : on n'accepte que
- * - une page du site : commence par « / » (ex. /devis, /#contact, /fiches-techniques/…pdf) ;
+ * - une page du site : commence par « / » (ex. /etude, /#contact, /fiches-techniques/…pdf) ;
  * - ou une adresse https:// (ex. une fiche technique sur Cloudinary).
  * Refusés : « javascript:… » (faille XSS), « //autre-site » et « /\autre-site »
  * (les navigateurs lisent « \ » comme « / »), « http:// » (pas sécurisé).
@@ -105,7 +105,7 @@ export function verifierNouveaute(d: DonneesNouveaute, avecDocument = false): Re
     } else if (lien.length > LIEN_MAX) {
       erreurs.lien = "Lien trop long.";
     } else if (!estLienSur(lien)) {
-      erreurs.lien = "Lien non accepté : une page du site (ex. /devis) ou une adresse https://.";
+      erreurs.lien = "Lien non accepté : une page du site (ex. /etude) ou une adresse https://.";
     }
   }
 

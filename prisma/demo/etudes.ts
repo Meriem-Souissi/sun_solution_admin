@@ -9,7 +9,7 @@ const AUTEUR_DEMO = "L'équipe Sun Solution";
 
 /* ------------------------------------------------------------------
    1. Petites fonctions qui fabriquent les étapes 2 et 3 du formulaire
-      selon le type de projet (mêmes libellés que le site /devis).
+      selon le type de projet (mêmes libellés que le site /etude).
 ------------------------------------------------------------------ */
 
 type Details = {

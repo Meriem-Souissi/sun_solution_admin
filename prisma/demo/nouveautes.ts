@@ -51,7 +51,7 @@ export const nouveautes: Nouveaute[] = [
       "Sun Solution prend en charge l'intégralité de votre dossier technique et administratif du premier rendez-vous à la mise en service.",
     image: "/images/new4.jpg",
     boutonTexte: "Demander une étude",
-    lien: "/devis",
+    lien: "/etude",
     datePublication: "2026-11-05",
     statut: "publie",
     ordre: 4,

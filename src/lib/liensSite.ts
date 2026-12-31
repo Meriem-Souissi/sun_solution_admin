@@ -10,7 +10,7 @@
 export type LienSuggere = { valeur: string; label: string };
 
 export const LIENS_SITE: LienSuggere[] = [
-  { valeur: "/devis", label: "Page « Demander une étude »" },
+  { valeur: "/etude", label: "Page « Demander une étude »" },
   { valeur: "/equipements", label: "Page « Équipements »" },
   { valeur: "/projets", label: "Page « Projets »" },
   { valeur: "/#contact", label: "Formulaire de contact" },
